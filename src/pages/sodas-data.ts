@@ -1,0 +1,243 @@
+import type { Entry, Score, TasteTest } from '../../shared/types.ts'
+import { sameText } from '../../shared/products.ts'
+import { mean } from '../format.ts'
+import { contrast, ribbon, scoreAverage, splitName, visibleEntries } from '../model.ts'
+
+export type Level = 'produkt' | 'navn' | 'merke'
+
+// One soda on one door, with its ratings.
+export interface Tasting {
+  test: TasteTest
+  entry: Entry
+  brand: string
+  name: string
+  scores: Score[]
+}
+
+export interface CalendarPoint {
+  test: TasteTest
+  average: number
+  count: number
+}
+
+export interface SodaRow {
+  key: string
+  brand: string
+  // Empty at brand level.
+  name: string
+  // The latest tasting: its portrait and facts stand for the row.
+  latest: Tasting
+  tastings: Tasting[]
+  // Distinct products (or unlinked sodas) behind the row.
+  products: number
+  // One per calendar the row appeared in, oldest first.
+  calendars: CalendarPoint[]
+  best: CalendarPoint
+  ratings: number
+  taste: number | null
+  texture: number | null
+  christmas: number | null
+  average: number | null
+  rank: number | null
+}
+
+const fold = (text: string) => text.replace(/\s+/g, ' ').trim().toLocaleLowerCase('nb')
+
+export const chronological = (a: TasteTest, b: TasteTest) =>
+  a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name, 'nb')
+
+// Every soda the viewer may see that has at least one rating, oldest calendar and door first.
+// `manage` says whether the viewer leads the calendar; hidden and closed doors never count.
+export function tastings(tests: TasteTest[], manage: (test: TasteTest) => boolean, today: string) {
+  return [...tests].sort(chronological).flatMap((test) =>
+    visibleEntries(test, manage(test), today)
+      .sort((a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus))
+      .flatMap((entry): Tasting[] => {
+        const scores = test.scores.filter((score) => score.entryId === entry.id)
+        if (!scores.length) return []
+        const [brand, name] = splitName(entry)
+        return [{ test, entry, brand, name, scores }]
+      }),
+  )
+}
+
+const productOf = (t: Tasting) =>
+  t.entry.productId
+    ? 'p.' + t.entry.productId
+    : 'u.' + [t.entry.name, t.entry.color, t.entry.sugar, t.entry.container].map(fold).join('\n')
+
+export function rowKey(t: Tasting, level: Level) {
+  if (level === 'produkt') return productOf(t)
+  if (level === 'navn') return 'n.' + fold(t.brand) + '\n' + fold(t.name)
+  return 'm.' + fold(t.brand)
+}
+
+const pointsOf = (scores: Score[]) =>
+  scores.length ? scores.reduce((sum, s) => sum + scoreAverage(s), 0) / scores.length : null
+
+// Means are over every single rating, so a tasting with more ratings weighs more.
+export function group(list: Tasting[], level: Level): SodaRow[] {
+  const byKey = new Map<string, Tasting[]>()
+  for (const t of list) {
+    const key = rowKey(t, level)
+    byKey.set(key, [...(byKey.get(key) ?? []), t])
+  }
+  const rows = [...byKey].map(([key, items]): SodaRow => {
+    const scores = items.flatMap((t) => t.scores)
+    const tests = [...new Set(items.map((t) => t.test))].sort(chronological)
+    const calendars = tests.map((test) => {
+      const own = items.filter((t) => t.test === test).flatMap((t) => t.scores)
+      return { test, average: pointsOf(own)!, count: own.length }
+    })
+    const latest = items[items.length - 1]
+    return {
+      key,
+      brand: latest.brand,
+      name: level === 'merke' ? '' : latest.name,
+      latest,
+      tastings: items,
+      products: new Set(items.map(productOf)).size,
+      calendars,
+      best: calendars.reduce((a, b) => (b.average > a.average ? b : a)),
+      ratings: scores.length,
+      taste: mean(scores, 'taste'),
+      texture: mean(scores, 'texture'),
+      christmas: mean(scores, 'christmas'),
+      average: pointsOf(scores),
+      rank: null,
+    }
+  })
+  return ranked(rows)
+}
+
+// Shared ranks by points, as in the calendar standings. Floating-point noise does not split a tie.
+export function ranked(rows: SodaRow[]) {
+  const order = [...rows]
+    .filter((row) => row.average != null)
+    .sort((a, b) => b.average! - a.average! || label(a).localeCompare(label(b), 'nb'))
+  const result = new Map<SodaRow, number>()
+  order.forEach((row, i) => {
+    const prev = order[i - 1]
+    const same = prev && Number(prev.average!.toFixed(10)) === Number(row.average!.toFixed(10))
+    result.set(row, same ? result.get(prev)! : i + 1)
+  })
+  return rows.map((row) => ({ ...row, rank: result.get(row) ?? null }))
+}
+
+export const label = (row: Pick<SodaRow, 'brand' | 'name'>) =>
+  row.name ? row.brand + ' ' + row.name : row.brand
+
+// ---- Filters ----
+
+export interface Filters {
+  query: string
+  // Calendar ids to include; null means all.
+  calendars: string[] | null
+  brand: string
+  color: string
+  sugar: string
+  container: string
+  minRatings: number
+}
+
+export const noFilters: Filters = {
+  query: '',
+  calendars: null,
+  brand: '',
+  color: '',
+  sugar: '',
+  container: '',
+  minRatings: 1,
+}
+
+export function activeFilters(f: Filters) {
+  return (
+    Number(!!f.query.trim()) +
+    Number(f.calendars != null) +
+    Number(!!f.brand) +
+    Number(!!f.color) +
+    Number(!!f.sugar) +
+    Number(!!f.container) +
+    Number(f.minRatings > 1)
+  )
+}
+
+// Calendar and soda facts narrow the tastings; the search and the minimum narrow the rows built from them.
+export function filtered(list: Tasting[], level: Level, f: Filters) {
+  const keep = (value: string, wanted: string) => !wanted || sameText(value, wanted)
+  const narrowed = list.filter(
+    (t) =>
+      (!f.calendars || f.calendars.includes(t.test.id)) &&
+      keep(t.brand, f.brand) &&
+      keep(t.entry.color, f.color) &&
+      keep(t.entry.sugar, f.sugar) &&
+      keep(t.entry.container, f.container),
+  )
+  const needle = fold(f.query)
+  const rows = group(narrowed, level).filter(
+    (row) =>
+      row.ratings >= f.minRatings &&
+      (!needle ||
+        row.tastings.some((t) => fold(t.brand + ' ' + t.name + ' ' + t.entry.name).includes(needle))),
+  )
+  return { tastings: rows.flatMap((row) => row.tastings), rows: ranked(rows) }
+}
+
+// ---- Sorting ----
+
+export type SortKey =
+  | 'rank'
+  | 'name'
+  | 'calendars'
+  | 'ratings'
+  | 'taste'
+  | 'texture'
+  | 'christmas'
+  | 'average'
+export interface Sort {
+  key: SortKey
+  dir: 'asc' | 'desc'
+}
+
+// Stable: equal rows keep their order, and rows without a value come last in both directions.
+export function sorted(rows: SodaRow[], { key, dir }: Sort) {
+  const pick = (row: SodaRow) =>
+    key === 'name' ? label(row) : key === 'calendars' ? row.calendars.length : row[key]
+  return [...rows].sort((a, b) => {
+    const x = pick(a)
+    const y = pick(b)
+    if (x == null || y == null) return Number(x == null) - Number(y == null)
+    const order = typeof x === 'string' ? x.localeCompare(String(y), 'nb') : x - Number(y)
+    return dir === 'asc' ? order : -order
+  })
+}
+
+// ---- Calendars on the chart ----
+
+// Calendar names, shortened to their year when that is all that tells them apart.
+export function calendarLabels(tests: TasteTest[]) {
+  const years = tests.map((test) => /\b(?:19|20)\d{2}\b/.exec(test.name)?.[0])
+  const rest = tests.map((test) => fold(test.name.replace(/\b(?:19|20)\d{2}\b/, '')))
+  const byYear =
+    tests.length > 1 &&
+    years.every(Boolean) &&
+    new Set(years).size === tests.length &&
+    rest.every((r) => r === rest[0])
+  return new Map(tests.map((test, i) => [test.id, byYear ? years[i]! : test.name]))
+}
+
+// The two --surface values the chart's marks must stand out from: light and dark theme.
+const surfaces = ['#ffffff', '#252230']
+
+// Series take the sodas' own ribbon colours when those are all different and all reach 3:1 on the
+// surface in both themes; otherwise the fixed series colours.
+export function seriesColors(colors: string[]) {
+  const ribbons = colors.map(ribbon)
+  const usable =
+    new Set(ribbons).size === ribbons.length &&
+    ribbons.every(
+      (value) =>
+        /^[0-9a-f]{6}$/.test(value) && surfaces.every((surface) => contrast('#' + value, surface) >= 3),
+    )
+  return ribbons.map((value, i) => (usable ? '#' + value : `var(--series-${i + 1})`))
+}
