@@ -681,6 +681,9 @@ progress::-moz-progress-bar {
   height: 29px;
   transform: rotate(6deg);
 }
+.bottle-photo {
+  object-fit: cover;
+}
 .bottle-mark.red {
   background: #3c2b30;
   color: #e87a72;
@@ -982,6 +985,12 @@ body:has(.dialog[open]) {
 .detail-intro .bottle-mark {
   width: 46px;
   height: 56px;
+}
+.detail-intro .bottle-photo {
+  width: min(30%, 140px);
+  height: auto;
+  max-height: 180px;
+  object-fit: contain;
 }
 .detail-intro h2 {
   margin-top: 3px;

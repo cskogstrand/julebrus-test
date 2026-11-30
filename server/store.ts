@@ -1,8 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { TasteTest, User } from '../shared/types.ts'
+import type { Entry, TasteTest, User } from '../shared/types.ts'
+import { jpegPrefix, maxPhotoBytes } from '../shared/photo.ts'
 
 export class HttpError extends Error {
   status: number
@@ -21,6 +22,31 @@ export function requireValue(
 }
 
 export type Body = Record<string, unknown>
+
+export function decodePhoto(input: unknown) {
+  const message = 'Bildet må være et JPEG-bilde på opptil 384 KiB.'
+  requireValue(typeof input === 'string' && input.startsWith(jpegPrefix), 400, message)
+  const encoded = input.slice(jpegPrefix.length)
+  requireValue(encoded.length <= 4 * Math.ceil(maxPhotoBytes / 3), 413, message)
+  const bytes = Buffer.from(encoded, 'base64')
+  requireValue(
+    bytes.length >= 5 &&
+      bytes.readUIntBE(0, 3) === 0xffd8ff &&
+      bytes.readUInt16BE(bytes.length - 2) === 0xffd9 &&
+      bytes.toString('base64') === encoded,
+    400,
+    message,
+  )
+  return { id: createHash('sha256').update(bytes).digest('hex'), bytes }
+}
+
+export function storePhoto(db: DatabaseSync, testId: string, id: string, bytes: Buffer) {
+  db.prepare('INSERT OR IGNORE INTO photos (testId, id, jpeg) VALUES (?,?,?)').run(
+    testId,
+    id,
+    bytes,
+  )
+}
 
 export function field(input: unknown, label: string, limit: number, optional = false): string {
   if (optional && input == null) return ''
@@ -68,6 +94,10 @@ export function openStore(path: string): DatabaseSync {
     );
     CREATE TABLE IF NOT EXISTS tests (
       id TEXT PRIMARY KEY, source TEXT UNIQUE, document TEXT NOT NULL CHECK(json_valid(document))
+    );
+    CREATE TABLE IF NOT EXISTS photos (
+      testId TEXT NOT NULL REFERENCES tests(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, jpeg BLOB NOT NULL, PRIMARY KEY(testId, id)
     );
   `)
   return db
@@ -184,8 +214,21 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           409,
           'Dagen har allerede en brus. Velg bonusbrus eller en annen dato.',
         )
+        const saved: Entry = previous ?? { ...entry, bonus: entry.bonus }
         if (previous) Object.assign(previous, entry)
-        else test.entries.push({ ...entry, bonus: entry.bonus })
+        else test.entries.push(saved)
+        if (data.photo !== undefined) {
+          const oldPhoto = saved.photoId
+          if (data.photo === null) delete saved.photoId
+          else {
+            const photo = decodePhoto(data.photo)
+            storePhoto(db, id, photo.id, photo.bytes)
+            saved.photoId = photo.id
+          }
+          if (oldPhoto && !test.entries.some((e) => e.photoId === oldPhoto)) {
+            db.prepare('DELETE FROM photos WHERE testId=? AND id=?').run(id, oldPhoto)
+          }
+        }
         test.entries.sort(
           (a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus),
         )

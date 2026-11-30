@@ -28,7 +28,7 @@ Ved drift bak en HTTPS-proxy peker du proxyen til Node-serveren og setter `PUBLI
 
 1. Administratoren oppretter kontoer for dem som skal logge inn. Hver innlogget bruker kan opprette en test og blir testleder og deltaker i den.
 2. Legg til de andre deltakerne. Velg en konto for personlig statistikk på tvers av tester, eller skriv inn et gjestenavn. En gjest kan knyttes til en konto senere med poengene i behold.
-3. Legg en brus på en dato i testperioden. Har dagen allerede en ordinær brus, kan du velge bonusbrus. Hver flaske i kalenderen har egne vurderinger.
+3. Legg en brus på en dato i testperioden. Har dagen allerede en ordinær brus, kan du velge bonusbrus. Hver flaske i kalenderen har egne vurderinger. Under **Bilde av brusen** kan du ta et bilde eller velge et fra enheten. Du kan bytte eller fjerne det senere under **Rediger brus**.
 4. En deltaker med konto kan føre egne poeng fra mobilen. Testlederen og administratorer kan også føre og rette poeng for de andre rundt bordet.
 
 Smak, konsistens og julescore vektes likt på skalaen 0–10. Desimaler er tillatt. Å lagre samme brus for samme deltaker på nytt oppdaterer den eksisterende vurderingen. Rangeringen bruker gjennomsnittet av innsendte vurderinger per brus. Null teller som en vurdering. En brus kommer på listen med sin første vurdering. Like gjennomsnitt deler plassering.
@@ -46,7 +46,7 @@ JULEBRUS_DB=data/prove.sqlite PORT=3001 npm start
 
 På **Administrasjon** kan en innlogget administrator opprette brukere og flytte smaksdata mellom installasjoner.
 
-- **Last ned JSON** eksporterer alle tester med deltakere, datoer, bonusbruser, vurderinger, kommentarer og hendelseslogg. Filen inneholder brukernavn til kontoer som testene refererer til. Passord, økter og API-nøkler inngår ikke.
+- **Last ned JSON** eksporterer alle tester med deltakere, datoer, bonusbruser, bilder, vurderinger, kommentarer og hendelseslogg. Filen inneholder brukernavn til kontoer som testene refererer til. Passord, økter og API-nøkler inngår ikke.
 - **Importer fil** leser en Brusklubben-eksport på opptil 32 MiB. For å bevare statistikk på tvers av tester, opprett kontoene med samme brukernavn før import. Deltakere uten treff blir gjester med poengene i behold. Ved manglende testleder overtar administratoren som importerer filen.
 - Import legger til nye tester og hopper over identiske tester. En konflikt, for eksempel samme test-ID med ulike vurderinger, avbryter hele importen. Eksisterende data beholdes.
 - **Tøm database** sletter alle tester, brukere, økter og API-nøkler. Handlingen krever at du skriver `TØM DATABASE` og bekrefter. Deretter kreves nytt administratoroppsett. Oppsettsnøkkelen finnes i serverloggen eller i `JULEBRUS_SETUP_KEY`. For å gjenopprette hele installasjonen, inkludert kontoer, bruk SQLite-sikkerhetskopien beskrevet nedenfor.

@@ -6,6 +6,7 @@ import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
 import type { AppState, TasteTest, User } from '../shared/types.ts'
+import { maxPhotoBytes } from '../shared/photo.ts'
 import { standings } from '../shared/ranking.ts'
 import {
   checkPassword,
@@ -76,7 +77,7 @@ async function serveStatic(path: string, request: IncomingMessage, response: Ser
   )
   response.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self'; base-uri 'none'; object-src 'none'",
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'self'; form-action 'self'; base-uri 'none'; object-src 'none'",
   )
   response.end(request.method === 'HEAD' ? undefined : bytes)
 }
@@ -152,7 +153,7 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
   const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|leaderboard))?$/.exec(path)
   requireValue(match, 404, 'Ukjent API-endepunkt.')
   const test = readTest(db, user, match[1])
-  const calendar = test.entries
+  const calendar = test.entries.map(({ photoId, ...entry }) => entry)
   if (match[2] === 'calendar') return { calendar }
   const leaderboard = standings(test)
   const winners = leaderboard.filter((row) => row.rank === 1)
@@ -208,6 +209,21 @@ export function createApp(options: ServerOptions) {
         json(response, state(db, sessionUser(db, request)))
         return
       }
+      const photo = /^\/api\/tests\/([^/]+)\/photos\/([a-f0-9]{64})$/.exec(path)
+      if (request.method === 'GET' && photo) {
+        const user = sessionUser(db, request)
+        requireValue(user, 401, 'Logg inn for å fortsette.')
+        readTest(db, user, photo[1])
+        const row = db
+          .prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?')
+          .get(photo[1], photo[2])
+        requireValue(row, 404, 'Fant ikke bildet.')
+        response.setHeader('Cache-Control', 'private, no-store')
+        response.setHeader('Content-Type', 'image/jpeg')
+        response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+        response.end(row.jpeg)
+        return
+      }
       const adminOperation = path.startsWith('/api/admin/')
       if (adminOperation) requireAdmin(db, request)
       if (request.method === 'GET' && path === '/api/admin/export') {
@@ -229,10 +245,13 @@ export function createApp(options: ServerOptions) {
         403,
         'Forespørselen må komme fra appens adresse.',
       )
-      const body = await requestBody(
-        request,
-        path === '/api/admin/import' ? 32 * 1024 * 1024 : undefined,
-      )
+      let byteLimit
+      if (path === '/api/admin/import') byteLimit = 32 * 1024 * 1024
+      if (/^\/api\/tests\/[^/]+\/entries$/.test(path)) {
+        requireValue(sessionUser(db, request), 401, 'Logg inn for å fortsette.')
+        byteLimit = Math.ceil(maxPhotoBytes / 3) * 4 + 16_384
+      }
+      const body = await requestBody(request, byteLimit)
       const user = adminOperation ? requireAdmin(db, request) : sessionUser(db, request)
       if (path === '/api/login' || path === '/api/setup') {
         const succeeded = limit(request.socket.remoteAddress ?? 'local')
