@@ -1,0 +1,242 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import type { DatabaseSync } from 'node:sqlite'
+import type { User } from '../shared/types.ts'
+import { importArchive } from '../server/archive.ts'
+import { exportDatabase, importDatabase } from '../server/database-transfer.ts'
+import { createTest, HttpError, openStore, updateTest } from '../server/store.ts'
+
+function addUser(
+  db: DatabaseSync,
+  id: string,
+  username: string,
+  role: User['role'] = 'user',
+  name = username,
+): User {
+  db.prepare('INSERT INTO users VALUES (?,?,?,?,?)').run(
+    id,
+    name,
+    username,
+    role,
+    'private-hash-fixture',
+  )
+  return { id, name, username, role }
+}
+
+function isStatus(status: number) {
+  return (error: unknown) => error instanceof HttpError && error.status === status
+}
+
+function sourceFixture() {
+  const db = openStore(':memory:')
+  try {
+    const admin = addUser(db, 'owner', 'kildeadmin', 'admin')
+    const user = addUser(db, 'source-user', 'samme.bruker')
+    const missing = addUser(db, 'unmatched-user', 'ukjent', 'user', 'Jon')
+    addUser(db, 'unused', 'privatubrukt')
+    db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(
+      'private-session-fixture',
+      admin.id,
+      Date.now() + 3000,
+    )
+    db.prepare('INSERT INTO tokens VALUES (?,?,?,?,?)').run(
+      's',
+      admin.id,
+      'private-token-fixture',
+      'secret-hash',
+      new Date().toISOString(),
+    )
+    const tasting = createTest(admin, {
+      name: 'Smaking',
+      startDate: '2026-12-01',
+      endDate: '2026-12-02',
+    })
+    db.prepare('INSERT INTO tests (id,document) VALUES (?,?)').run(
+      tasting.id,
+      JSON.stringify(tasting),
+    )
+    const mutate = (path: string, body: Record<string, unknown>) =>
+      updateTest(db, admin, tasting.id, path, body).id
+    const account = mutate('participants', { userId: user.id })
+    const unmatched = mutate('participants', { userId: missing.id })
+    const guest = mutate('participants', { name: 'Jon' })
+    const ordinary = mutate('entries', { name: 'Rød', date: tasting.startDate })
+    const bonus = mutate('entries', { name: 'Brun', date: tasting.startDate, bonus: true })
+    for (const participantId of [account, unmatched, guest]) {
+      mutate('scores', {
+        entryId: ordinary,
+        participantId,
+        taste: 7.2,
+        texture: 10,
+        christmas: 0,
+        positive: 'Fin smak',
+      })
+      mutate('scores', {
+        entryId: bonus,
+        participantId,
+        taste: 4,
+        texture: 8.1,
+        christmas: 3,
+        negative: 'Lite kullsyre',
+      })
+    }
+    const archiveId = importArchive(db, admin).id
+    const backup = JSON.parse(JSON.stringify(exportDatabase(db))) as ReturnType<
+      typeof exportDatabase
+    >
+    return { backup, testId: tasting.id, archiveId, account, unmatched, guest }
+  } finally {
+    db.close()
+  }
+}
+
+test('portabel eksport bevarer vurderinger, 2025-kilde, logg og lokale eller navngitte deltakere', () => {
+  const { backup, testId, archiveId, account, unmatched, guest } = sourceFixture()
+  const json = JSON.stringify(backup)
+  for (const sensitive of [
+    'private-hash-fixture',
+    'private-session-fixture',
+    'private-token-fixture',
+    'secret-hash',
+    'privatubrukt',
+  ]) {
+    assert.ok(!json.includes(sensitive))
+  }
+  assert.ok(backup.users.every((u) => Object.keys(u).sort().join(',') === 'id,username'))
+  const db = openStore(':memory:')
+  try {
+    const local = addUser(db, 'destination-owner', 'lokaladmin', 'admin')
+    const linked = addUser(db, 'local-user', 'samme.bruker')
+    assert.throws(() => importDatabase(db, backup, linked), isStatus(403))
+    assert.deepEqual(importDatabase(db, backup, local), { importedTests: 2, skippedTests: 0 })
+    assert.deepEqual(importDatabase(db, backup, local), { importedTests: 0, skippedTests: 2 })
+    assert.equal(importArchive(db, local).id, archiveId)
+    const after = exportDatabase(db)
+    const original = backup.tests.find(({ test }) => test.id === testId)!.test
+    const restored = after.tests.find(({ test }) => test.id === testId)!.test
+    assert.equal(restored.ownerId, local.id)
+    assert.equal(restored.participants.find((p) => p.id === account)?.userId, linked.id)
+    for (const id of [unmatched, guest]) {
+      assert.deepEqual(
+        restored.participants.find((p) => p.id === id),
+        { id, name: 'Jon', userId: null },
+      )
+    }
+    assert.deepEqual(restored.scores, original.scores)
+    assert.deepEqual(restored.activity, original.activity)
+    assert.deepEqual(restored.entries, original.entries)
+    assert.deepEqual(importDatabase(db, after, local), { importedTests: 0, skippedTests: 2 })
+    assert.equal(db.prepare('SELECT count(*) n FROM users').get()?.n, 2)
+    const other = addUser(db, 'other-admin', 'andreadmin', 'admin')
+    assert.deepEqual(importDatabase(db, backup, other), { importedTests: 0, skippedTests: 2 })
+    assert.equal(
+      exportDatabase(db).tests.find(({ test }) => test.id === testId)!.test.ownerId,
+      local.id,
+    )
+  } finally {
+    db.close()
+  }
+})
+
+test('ugyldige relasjoner, struktur, poeng og duplikater avvises uten delvis import', () => {
+  const { backup, testId } = sourceFixture()
+  type Copy = typeof backup
+  const tasting = (copy: Copy) => copy.tests.find(({ test }) => test.id === testId)!.test
+  const invalid: ((copy: Copy) => void)[] = [
+    (b) => {
+      Object.assign(b, { version: 2 })
+    },
+    (b) => {
+      Object.assign(b.users[0], { passwordHash: 'unwanted' })
+    },
+    (b) => {
+      b.tests.push(b.tests[0])
+    },
+    (b) => {
+      tasting(b).ownerId = 'unknown-user'
+    },
+    (b) => {
+      tasting(b).participants[0].userId = 'unknown-user'
+    },
+    (b) => {
+      tasting(b).participants[1].userId = tasting(b).participants[0].userId
+    },
+    (b) => {
+      tasting(b).entries[0].date = '2026-02-30'
+    },
+    (b) => {
+      tasting(b).entries[0].date = '2026-12-31'
+    },
+    (b) => {
+      tasting(b).entries[1].bonus = false
+    },
+    (b) => {
+      tasting(b).entries[1].id = tasting(b).entries[0].id
+    },
+    (b) => {
+      tasting(b).scores[0].entryId = 'missing'
+    },
+    (b) => {
+      tasting(b).scores[0].participantId = 'missing'
+    },
+    (b) => {
+      Object.assign(tasting(b).scores[0], { taste: '8' })
+    },
+    (b) => {
+      tasting(b).scores[0].texture = -0.1
+    },
+    (b) => {
+      tasting(b).scores[0].christmas = 10.01
+    },
+    (b) => {
+      tasting(b).scores.push(tasting(b).scores[0])
+    },
+    (b) => {
+      tasting(b).activity[0].at = 'i går'
+    },
+    (b) => {
+      tasting(b).activity.push(tasting(b).activity[0])
+    },
+  ]
+  const db = openStore(':memory:')
+  try {
+    const actor = addUser(db, 'admin', 'lokal', 'admin')
+    for (const change of invalid) {
+      const copy = structuredClone(backup)
+      change(copy)
+      assert.throws(() => importDatabase(db, copy, actor), isStatus(400))
+      assert.equal(db.prepare('SELECT count(*) n FROM tests').get()?.n, 0)
+    }
+  } finally {
+    db.close()
+  }
+})
+
+test('kilde-, ID- og brukerkonflikter bevarer alle eksisterende data', () => {
+  const { backup, testId } = sourceFixture()
+  const db = openStore(':memory:')
+  try {
+    const actor = addUser(db, 'admin', 'lokal', 'admin')
+    const localArchive = importArchive(db, actor).id
+    const ordered = structuredClone(backup)
+    ordered.tests.sort((a, b) => Number(b.test.id === testId) - Number(a.test.id === testId))
+    const before = exportDatabase(db).tests
+    assert.throws(() => importDatabase(db, ordered, actor), isStatus(409))
+    assert.deepEqual(exportDatabase(db).tests, before)
+    const onlyTasting = {
+      ...ordered,
+      tests: ordered.tests.filter(({ test }) => test.id === testId),
+    }
+    importDatabase(db, onlyTasting, actor)
+    const baseline = exportDatabase(db).tests
+    const changed = structuredClone(onlyTasting)
+    changed.tests[0].test.scores[0].taste = 1
+    assert.throws(() => importDatabase(db, changed, actor), isStatus(409))
+    addUser(db, 'source-user', 'annen.bruker')
+    assert.throws(() => importDatabase(db, onlyTasting, actor), isStatus(409))
+    assert.deepEqual(exportDatabase(db).tests, baseline)
+    assert.equal(importArchive(db, actor).id, localArchive)
+  } finally {
+    db.close()
+  }
+})

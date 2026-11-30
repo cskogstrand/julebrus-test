@@ -19,6 +19,7 @@ import {
   Plus,
   Search,
   Settings,
+  Shield,
   Users,
   X,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ import type { AppState, Entry, Score, TasteTest } from '../shared/types'
 import { Forms, type FormAction } from './Forms'
 import { Dashboard, EntryDetails, ProfileChart, ResultTable } from './Dashboard'
 import { Explore } from './Explore'
+import { Admin } from './Admin'
 import { exampleTest } from './example'
 import { dateLabel, osloToday } from './format'
 import '@fontsource-variable/dm-sans/wght.css'
@@ -40,6 +42,7 @@ const pages = {
   Aktivitetslogg: { icon: Activity, slug: 'logg', title: 'Aktivitetslogg' },
   Tester: { icon: FolderClosed, slug: 'tester', title: 'Alle tester' },
   Innstillinger: { icon: Settings, slug: 'innstillinger', title: 'Innstillinger' },
+  Administrasjon: { icon: Shield, slug: 'administrasjon', title: 'Administrasjon' },
 } as const
 type Page = keyof typeof pages
 const allPages = Object.keys(pages) as Page[]
@@ -284,7 +287,8 @@ function App() {
     tests.find((t) => t.id === route.id) ??
     tests.find((t) => t.startDate <= today && t.endDate >= today) ??
     tests[0]
-  const page = route.page
+  const isAdmin = state.user?.role === 'admin'
+  const page = route.page === 'Administrasjon' && !isAdmin ? 'Innstillinger' : route.page
   const canEdit =
     !!state.user && !!test && (test.ownerId === state.user.id || state.user.role === 'admin')
   const demoUser = {
@@ -390,7 +394,12 @@ function App() {
         </a>
         <nav aria-label="Hovedmeny">
           <div className="nav-group">{allPages.slice(0, 5).map(pageLink)}</div>
-          <div className="nav-group secondary-nav">{allPages.slice(5).map(pageLink)}</div>
+          <div className="nav-group secondary-nav">
+            {allPages
+              .slice(5)
+              .filter((item) => item !== 'Administrasjon' || isAdmin)
+              .map(pageLink)}
+          </div>
         </nav>
         <div className="side-bottom">
           {state.user ? (
@@ -519,7 +528,9 @@ function App() {
                         ? 'Testene du har tilgang til'
                         : page === 'Innstillinger'
                           ? 'Konto og integrasjoner'
-                          : test?.name}
+                          : page === 'Administrasjon'
+                            ? 'Brukere og database'
+                            : test?.name}
                   </p>
                 </div>
                 {(canEdit || !state.user) && page === 'Oversikt' && (
@@ -529,7 +540,15 @@ function App() {
                   </button>
                 )}
               </div>
-              {page === 'Innstillinger' ? (
+              {page === 'Administrasjon' && isAdmin ? (
+                <Admin
+                  onUsers={() => openForm('users')}
+                  onRefresh={async (message) => {
+                    await reload()
+                    if (message) setNotice(message)
+                  }}
+                />
+              ) : page === 'Innstillinger' ? (
                 <div className="panel settings">
                   <div className="panel-head">
                     <h2>
@@ -574,18 +593,6 @@ function App() {
                           API-nøkler
                         </button>
                       </div>
-                      {state.user.role === 'admin' && (
-                        <div className="settings-row">
-                          <div>
-                            <strong>Brukerkontoer</strong>
-                            <small>Opprett kontoer for deltakere og administratorer.</small>
-                          </div>
-                          <button className="button secondary" onClick={() => openForm('users')}>
-                            <Users size={16} />
-                            Brukere
-                          </button>
-                        </div>
-                      )}
                     </>
                   )}
                 </div>

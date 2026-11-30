@@ -35,6 +35,22 @@ Smak, konsistens og julescore vektes likt på skalaen 0–10. Desimaler er tilla
 
 Administratoren kan importere 2025-testen fra appen. Importen bruker et kontrollert uttrekk av det vedlagte regnearket med 25 datoer, fire navngitte gjester og 100 vurderinger. Gjentatt import åpner samme test.
 
+For å fylle den lokale databasen med 2025-testen fra terminalen, kjør `npm run seed:2025`. Skriptet bruker samme database som serveren og kan kjøres på nytt. På en tom database får den første administratoren eierskap når du fullfører oppsettet. I en eksisterende database blir den tidligst opprettede administratoren eier. Du kan også bruke en separat testdatabase:
+
+```sh
+JULEBRUS_DB=data/prove.sqlite npm run seed:2025
+JULEBRUS_DB=data/prove.sqlite PORT=3001 npm start
+```
+
+## Administrasjon
+
+På **Administrasjon** kan en innlogget administrator opprette brukere og flytte smaksdata mellom installasjoner.
+
+- **Last ned JSON** eksporterer alle tester med deltakere, datoer, bonusbruser, vurderinger, kommentarer og hendelseslogg. Filen inneholder brukernavn til kontoer som testene refererer til. Passord, økter og API-nøkler inngår ikke.
+- **Importer fil** leser en Brusklubben-eksport på opptil 32 MiB. For å bevare statistikk på tvers av tester, opprett kontoene med samme brukernavn før import. Deltakere uten treff blir gjester med poengene i behold. Ved manglende testleder overtar administratoren som importerer filen.
+- Import legger til nye tester og hopper over identiske tester. En konflikt, for eksempel samme test-ID med ulike vurderinger, avbryter hele importen. Eksisterende data beholdes.
+- **Tøm database** sletter alle tester, brukere, økter og API-nøkler. Handlingen krever at du skriver `TØM DATABASE` og bekrefter. Deretter kreves nytt administratoroppsett. Oppsettsnøkkelen finnes i serverloggen eller i `JULEBRUS_SETUP_KEY`. For å gjenopprette hele installasjonen, inkludert kontoer, bruk SQLite-sikkerhetskopien beskrevet nedenfor.
+
 ## Lagring og kontroll
 
 Databasen ligger i `data/julebrus.sqlite`. Sett `JULEBRUS_DB` til ønsket absolutt filsti for å bruke en annen plassering. Behold katalogen ved oppdatering av appen. Med SQLite-verktøyet installert kan du ta en konsistent sikkerhetskopi mens appen kjører.

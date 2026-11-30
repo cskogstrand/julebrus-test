@@ -16,15 +16,31 @@ interface Archive {
 
 export function importArchive(db: DatabaseSync, user: User) {
   requireValue(user.role === 'admin', 403, 'Bare administratorer kan importere fjorårets test.')
+  const { id } = storeArchive(db, user)
+  return { id }
+}
+
+export function seedArchive(db: DatabaseSync) {
+  return storeArchive(db, null)
+}
+
+function storeArchive(db: DatabaseSync, actor: User | null) {
   return transaction(db, () => {
     const existing = db.prepare("SELECT id FROM tests WHERE source='workbook-2025'").get()
-    if (existing) return { id: String(existing.id) }
+    if (existing) return { id: String(existing.id), created: false }
+    const owner =
+      actor ?? db.prepare("SELECT id FROM users WHERE role='admin' ORDER BY rowid LIMIT 1").get()
+    requireValue(
+      owner || !db.prepare('SELECT 1 FROM users LIMIT 1').get(),
+      409,
+      'Databasen har brukere, men mangler en administrator.',
+    )
     const archive: Archive = JSON.parse(
       readFileSync(new URL('./fixtures/2025.json', import.meta.url), 'utf8'),
     )
     const test: TasteTest = {
       id: randomUUID(),
-      ownerId: user.id,
+      ownerId: owner ? String(owner.id) : null,
       name: archive.name,
       startDate: archive.startDate,
       endDate: archive.endDate,
@@ -42,11 +58,14 @@ export function importArchive(db: DatabaseSync, user: User) {
         test.scores.push({ ...score, entryId, participantId: person.id })
       }
     }
-    record(test, `${user.name} importerte testen fra 2025.`)
+    record(
+      test,
+      actor ? `${actor.name} importerte testen fra 2025.` : 'Testen ble importert fra 2025-arkivet.',
+    )
     db.prepare("INSERT INTO tests (id,source,document) VALUES (?,'workbook-2025',?)").run(
       test.id,
       JSON.stringify(test),
     )
-    return { id: test.id }
+    return { id: test.id, created: true }
   })
 }

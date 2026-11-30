@@ -42,7 +42,7 @@ export interface TasteTest {
   name: string
   startDate: string
   endDate: string
-  ownerId: string
+  ownerId: string | null
   participants: Participant[]
   entries: Entry[]
   scores: Score[]
