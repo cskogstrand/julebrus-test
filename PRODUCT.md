@@ -12,4 +12,6 @@ Brukeren delegerte valget og foretrekker TypeScript. React, Node.js og SQLite gi
 
 ## Visuelt
 
-Mørk først. Brukeren valgte en nøktern resultatoversikt med mest plass til tabeller. Dagens smaking skal være lett å finne.
+Lyst og mørkt tema er likeverdige. Temaet følger systemet og kan velges i menyen. Kalenderen med nummererte luker er forsiden i hver test, og dagens luke skal være lett å finne. Kommende luker er lukket for deltakerne. Testlederen bestemmer om de kan tjuvtitte. Brusene vises som figurer med brusens farge og emballasje. Resultatene skal være enkle å sammenligne på desktop.
+
+Det som gjelder alle tester (kalenderlisten, konto og administrasjon) holdes adskilt fra det som hører til én test (kalender, resultater, deltakere og oppsett).
