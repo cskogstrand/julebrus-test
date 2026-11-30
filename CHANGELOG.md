@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+<!-- release-source: 1e26f4c2f3755f714aba126410096efabb1e4f0f -->
+
+- chore: add a dev preview launch config
+- docs: describe the calendar redesign, product catalog and dashboard
+- feat: add a soda dashboard comparing products across calendars
+- feat: let users edit their profile and avatar, and admins edit users
+- feat: plan sodas in a batch table linked to brands and products
+- feat: redesign the app as a christmas calendar with light and dark themes
+- feat: hide future doors with a peek rule set by the test leader
+
 ## 0.1.1
 
 <!-- release-source: c6c0a3c0d43cebc4b80654e8936b9b44b90beb30 -->

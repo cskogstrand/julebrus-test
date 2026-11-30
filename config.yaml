@@ -1,7 +1,7 @@
 name: Brusklubben
 slug: brusklubben
 description: Planlegg julebrussmakinger, gi poeng og følg resultatene.
-version: "0.1.1"
+version: "0.2.0"
 url: https://github.com/cskogstrand/julebrus-test
 arch:
   - aarch64
