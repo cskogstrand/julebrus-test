@@ -1,0 +1,589 @@
+.sd-page > .page-head {
+  margin-bottom: 0;
+}
+
+/* Summary and the grouping switch */
+.sd-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.sd-summary {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+/* Filters: one bar from 760px, behind a disclosure below */
+.sd-filter-toggle {
+  display: none;
+}
+.sd-filter-toggle .chip {
+  min-height: 22px;
+  padding: 0 8px;
+}
+.sd-filter-toggle[aria-expanded='true'] .sd-chevron {
+  transform: rotate(180deg);
+}
+.sd-filter-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.sd-filter-grid > * {
+  flex: 1 1 140px;
+}
+.sd-filter-grid > .sd-search {
+  flex: 2 1 220px;
+}
+.sd-filter-grid > .sd-reset {
+  flex: 0 0 auto;
+}
+.sd-filter-grid > :last-child:not(.sd-reset),
+.sd-filter-grid > .sd-reset + * {
+  flex-basis: 180px;
+}
+.sd-filter-grid .field > label {
+  white-space: nowrap;
+}
+.sd-label {
+  font-size: var(--t-13);
+  font-weight: 700;
+}
+@media (max-width: 759px) {
+  .sd-filter-toggle {
+    display: inline-flex;
+  }
+  .sd-filter-grid {
+    display: none;
+    margin-top: 12px;
+  }
+  .sd-filters.open .sd-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .sd-filter-grid > :is(.sd-search, .sd-calendars) {
+    grid-column: 1 / -1;
+  }
+  .sd-filter-grid > .sd-reset {
+    justify-self: start;
+  }
+}
+
+/* Calendar multi-select: looks like a select, opens a floating list of checkboxes */
+.sd-pop {
+  position: relative;
+}
+.sd-pop > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 38px 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background-color: var(--surface-2);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-2) 50%),
+    linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position:
+    calc(100% - 21px) 50%,
+    calc(100% - 15px) 50%;
+  background-repeat: no-repeat;
+  background-size: 6px 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+.sd-pop > summary::-webkit-details-marker {
+  display: none;
+}
+.sd-pop > summary:hover {
+  border-color: var(--ink-3);
+}
+.sd-pop-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(340px, calc(100vw - 2 * var(--gutter)));
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.sd-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.sd-check:hover {
+  background: var(--surface-2);
+}
+
+/* The table */
+.sd-wrap {
+  container-type: inline-size;
+}
+.sd-table tbody tr.sd-row {
+  position: relative;
+}
+.sd-table tbody tr.sd-row:hover {
+  background: var(--surface-2);
+}
+.sd-table tbody tr.sd-first {
+  background: var(--butter);
+}
+.sd-table :is(.col-rank, .num, .col-trend, .col-pick) {
+  width: 1%;
+}
+.sd-table .col-points {
+  color: var(--ink);
+  font-size: var(--t-18);
+  font-weight: 800;
+}
+.sd-table thead .col-points {
+  color: var(--ink-2);
+  font-size: var(--t-13);
+}
+.sd-table thead th button {
+  margin-inline: -8px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+}
+.sd-table thead th.num button {
+  flex-direction: row-reverse;
+}
+.sd-table thead th button:hover,
+.sd-table thead th[aria-sort] button {
+  color: var(--ink);
+}
+.sd-table thead th:not([aria-sort]) svg {
+  color: var(--numeral);
+}
+.sd-table .col-pick {
+  text-align: center;
+}
+.sd-crit-label {
+  display: none;
+}
+
+.sd-soda {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+.sd-soda-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.3;
+}
+.sd-name {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  font-weight: 500;
+  text-align: left;
+  outline: none;
+}
+.sd-name b {
+  font-weight: 700;
+}
+/* The whole row opens and closes the detail. */
+.sd-name::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.sd-name:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sd-name .sd-chevron {
+  vertical-align: -3px;
+  color: var(--ink-2);
+  transition: transform 150ms ease-out;
+}
+.sd-name[aria-expanded='true'] .sd-chevron {
+  transform: rotate(180deg);
+}
+.sd-row:hover .sd-name > span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.sd-sub {
+  color: var(--ink-2);
+  font-size: var(--t-14);
+}
+.sd-pick {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -6px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+.sd-pick:hover {
+  background: var(--surface);
+}
+.sd-pick:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sd-pick input:focus-visible {
+  outline: none;
+}
+
+/* Dot strip: one dot per calendar on 0–10 */
+.sd-strip {
+  display: block;
+}
+.sd-strip svg {
+  display: block;
+  width: 104px;
+  height: 20px;
+}
+.sd-strip-track,
+.sd-strip-tick {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+.sd-strip-dot {
+  fill: var(--surface);
+  stroke: var(--ink-2);
+  stroke-width: 1.5;
+}
+.sd-strip-last {
+  fill: var(--ink);
+}
+
+/* Every tasting of a row */
+.sd-detail > td {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.sd-detail-body {
+  display: grid;
+  gap: 8px;
+  /* The tasting table scrolls in its own frame instead of widening the outer table. */
+  contain: inline-size;
+}
+.sd-tastings.table :is(th, td):first-child {
+  padding-left: 16px;
+}
+.sd-tastings .link {
+  white-space: nowrap;
+}
+.sd-tastings .sd-date {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.sd-variant .soda-meta {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.sd-detail-points {
+  font-weight: 800;
+}
+
+/* Phone and narrow frames: two lines per soda, as in the calendar standings */
+@container (max-width: 780px) {
+  .sd-table.table,
+  .sd-table.table > :is(thead, tbody),
+  .sd-table.table > * > tr > :is(th, td) {
+    display: block;
+  }
+  .sd-wrap .sd-table.table > * > tr > :is(th, td) {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .sd-table.table > * > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  /* Rank over the compare box in a left column, then the portrait; name and criteria after them. */
+  .sd-table.table tbody tr.sd-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 7.5rem));
+    gap: 4px 10px;
+    min-height: 100px;
+    padding: 10px 12px 12px 108px;
+    border-top: 1px solid var(--line);
+  }
+  .sd-table.table tbody :is(.col-rank, .col-pick, .col-points) {
+    position: absolute;
+  }
+  .sd-table.table tbody .col-rank {
+    top: 10px;
+    left: 12px;
+    width: 32px;
+    text-align: center;
+  }
+  .sd-table.table tbody .col-pick {
+    top: 44px;
+    left: 6px;
+  }
+  .sd-pick {
+    margin: 0;
+  }
+  .sd-table.table tbody .col-points {
+    top: 10px;
+    right: 12px;
+    line-height: 1.3;
+    pointer-events: none;
+  }
+  .sd-table .sd-soda .bottle {
+    position: absolute;
+    top: 14px;
+    left: 54px;
+  }
+  .sd-table.table tbody .col-soda {
+    grid-column: 1 / -1;
+  }
+  .sd-table :is(.sd-soda, .sd-soda-text) {
+    display: block;
+  }
+  /* The name leaves room for the points. */
+  .sd-wrap .sd-table.table tbody .col-soda {
+    padding-right: 3.5rem;
+  }
+  .sd-table .sd-sub,
+  .sd-table .soda-meta {
+    display: block;
+    margin-top: 2px;
+  }
+  .sd-table .soda-meta {
+    display: flex;
+  }
+  .sd-table .col-soda .soda-fact:not(.sugar-free) {
+    display: none;
+  }
+  .sd-table.table :is(.col-cals, .col-count, .col-trend) {
+    display: none;
+  }
+  .sd-table.table tbody .col-crit {
+    line-height: 1.3;
+    font-size: var(--t-14);
+    font-weight: 700;
+    text-align: left;
+  }
+  .sd-table .sd-crit-label {
+    display: block;
+    color: var(--ink-2);
+    font-size: var(--t-12);
+    font-weight: 500;
+  }
+  .sd-table.table tbody tr.sd-detail {
+    display: block;
+  }
+  .sd-wrap .sd-table.table .sd-detail > td {
+    padding: 12px;
+    border-top: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  .sd-tastings.table :is(th, td) {
+    white-space: nowrap;
+  }
+
+  /* The header row becomes a strip of sort buttons. */
+  .sd-table > thead tr {
+    gap: 4px;
+    padding: 8px 10px;
+    background: var(--surface-2);
+  }
+  .sd-table > thead tr::before {
+    margin-right: 6px;
+    color: var(--ink-2);
+    font-size: var(--t-13);
+    font-weight: 700;
+    content: attr(data-label);
+  }
+  .sd-table.table thead :is(.col-trend, .col-pick) {
+    display: none;
+  }
+  .sd-table > thead th button,
+  .sd-table > thead th.num button {
+    flex-direction: row;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid transparent;
+  }
+  .sd-table > thead th[aria-sort] button {
+    border-color: var(--line);
+    background: var(--surface);
+  }
+  .sd-table > thead th:not([aria-sort]) svg {
+    display: none;
+  }
+}
+@container (max-width: 340px) {
+  /* Too narrow for the portrait in the left column: it floats beside the name instead. */
+  .sd-table.table tbody tr.sd-row {
+    padding-left: 56px;
+  }
+  .sd-table .sd-soda .bottle {
+    position: static;
+    float: left;
+    margin-right: 8px;
+  }
+  .sd-table.table tbody .col-soda {
+    min-height: 48px;
+  }
+}
+@media (pointer: coarse) {
+  .sd-table thead th button {
+    min-height: 44px;
+  }
+}
+
+/* Compare chart */
+.sd-chart {
+  display: grid;
+  gap: 12px;
+}
+.sd-chart .card-head {
+  margin-bottom: 0;
+}
+.sd-chart h2 {
+  font-size: var(--t-18);
+}
+.sd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.sd-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--t-14);
+  font-weight: 700;
+}
+.sd-legend svg {
+  width: 28px;
+  height: 16px;
+}
+.sd-legend-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+}
+.sd-legend-remove:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .sd-legend-remove {
+    width: 44px;
+    height: 44px;
+  }
+}
+.sd-chart-frame {
+  min-height: 240px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.sd-chart-svg {
+  display: block;
+  overflow: visible;
+}
+.sd-grid {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+.sd-grid-minor {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.sd-axis {
+  fill: var(--ink-2);
+  font-size: var(--t-12);
+  font-weight: 700;
+}
+.sd-series-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.sd-marker {
+  stroke: var(--surface);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+.sd-mark {
+  outline: none;
+  cursor: default;
+}
+.sd-mark-ring {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 2;
+  opacity: 0;
+}
+.sd-mark:focus-visible .sd-mark-ring {
+  opacity: 1;
+}
+.sd-mark-value {
+  fill: var(--ink);
+  font-size: var(--t-13);
+  font-weight: 800;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  paint-order: stroke;
+  opacity: 0;
+  pointer-events: none;
+}
+.sd-mark:is(:hover, :focus-visible) .sd-mark-value {
+  opacity: 1;
+}
+.sd-tag {
+  fill: var(--ink);
+  font-size: var(--t-13);
+  font-weight: 700;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+.sd-chart-table > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--primary);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.sd-chart-table[open] > summary {
+  margin-bottom: 8px;
+}
