@@ -18,13 +18,16 @@ import {
   Users,
 } from 'lucide-react'
 import type { AppState, Entry, TasteTest } from '../shared/types'
+import { photoUrl } from '../shared/photo'
 import { standings } from '../shared/ranking'
 import { criteria, dateLabel, mean, osloToday, points } from './format'
 
-export function Bottle({ color }: { color: string }) {
+function Bottle({ entry, testId }: { entry: Entry; testId: string }) {
+  if (entry.photoId)
+    return <img className="bottle-mark bottle-photo" src={photoUrl(testId, entry.photoId)} alt="" />
   const tone =
     ({ brun: 'amber', rød: 'red', oransje: 'orange', lilla: 'purple' } as Record<string, string>)[
-      color.toLowerCase()
+      entry.color.toLowerCase()
     ] || 'neutral'
   return (
     <span aria-hidden="true" className={'bottle-mark ' + tone}>
@@ -154,7 +157,7 @@ export function ResultTable({
                 </td>
                 <td>
                   <button className="drink-link" onClick={() => onEntry(entry)}>
-                    <Bottle color={entry.color} />
+                    <Bottle entry={entry} testId={test.id} />
                     <span>
                       <strong>{entry.name}</strong>
                       <small>
@@ -255,7 +258,15 @@ export function Dashboard({ test, onEntry, onScore, onNav, onAdd, canEdit }: Das
   return (
     <div className="dashboard-grid">
       <section className="daily">
-        <div className="daily-art" aria-hidden="true"></div>
+        <div
+          className="daily-art"
+          aria-hidden="true"
+          style={
+            featured?.photoId
+              ? { backgroundImage: 'url(' + photoUrl(test.id, featured.photoId) + ')' }
+              : undefined
+          }
+        />
         <div className="daily-copy">
           <span className="day-label">
             <CalendarDays size={14} />
@@ -414,7 +425,7 @@ export function EntryDetails({
   return (
     <>
       <div className="detail-intro">
-        <Bottle color={entry.color} />
+        <Bottle entry={entry} testId={test.id} />
         <div>
           <span className="small-muted">
             {dateLabel(entry.date, { weekday: 'long', day: 'numeric', month: 'long' })}

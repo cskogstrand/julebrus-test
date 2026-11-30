@@ -1,16 +1,24 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
 import type { TasteTest, User } from '../shared/types.ts'
-import { dateField, field, requireValue, transaction } from './store.ts'
+import { jpegPrefix } from '../shared/photo.ts'
+import { dateField, decodePhoto, field, requireValue, storePhoto, transaction } from './store.ts'
 
 function checked(value: unknown, message: string): asserts value {
   requireValue(value, 400, message)
 }
 
-function object(value: unknown, keys: string[], label: string): Record<string, unknown> {
+function object(
+  value: unknown,
+  keys: string[],
+  label: string,
+  optional: string[] = [],
+): Record<string, unknown> {
   checked(value && typeof value === 'object' && !Array.isArray(value), `Ugyldig ${label}.`)
   checked(
-    Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key)),
+    keys.every((key) => Object.hasOwn(value, key)) &&
+      Object.keys(value).length ===
+        keys.length + optional.filter((key) => Object.hasOwn(value, key)).length,
     `Uventede eller manglende felter i ${label}.`,
   )
   return value as Record<string, unknown>
@@ -103,7 +111,9 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
   )
 
   const entries = array(t.entries, 'bruser').map((raw) => {
-    const e = object(raw, ['id', 'name', 'date', 'bonus', 'color', 'sugar', 'container'], 'brus')
+    const e = object(raw, ['id', 'name', 'date', 'bonus', 'color', 'sugar', 'container'], 'brus', [
+      'photoId',
+    ])
     const scheduled = date(e.date)
     checked(startDate <= scheduled && scheduled <= endDate, 'En brus ligger utenfor testperioden.')
     checked(typeof e.bonus === 'boolean', 'Ugyldig bonusmarkering.')
@@ -115,6 +125,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       color: string(e.color, 'farge', 80, true),
       sugar: string(e.sugar, 'sukker', 80, true),
       container: string(e.container, 'emballasje', 80, true),
+      ...(e.photoId === undefined ? {} : { photoId: id(e.photoId) }),
     }
   })
   const entryIds = unique(
@@ -177,11 +188,19 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
 type StoredTest = { source: 'workbook-2025' | null; test: TasteTest }
 
 function parseTests(value: unknown, userIds: Set<string>) {
-  const tests = array(value, 'tester').map((raw): StoredTest => {
-    const item = object(raw, ['source', 'test'], 'testoppføring')
+  const tests = array(value, 'tester').map((raw) => {
+    const item = object(raw, ['source', 'test'], 'testoppføring', ['photos'])
     const source = item.source
     checked(source === null || source === 'workbook-2025', 'Ukjent testkilde.')
-    return { source, test: parseTest(item.test, userIds, source) }
+    const test = parseTest(item.test, userIds, source)
+    const ids = new Set(test.entries.flatMap((e) => (e.photoId ? [e.photoId] : [])))
+    const photos = object(item.photos === undefined ? {} : item.photos, [...ids], 'brusbilder')
+    const decoded = [...ids].map((id) => {
+      const photo = decodePhoto(photos[id])
+      checked(photo.id === id, 'Bildet stemmer ikke med brusens bilde-ID.')
+      return photo
+    })
+    return { source, test, photos: decoded }
   })
   unique(
     tests.map(({ test }) => test.id),
@@ -194,12 +213,12 @@ function parseTests(value: unknown, userIds: Set<string>) {
   return tests
 }
 
-function storeTests(db: DatabaseSync, tests: StoredTest[], actorId: string) {
+function storeTests(db: DatabaseSync, tests: ReturnType<typeof parseTests>, actorId: string) {
   const existingById = db.prepare('SELECT source, document FROM tests WHERE id = ?')
   const existingBySource = db.prepare('SELECT id FROM tests WHERE source = ?')
   const insert = db.prepare('INSERT INTO tests(id, source, document) VALUES (?, ?, ?)')
   let importedTests = 0
-  for (const { source, test } of tests) {
+  for (const { source, test, photos } of tests) {
     const existing = existingById.get(test.id)
     if (existing) {
       const saved: TasteTest = JSON.parse(String(existing.document))
@@ -219,6 +238,7 @@ function storeTests(db: DatabaseSync, tests: StoredTest[], actorId: string) {
     )
     test.ownerId ??= actorId
     insert.run(test.id, source, JSON.stringify(test))
+    for (const photo of photos) storePhoto(db, test.id, photo.id, photo.bytes)
     importedTests++
   }
   return { importedTests, skippedTests: tests.length - importedTests }
@@ -226,15 +246,15 @@ function storeTests(db: DatabaseSync, tests: StoredTest[], actorId: string) {
 
 interface DatabaseExport {
   format: 'brusklubben'
-  version: 1
+  version: 1 | 2
   exportedAt: string
   users: Pick<User, 'id' | 'username'>[]
-  tests: StoredTest[]
+  tests: (StoredTest & { photos?: Record<string, string> })[]
 }
 
 export function exportDatabase(db: DatabaseSync): DatabaseExport {
   return transaction(db, () => {
-    const tests = db
+    const tests: DatabaseExport['tests'] = db
       .prepare('SELECT source, document FROM tests ORDER BY id')
       .all()
       .map((row) => ({
@@ -242,7 +262,18 @@ export function exportDatabase(db: DatabaseSync): DatabaseExport {
         test: JSON.parse(String(row.document)) as TasteTest,
       }))
     const referenced = new Set<string>()
-    for (const { test } of tests) {
+    const getPhotos = db.prepare('SELECT id, jpeg FROM photos WHERE testId=?')
+    for (const item of tests) {
+      const test = item.test
+      const photos = getPhotos.all(test.id)
+      if (photos.length) {
+        item.photos = Object.fromEntries(
+          photos.map(({ id, jpeg }) => [
+            id,
+            jpegPrefix + Buffer.from(jpeg as Uint8Array).toString('base64'),
+          ]),
+        )
+      }
       if (test.ownerId) referenced.add(test.ownerId)
       for (const participant of test.participants) {
         if (participant.userId) referenced.add(participant.userId)
@@ -253,7 +284,8 @@ export function exportDatabase(db: DatabaseSync): DatabaseExport {
       .all()
       .map((row) => ({ id: String(row.id), username: String(row.username) }))
       .filter((user) => referenced.has(user.id))
-    return { format: 'brusklubben', version: 1, exportedAt: new Date().toISOString(), users, tests }
+    const version = tests.some((item) => item.photos) ? 2 : 1
+    return { format: 'brusklubben', version, exportedAt: new Date().toISOString(), users, tests }
   })
 }
 
@@ -261,7 +293,7 @@ export function importDatabase(db: DatabaseSync, backup: unknown, actor: User) {
   requireValue(actor.role === 'admin', 403, 'Bare administratorer kan importere testdata.')
   const data = object(backup, ['format', 'version', 'exportedAt', 'users', 'tests'], 'eksportfil')
   checked(
-    data.format === 'brusklubben' && data.version === 1,
+    data.format === 'brusklubben' && (data.version === 1 || data.version === 2),
     'Ukjent eksportformat eller versjon.',
   )
   timestamp(data.exportedAt)

@@ -8,6 +8,7 @@ import type { Server } from 'node:http'
 import { createApp } from '../server/index.ts'
 import type { AppState, TasteTest } from '../shared/types.ts'
 import { standings } from '../shared/ranking.ts'
+import { jpegPrefix, maxPhotoBytes, photoUrl } from '../shared/photo.ts'
 
 async function start(databasePath: string) {
   const { server } = createApp({ databasePath, setupKey: 'local-test-key' })
@@ -52,12 +53,87 @@ function client(base: string) {
     )
     return result.value
   }
-  return { send, ok, state: async () => (await ok('/state')) as AppState }
+  return {
+    send,
+    ok,
+    state: async () => (await ok('/state')) as AppState,
+    photo: (testId: string, photoId: string) =>
+      fetch(base + photoUrl(testId, photoId), { headers: { cookie } }),
+  }
 }
 
 const adminAccount = { name: 'Testleder', username: 'leder', password: 'lokalt testpassord' }
 const account = { name: 'Deltaker', username: 'deltaker', password: 'langt testpassord' }
 const testData = { name: 'Advent', startDate: '2026-12-01', endDate: '2026-12-24' }
+
+test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const owner = client(base),
+      member = client(base),
+      anonymous = client(base)
+    await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    const user = await owner.ok('/users', account)
+    await member.ok('/login', account)
+    const { id } = await owner.ok('/tests', testData)
+    const path = '/tests/' + id + '/entries'
+    const entry = { name: 'Rød', date: testData.startDate }
+    const bytes = Buffer.from(
+      '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCRADKW/9k=',
+      'base64',
+    )
+    const photo = jpegPrefix + bytes.toString('base64')
+    const first = await owner.ok(path, { ...entry, photo })
+    const photoId = (await owner.state()).tests[0].entries[0].photoId!
+    assert.deepEqual(Buffer.from(await (await owner.photo(id, photoId)).arrayBuffer()), bytes)
+    assert.equal((await anonymous.photo(id, photoId)).status, 401)
+    assert.equal((await member.photo(id, photoId)).status, 404)
+    await owner.ok('/tests/' + id + '/participants', { userId: user.id })
+    assert.equal((await member.photo(id, photoId)).headers.get('content-type'), 'image/jpeg')
+    const edit = { ...entry, id: first.id }
+    assert.equal((await member.send(path, { ...edit, photo: null })).status, 403)
+    await owner.ok(path, { ...edit, name: 'Rød flaske' })
+    for (const invalid of ['https://invalid.test', jpegPrefix + 'bmVp']) {
+      assert.equal((await owner.send(path, { ...edit, photo: invalid })).status, 400)
+    }
+    assert.equal(
+      (await owner.send(path, { ...edit, photo: jpegPrefix + 'A'.repeat(maxPhotoBytes * 2) }))
+        .status,
+      413,
+    )
+    const backup = await owner.ok('/admin/export')
+    assert.equal(backup.tests[0].photos[photoId], photo)
+    assert.equal((await owner.ok('/admin/import', backup)).skippedTests, 1)
+    const changed = structuredClone(backup)
+    delete changed.tests[0].photos[photoId]
+    assert.equal((await owner.send('/admin/import', changed)).status, 400)
+
+    const second = await owner.ok(path, { ...entry, bonus: true, photo })
+    // Same JPEG with a comment segment, giving the replacement its own image ID.
+    const replacement =
+      jpegPrefix +
+      Buffer.concat([
+        bytes.subarray(0, 2),
+        Buffer.from('fffe000361', 'hex'),
+        bytes.subarray(2),
+      ]).toString('base64')
+    await owner.ok(path, { ...edit, photo: replacement })
+    const replacementId = (await owner.state()).tests[0].entries[0].photoId!
+    assert.notEqual(replacementId, photoId)
+    assert.equal((await owner.photo(id, photoId)).status, 200)
+    await owner.ok(path, { ...entry, id: second.id, bonus: true, photo: null })
+    assert.equal((await owner.photo(id, photoId)).status, 404)
+    assert.equal((await owner.photo(id, replacementId)).status, 200)
+
+    await owner.ok('/admin/clear', { confirmation: 'TØM DATABASE' })
+    await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    await owner.ok('/admin/import', backup)
+    assert.deepEqual(Buffer.from(await (await owner.photo(id, photoId)).arrayBuffer()), bytes)
+    assert.equal((await owner.photo(id, replacementId)).status, 404)
+  } finally {
+    await stop(server)
+  }
+})
 
 test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagring og tilbakekalling', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-api-'))

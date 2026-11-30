@@ -122,6 +122,112 @@ body:has(.jf-dialog[open]) {
   padding-right: 0.5rem;
   cursor: pointer;
 }
+.jf-native-choice {
+  display: none;
+}
+.jf-desktop-choice {
+  position: relative;
+}
+.jf-desktop-choice button,
+.jf-desktop-choice li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.jf-desktop-choice button {
+  min-height: 44px;
+  background: var(--bg);
+  border: 1px solid var(--form-line);
+  border-radius: 8px;
+}
+.jf-desktop-choice button:hover {
+  border-color: var(--form-muted);
+}
+.jf-desktop-choice button[aria-expanded='true'] {
+  border-color: var(--form-focus);
+}
+.jf-desktop-choice button svg {
+  flex: none;
+  color: var(--form-muted);
+}
+.jf-desktop-choice button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+  color: var(--form-focus);
+}
+.jf-desktop-choice ul {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 4px) 0 auto;
+  list-style: none;
+  padding: 4px;
+  max-height: min(16rem, 38dvh);
+  overflow-y: auto;
+  background: var(--form-raised);
+  border: 1px solid var(--form-line);
+  border-radius: 9px;
+}
+.jf-desktop-choice ul[data-above='true'] {
+  inset: auto 0 calc(100% + 4px);
+}
+.jf-desktop-choice li {
+  min-height: 38px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.jf-desktop-choice li:hover,
+.jf-desktop-choice li[data-active='true'] {
+  background: var(--form-bg);
+}
+.jf-desktop-choice li[aria-selected='true'] {
+  color: var(--form-focus);
+}
+@media (pointer: coarse), (max-width: 38rem) {
+  .jf-desktop-choice {
+    display: none;
+  }
+  .jf-native-choice {
+    display: block;
+  }
+}
+.jf-photo legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+.jf-photo legend small {
+  color: var(--form-muted);
+  font-weight: 400;
+}
+.jf-photo video {
+  display: block;
+  max-width: 100%;
+  max-height: 12rem;
+  margin-bottom: 0.65rem;
+  border-radius: 8px;
+}
+.jf-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.jf-photo-row img {
+  width: 4.5rem;
+  height: 5.5rem;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--bg);
+}
+.jf-photo-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
 .jf-field textarea {
   resize: vertical;
 }

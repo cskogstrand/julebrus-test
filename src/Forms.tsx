@@ -2,6 +2,9 @@ import { cloneElement, useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactElement } from 'react'
 import { ArrowRight, Check, Copy, KeyRound, X } from 'lucide-react'
 import type { AppState, Entry, Score, TasteTest } from '../shared/types'
+import { photoUrl } from '../shared/photo'
+import { EntryPhoto } from './EntryPhoto'
+import { EntrySelect } from './EntrySelect'
 import './forms.css'
 
 export type FormAction =
@@ -367,10 +370,12 @@ function EntryFields({
   test,
   entry,
   tests,
+  children,
 }: {
   test: TasteTest
   entry?: Entry
   tests: TasteTest[]
+  children: ReactElement
 }) {
   const [name, setName] = useState(entry?.name ?? '')
   const [edited, setEdited] = useState<Partial<Record<EntryDetail, string>>>({})
@@ -389,7 +394,6 @@ function EntryFields({
   function setDetail(key: EntryDetail, value: string) {
     setEdited((current) => ({ ...current, [key]: value }))
   }
-  const sugar = detail('sugar')
   const [date, setDate] = useState(entry?.date || nextAvailableDate(test))
   const hasMain = (day: string) =>
     test.entries.some((other) => other.id !== entry?.id && !other.bonus && other.date === day)
@@ -447,6 +451,7 @@ function EntryFields({
           <small>En ekstra brus på samme dag, med egne poeng.</small>
         </span>
       </label>
+      {children}
       <details
         className="jf-details"
         open={entry?.color || entry?.sugar || entry?.container ? true : undefined}
@@ -455,48 +460,29 @@ function EntryFields({
           Brusdetaljer <small>(valgfritt)</small>
         </summary>
         <div className="jf-flow jf-detail-body">
-          <Field label="Farge">
-            <input
-              name="color"
-              maxLength={80}
-              value={detail('color')}
-              onChange={(event) => setDetail('color', event.currentTarget.value)}
-              list="jf-colors"
-              placeholder="Velg eller skriv"
-            />
-          </Field>
-          <datalist id="jf-colors">
-            {['Rød', 'Brun', 'Oransje', 'Lilla'].map((value) => (
-              <option key={value} value={value} />
-            ))}
-          </datalist>
-          <Field label="Inneholder sukker">
-            <select
-              name="sugar"
-              value={sugar}
-              onChange={(event) => setDetail('sugar', event.currentTarget.value)}
-            >
-              {sugar && !['Ja', 'Nei'].includes(sugar) && <option>{sugar}</option>}
-              <option value="">Ukjent</option>
-              <option>Ja</option>
-              <option>Nei</option>
-            </select>
-          </Field>
-          <Field label="Emballasje">
-            <input
-              name="container"
-              maxLength={80}
-              value={detail('container')}
-              onChange={(event) => setDetail('container', event.currentTarget.value)}
-              list="jf-containers"
-              placeholder="Velg eller skriv"
-            />
-          </Field>
-          <datalist id="jf-containers">
-            {['Glassflaske', 'Plastflaske', 'Aluboks'].map((value) => (
-              <option key={value} value={value} />
-            ))}
-          </datalist>
+          <EntrySelect
+            name="color"
+            label="Farge"
+            choices={['Rød', 'Brun', 'Oransje', 'Lilla']}
+            value={detail('color')}
+            onChange={(value) => setDetail('color', value)}
+            customLabel="Annen farge"
+          />
+          <EntrySelect
+            name="sugar"
+            label="Inneholder sukker"
+            choices={['Ja', 'Nei']}
+            value={detail('sugar')}
+            onChange={(value) => setDetail('sugar', value)}
+          />
+          <EntrySelect
+            name="container"
+            label="Emballasje"
+            choices={['Glassflaske', 'Plastflaske', 'Aluboks']}
+            value={detail('container')}
+            onChange={(value) => setDetail('container', value)}
+            customLabel="Annen emballasje"
+          />
         </div>
       </details>
     </>
@@ -649,6 +635,8 @@ export function Forms({ action, state, test, entry, onClose, onSaved, onDemoScor
   const dialog = useRef<HTMLDialogElement>(null)
   const busyRef = useRef(false)
   const [busy, setBusy] = useState(false)
+  const [photo, setPhoto] = useState<string | null>()
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [token, setToken] = useState('')
@@ -725,6 +713,7 @@ export function Forms({ action, state, test, entry, onClose, onSaved, onDemoScor
             ...data,
             id: action === 'edit-entry' ? entry?.id : undefined,
             bonus: data.bonus === 'on',
+            photo,
           })
           await onSaved(action === 'entry' ? 'Brusen er lagt til.' : 'Brusen er oppdatert.')
           break
@@ -802,6 +791,7 @@ export function Forms({ action, state, test, entry, onClose, onSaved, onDemoScor
       className="jf-dialog"
       aria-labelledby="jf-title"
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         if (!busy) onClose()
       }}
@@ -943,7 +933,19 @@ export function Forms({ action, state, test, entry, onClose, onSaved, onDemoScor
                   test={test}
                   tests={state.tests}
                   entry={action === 'edit-entry' ? entry : undefined}
-                />
+                >
+                  <EntryPhoto
+                    preview={
+                      photo === undefined && entry?.photoId
+                        ? photoUrl(test.id, entry.photoId)
+                        : photo
+                    }
+                    cameraOpen={cameraOpen}
+                    setCameraOpen={setCameraOpen}
+                    onPhoto={setPhoto}
+                    run={run}
+                  />
+                </EntryFields>
               )}
               {action === 'participant' && test && <ParticipantFields state={state} test={test} />}
               {(action === 'login' || action === 'setup' || action === 'users') && (
@@ -958,7 +960,7 @@ export function Forms({ action, state, test, entry, onClose, onSaved, onDemoScor
                 <button type="button" className="jf-button" onClick={onClose}>
                   {action === 'tokens' || action === 'users' ? 'Ferdig' : 'Avbryt'}
                 </button>
-                <button type="submit" className="jf-button jf-primary">
+                <button type="submit" className="jf-button jf-primary" disabled={cameraOpen}>
                   {action === 'tokens' && <KeyRound size={16} />}
                   {busy ? 'Venter …' : submitLabel}
                 </button>

@@ -19,6 +19,7 @@ export interface Entry {
   color: string
   sugar: string
   container: string
+  photoId?: string
 }
 
 export interface Score {
