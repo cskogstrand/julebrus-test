@@ -87,7 +87,7 @@ const scores: Score[] = points.flatMap((tasting, index) =>
   })),
 )
 
-export const exampleTest: TasteTest = {
+export const exampleTest = {
   id: 'example',
   name: `Julebrustesten ${today.slice(0, 4)}`,
   ownerId: 'demo-owner',
@@ -105,4 +105,4 @@ export const exampleTest: TasteTest = {
       text: 'Alma la til Solo Super Julebrus som bonusbrus.',
     },
   ],
-}
+} satisfies TasteTest

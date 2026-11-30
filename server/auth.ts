@@ -27,7 +27,12 @@ function passwordKey(password: string, salt: string) {
   })
 }
 
-export async function createAccount(db: DatabaseSync, data: Body, setup: boolean): Promise<User> {
+export async function createAccount(
+  db: DatabaseSync,
+  data: Body,
+  setup: boolean,
+  authorize?: () => void,
+): Promise<User> {
   const name = field(data.name, 'navn', 80)
   const username = field(data.username, 'brukernavn', 64).toLocaleLowerCase('nb')
   const password = data.password
@@ -47,6 +52,8 @@ export async function createAccount(db: DatabaseSync, data: Body, setup: boolean
   const key = await passwordKey(password, salt)
   const user: User = { id: randomUUID(), name, username, role }
   return transaction(db, () => {
+    // A reset can invalidate the administrator's session while scrypt is running.
+    authorize?.()
     requireValue(!setup || needsSetup(db), 409, 'Administrator er allerede opprettet.')
     requireValue(
       !db.prepare('SELECT 1 FROM users WHERE username=?').get(username),
@@ -60,6 +67,12 @@ export async function createAccount(db: DatabaseSync, data: Body, setup: boolean
       role,
       salt + ':' + key.toString('hex'),
     )
+    if (setup) {
+      db.prepare(
+        `UPDATE tests SET document=json_set(document,'$.ownerId',?)
+        WHERE source='workbook-2025' AND json_type(document,'$.ownerId')='null'`,
+      ).run(user.id)
+    }
     return user
   })
 }

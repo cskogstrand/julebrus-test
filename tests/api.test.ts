@@ -278,3 +278,50 @@ test('samtidige oppsett og innlegginger bevarer én administrator og én ordinæ
     await stop(server)
   }
 })
+
+test('administrator eksporterer JSON, tømmer databasen og importerer 2025 etter nytt oppsett', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const admin = client(base)
+    const member = client(base)
+    const anonymous = client(base)
+    const clear = { confirmation: 'TØM DATABASE' }
+    await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    await admin.ok('/users', account)
+    await member.ok('/login', account)
+    const { token } = await admin.ok('/tokens', { name: 'Testnøkkel' })
+    const archive = await admin.ok('/tests/import-2025', {})
+
+    for (const [path, body] of [
+      ['/admin/export', undefined],
+      ['/admin/import', {}],
+      ['/admin/clear', clear],
+    ] as const) {
+      assert.equal((await anonymous.send(path, body)).status, 401)
+      assert.equal((await member.send(path, body)).status, 403)
+      assert.equal((await anonymous.send(path, body, token)).status, 401)
+    }
+    const backup = await admin.ok('/admin/export')
+    assert.equal(backup.version, 1)
+    assert.equal(backup.tests.length, 1)
+    assert.equal((await admin.send('/admin/clear', { confirmation: '' })).status, 400)
+    assert.equal((await admin.state()).tests[0].id, archive.id)
+    assert.equal((await admin.ok('/admin/import', backup)).skippedTests, 1)
+    assert.deepEqual(await admin.ok('/admin/clear', clear), { ok: true, setupRequired: true })
+    assert.equal((await member.state()).user, null)
+    assert.equal((await admin.state()).setupRequired, true)
+    assert.equal((await admin.send('/v1/tests', undefined, token)).status, 401)
+    assert.equal((await admin.send('/login', adminAccount)).status, 401)
+
+    await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    assert.deepEqual((await admin.state()).tests, [])
+    assert.deepEqual(await admin.ok('/admin/import', backup), { importedTests: 1, skippedTests: 0 })
+    assert.equal((await admin.ok('/tests/import-2025', {})).id, archive.id)
+    const restored = (await admin.state()).tests[0]
+    assert.equal(restored.entries.length, 25)
+    assert.equal(restored.scores.length, 100)
+    assert.equal(restored.ownerId, (await admin.state()).user?.id)
+  } finally {
+    await stop(server)
+  }
+})

@@ -19,6 +19,7 @@ import {
   tokenUser,
 } from './auth.ts'
 import { importArchive } from './archive.ts'
+import { exportDatabase, importDatabase } from './database-transfer.ts'
 import {
   createTest,
   field,
@@ -27,6 +28,7 @@ import {
   readTest,
   record,
   requireValue,
+  transaction,
   updateTest,
   visibleTests,
 } from './store.ts'
@@ -86,14 +88,14 @@ function json(response: ServerResponse, data: unknown, status = 200) {
   response.end(JSON.stringify(data))
 }
 
-async function requestBody(request: IncomingMessage): Promise<Body> {
+async function requestBody(request: IncomingMessage, byteLimit = 16_384): Promise<Body> {
   requireValue(
     request.headers['content-type']?.split(';')[0].trim().toLowerCase() === 'application/json',
     415,
     'Forespørselen må inneholde JSON.',
   )
   requireValue(
-    Number(request.headers['content-length'] || 0) <= 16_384,
+    Number(request.headers['content-length'] || 0) <= byteLimit,
     413,
     'Forespørselen er for stor.',
   )
@@ -101,7 +103,7 @@ async function requestBody(request: IncomingMessage): Promise<Body> {
   let length = 0
   for await (const chunk of request) {
     length += chunk.length
-    requireValue(length <= 16_384, 413, 'Forespørselen er for stor.')
+    requireValue(length <= byteLimit, 413, 'Forespørselen er for stor.')
     chunks.push(chunk)
   }
   let value
@@ -169,11 +171,19 @@ interface ServerOptions {
   setupKey?: string
   secureCookies?: boolean
   publicOrigin?: string
+  onSetupRequired?: (key: string) => void
+}
+
+function requireAdmin(db: DatabaseSync, request: IncomingMessage) {
+  const user = sessionUser(db, request)
+  requireValue(user, 401, 'Logg inn for å fortsette.')
+  requireValue(user.role === 'admin', 403, 'Denne handlingen krever en administrator.')
+  return user
 }
 
 export function createApp(options: ServerOptions) {
   const db = openStore(options.databasePath)
-  const setupKey = options.setupKey || randomBytes(24).toString('base64url')
+  let setupKey = options.setupKey || randomBytes(24).toString('base64url')
   const limit = loginLimiter()
   const secure = options.secureCookies ?? false
   const server = createServer(async (request, response) => {
@@ -194,9 +204,19 @@ export function createApp(options: ServerOptions) {
         json(response, integration(db, request, path))
         return
       }
-      const user = sessionUser(db, request)
       if (request.method === 'GET' && path === '/api/state') {
-        json(response, state(db, user))
+        json(response, state(db, sessionUser(db, request)))
+        return
+      }
+      const adminOperation = path.startsWith('/api/admin/')
+      if (adminOperation) requireAdmin(db, request)
+      if (request.method === 'GET' && path === '/api/admin/export') {
+        const backup = exportDatabase(db)
+        response.setHeader(
+          'Content-Disposition',
+          `attachment; filename="brusklubben-${new Date().toISOString().slice(0, 10)}.json"`,
+        )
+        json(response, backup)
         return
       }
       requireValue(request.method === 'POST', 405, 'Ugyldig metode.')
@@ -209,7 +229,11 @@ export function createApp(options: ServerOptions) {
         403,
         'Forespørselen må komme fra appens adresse.',
       )
-      const body = await requestBody(request)
+      const body = await requestBody(
+        request,
+        path === '/api/admin/import' ? 32 * 1024 * 1024 : undefined,
+      )
+      const user = adminOperation ? requireAdmin(db, request) : sessionUser(db, request)
       if (path === '/api/login' || path === '/api/setup') {
         const succeeded = limit(request.socket.remoteAddress ?? 'local')
         let account
@@ -226,12 +250,28 @@ export function createApp(options: ServerOptions) {
         return
       }
       requireValue(user, 401, 'Logg inn for å fortsette.')
-      if (path === '/api/logout') {
+      if (path === '/api/admin/import') {
+        json(response, importDatabase(db, body, user))
+      } else if (path === '/api/admin/clear') {
+        requireValue(
+          body.confirmation === 'TØM DATABASE',
+          400,
+          'Skriv TØM DATABASE for å bekrefte.',
+        )
+        transaction(db, () => {
+          requireAdmin(db, request)
+          db.exec('DELETE FROM sessions; DELETE FROM tokens; DELETE FROM tests; DELETE FROM users;')
+        })
+        setSession(db, request, response, null, secure)
+        setupKey = options.setupKey || randomBytes(24).toString('base64url')
+        options.onSetupRequired?.(setupKey)
+        json(response, { ok: true, setupRequired: true })
+      } else if (path === '/api/logout') {
         setSession(db, request, response, null, secure)
         json(response, { ok: true })
       } else if (path === '/api/users') {
         requireValue(user.role === 'admin', 403, 'Bare administratorer kan opprette brukere.')
-        const account = await createAccount(db, body, false)
+        const account = await createAccount(db, body, false, () => requireAdmin(db, request))
         json(response, { id: account.id }, 201)
       } else if (path === '/api/tests/import-2025') {
         json(response, importArchive(db, user))
@@ -285,20 +325,23 @@ export function createApp(options: ServerOptions) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const host = process.env.HOST || '127.0.0.1'
   const port = Number(process.env.PORT || 3000)
+  function printSetupKey(key: string) {
+    console.log(
+      process.env.JULEBRUS_SETUP_KEY
+        ? 'Bruk JULEBRUS_SETUP_KEY for å opprette første administrator.'
+        : `Oppsettsnøkkel for første administrator: ${key}`,
+    )
+  }
   const app = createApp({
     databasePath: process.env.JULEBRUS_DB || resolve('data/julebrus.sqlite'),
     setupKey: process.env.JULEBRUS_SETUP_KEY,
+    onSetupRequired: printSetupKey,
     secureCookies:
       process.env.COOKIE_SECURE === 'true' || process.env.PUBLIC_ORIGIN?.startsWith('https://'),
     publicOrigin: process.env.PUBLIC_ORIGIN,
   })
   app.server.listen(port, host, () => {
     console.log(`Brusklubben lytter på http://${host}:${port}`)
-    if (app.setupRequired)
-      console.log(
-        process.env.JULEBRUS_SETUP_KEY
-          ? 'Bruk JULEBRUS_SETUP_KEY for å opprette første administrator.'
-          : `Oppsettsnøkkel for første administrator: ${app.setupKey}`,
-      )
+    if (app.setupRequired) printSetupKey(app.setupKey)
   })
 }
