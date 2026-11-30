@@ -1,0 +1,20 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "brusklubben-dev",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "JULEBRUS_DB=data/dev-preview.sqlite",
+        "JULEBRUS_SETUP_KEY=dev-preview-setup",
+        "PORT=3111",
+        "node",
+        "scripts/dev.mjs",
+        "--port",
+        "5199",
+        "--strictPort"
+      ],
+      "port": 5199
+    }
+  ]
+}
