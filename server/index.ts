@@ -18,17 +18,22 @@ import {
   sessionUser,
   setSession,
   tokenUser,
+  updateAccount,
 } from './auth.ts'
 import { importArchive } from './archive.ts'
 import { exportDatabase, importDatabase } from './database-transfer.ts'
+import { linkAllEntries, productsFor, renameBrand, saveProduct } from './products.ts'
 import {
   createTest,
   field,
+  forViewer,
   HttpError,
   openStore,
   readTest,
   record,
   requireValue,
+  saveSodaOptions,
+  sodaOptions,
   transaction,
   updateTest,
   visibleTests,
@@ -121,17 +126,40 @@ async function requestBody(request: IncomingMessage, byteLimit = 16_384): Promis
   return value
 }
 
+function jpeg(response: ServerResponse, bytes: unknown) {
+  response.setHeader('Cache-Control', 'private, no-store')
+  response.setHeader('Content-Type', 'image/jpeg')
+  response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+  response.end(bytes)
+}
+
 function state(db: DatabaseSync, user: User | undefined): AppState {
   const setupRequired = needsSetup(db)
-  if (!user) return { user: null, setupRequired, tests: [], users: [], tokens: [] }
-  const columns = user.role === 'admin' ? 'id, name, username, role' : 'id, name, username'
+  const options = sodaOptions(db)
+  if (!user)
+    return { user: null, setupRequired, options, products: [], tests: [], users: [], tokens: [] }
+  const columns = user.role === 'admin' ? 'u.id, name, username, role' : 'u.id, name, username'
   const users = db
-    .prepare(`SELECT ${columns} FROM users ORDER BY name`)
-    .all() as unknown as AppState['users']
+    .prepare(
+      `SELECT ${columns}, a.id AS avatar FROM users u LEFT JOIN avatars a ON a.userId=u.id ORDER BY name`,
+    )
+    .all()
+    .map(({ avatar, ...row }) => (avatar ? { ...row, avatar } : row)) as unknown as AppState['users']
+  const avatar = users.find((account) => account.id === user.id)?.avatar
   const tokens = db
     .prepare('SELECT id,name,createdAt FROM tokens WHERE userId=? ORDER BY createdAt DESC')
     .all(user.id) as unknown as AppState['tokens']
-  return { user, setupRequired, tests: visibleTests(db, user), users, tokens }
+  const tests = visibleTests(db, user).map((test) => forViewer(test, user))
+  const products = productsFor(db, user, tests)
+  return {
+    user: avatar ? { ...user, avatar } : user,
+    setupRequired,
+    options,
+    products,
+    tests,
+    users,
+    tokens,
+  }
 }
 
 function summary(test: TasteTest) {
@@ -149,10 +177,12 @@ function summary(test: TasteTest) {
 function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
   requireValue(request.method === 'GET', 405, 'Integrasjons-API-et støtter bare lesing.')
   const user = tokenUser(db, request)
-  if (path === '/api/v1/tests') return { tests: visibleTests(db, user).map(summary) }
+  if (path === '/api/v1/tests') {
+    return { tests: visibleTests(db, user).map((test) => summary(forViewer(test, user))) }
+  }
   const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|leaderboard))?$/.exec(path)
   requireValue(match, 404, 'Ukjent API-endepunkt.')
-  const test = readTest(db, user, match[1])
+  const test = forViewer(readTest(db, user, match[1]), user)
   const calendar = test.entries.map(({ photoId, ...entry }) => entry)
   if (match[2] === 'calendar') return { calendar }
   const leaderboard = standings(test)
@@ -184,6 +214,7 @@ function requireAdmin(db: DatabaseSync, request: IncomingMessage) {
 
 export function createApp(options: ServerOptions) {
   const db = openStore(options.databasePath)
+  linkAllEntries(db)
   let setupKey = options.setupKey || randomBytes(24).toString('base64url')
   const limit = loginLimiter()
   const secure = options.secureCookies ?? false
@@ -218,10 +249,17 @@ export function createApp(options: ServerOptions) {
           .prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?')
           .get(photo[1], photo[2])
         requireValue(row, 404, 'Fant ikke bildet.')
-        response.setHeader('Cache-Control', 'private, no-store')
-        response.setHeader('Content-Type', 'image/jpeg')
-        response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
-        response.end(row.jpeg)
+        jpeg(response, row.jpeg)
+        return
+      }
+      const avatar = /^\/api\/users\/([^/]+)\/avatar\/([a-f0-9]{64})$/.exec(path)
+      if (request.method === 'GET' && avatar) {
+        requireValue(sessionUser(db, request), 401, 'Logg inn for å fortsette.')
+        const row = db
+          .prepare('SELECT jpeg FROM avatars WHERE userId=? AND id=?')
+          .get(avatar[1], avatar[2])
+        requireValue(row, 404, 'Fant ikke bildet.')
+        jpeg(response, row.jpeg)
         return
       }
       const adminOperation = path.startsWith('/api/admin/')
@@ -247,9 +285,11 @@ export function createApp(options: ServerOptions) {
       )
       let byteLimit
       if (path === '/api/admin/import') byteLimit = 32 * 1024 * 1024
-      if (/^\/api\/tests\/[^/]+\/entries$/.test(path)) {
+      if (path === '/api/admin/options') byteLimit = 64 * 1024
+      const large = /^\/api\/(?:tests\/[^/]+\/(entries|calendar)|account|users\/[^/]+)$/.exec(path)
+      if (large) {
         requireValue(sessionUser(db, request), 401, 'Logg inn for å fortsette.')
-        byteLimit = Math.ceil(maxPhotoBytes / 3) * 4 + 16_384
+        byteLimit = large[1] === 'calendar' ? 256 * 1024 : Math.ceil(maxPhotoBytes / 3) * 4 + 16_384
       }
       const body = await requestBody(request, byteLimit)
       const user = adminOperation ? requireAdmin(db, request) : sessionUser(db, request)
@@ -279,12 +319,21 @@ export function createApp(options: ServerOptions) {
         )
         transaction(db, () => {
           requireAdmin(db, request)
-          db.exec('DELETE FROM sessions; DELETE FROM tokens; DELETE FROM tests; DELETE FROM users;')
+          db.exec(
+            'DELETE FROM sessions; DELETE FROM tokens; DELETE FROM tests; DELETE FROM users; DELETE FROM settings; DELETE FROM products;',
+          )
         })
         setSession(db, request, response, null, secure)
         setupKey = options.setupKey || randomBytes(24).toString('base64url')
         options.onSetupRequired?.(setupKey)
         json(response, { ok: true, setupRequired: true })
+      } else if (path === '/api/admin/options') {
+        saveSodaOptions(db, body)
+        json(response, { ok: true })
+      } else if (path === '/api/admin/brands') {
+        json(response, renameBrand(db, body))
+      } else if (path.startsWith('/api/admin/products/')) {
+        json(response, saveProduct(db, path.slice('/api/admin/products/'.length), body))
       } else if (path === '/api/logout') {
         setSession(db, request, response, null, secure)
         json(response, { ok: true })
@@ -292,6 +341,15 @@ export function createApp(options: ServerOptions) {
         requireValue(user.role === 'admin', 403, 'Bare administratorer kan opprette brukere.')
         const account = await createAccount(db, body, false, () => requireAdmin(db, request))
         json(response, { id: account.id }, 201)
+      } else if (path === '/api/account') {
+        // The current password is a guess like a login, and counts against the same limit.
+        const succeeded =
+          body.password === undefined ? null : limit(request.socket.remoteAddress ?? 'local')
+        const result = await updateAccount(db, request, user.id, body, false, () =>
+          requireValue(sessionUser(db, request)?.id === user.id, 401, 'Logg inn for å fortsette.'),
+        )
+        succeeded?.()
+        json(response, result)
       } else if (path === '/api/tests/import-2025') {
         json(response, importArchive(db, user))
       } else if (path === '/api/tests') {
@@ -320,11 +378,20 @@ export function createApp(options: ServerOptions) {
           const result = db
             .prepare('DELETE FROM tokens WHERE id=? AND userId=?')
             .run(revoke[1], user.id)
-          requireValue(result.changes, 404, 'Fant ikke lesetilgangen.')
+          requireValue(result.changes, 404, 'Fant ikke API-nøkkelen.')
           json(response, { ok: true })
           return
         }
-        const match = /^\/api\/tests\/([^/]+)(?:\/(entries|participants|scores))?$/.exec(path)
+        const edited = /^\/api\/users\/([^/]+)$/.exec(path)
+        if (edited) {
+          requireValue(user.role === 'admin', 403, 'Bare administratorer kan endre brukere.')
+          const authorize = () => requireAdmin(db, request)
+          json(response, await updateAccount(db, request, edited[1], body, true, authorize))
+          return
+        }
+        const match = /^\/api\/tests\/([^/]+)(?:\/(entries|participants|scores|calendar))?$/.exec(
+          path,
+        )
         requireValue(match, 404, 'Ukjent API-endepunkt.')
         json(response, updateTest(db, user, match[1], match[2] ?? '', body))
       }
