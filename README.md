@@ -2,6 +2,28 @@
 
 Planlegg julebrussmakingen i kalenderen, gi poeng for smak, konsistens og julescore, og følg stillingen på mobil eller desktop. Appen bruker React og TypeScript. Node.js lagrer vurderingene fra alle enhetene i én SQLite-database.
 
+## Installer som Home Assistant-app
+
+I Home Assistant OS 2026.11 åpner du **Innstillinger → Apper → Installer app → ⋮ → Repositorier** og legger til `https://github.com/cskogstrand/julebrus-test`. Du kan også bruke [Legg til Brusklubben i Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fcskogstrand%2Fjulebrus-test).
+
+Velg **Brusklubben → Installer → Start**. Hent oppsettsnøkkelen fra apploggen og velg **Åpne webgrensesnitt** for å opprette første administrator. Standardporten er 3000. Appen støtter AMD64 og ARM64. Se [appdokumentasjonen](DOCS.md) for nettverk og sikkerhetskopi.
+
+### Publiser en appversjon
+
+Kjør `npm ci` med Node.js 24.12 eller nyere. Fra en ren `main` med ferdig committede endringer kjører du én av kommandoene nedenfor. Du trenger Docker, Python 3 og en innlogget GitHub CLI.
+
+```sh
+./deploy.sh        # patch, f.eks. 0.1.0 → 0.1.1
+./deploy.sh minor  # f.eks. 0.1.0 → 0.2.0
+./deploy.sh major  # f.eks. 0.1.0 → 1.0.0
+```
+
+Skriptet oppdaterer `VERSION`, tester appen og Docker-imaget, pusher `main`, venter på GitHub Actions og henter den publiserte versjonen. Alle lokale commits på `main` inngår i pushen. `npm run deploy -- minor` fungerer også.
+
+Før første release bygger Supervisor versjon 0.1.0 fra kildekoden. Deretter hentes ferdigbygde images fra `ghcr.io/cskogstrand/julebrus-test:<versjon>`. Actions tester begge arkitekturer og kontrollerer at de kan lastes ned anonymt før den oppdaterer `config.yaml` og `CHANGELOG.md`. Senere utgivelser blir tilgjengelige som oppdateringer i Home Assistant.
+
+Repoet må være offentlig for denne publiseringsflyten. Ved første push til GHCR må også pakken settes til **Public** under GitHub **Packages → julebrus-test → Package settings**. Hvis kontrollen av anonym tilgang feiler, velg **Re-run failed jobs** på samme kjøring. Når kjøringen er ferdig, hent `main` med `git pull --ff-only origin main`. Repoets grenregler må tillate at GitHub Actions pusher versjon og endringslogg til `main`. Se Home Assistants veiledninger for [app-repoer](https://contributors.home-assistant.io/apps/guides/repository/) og [publisering](https://contributors.home-assistant.io/apps/guides/publishing/).
+
 ## Start lokalt
 
 Bruk Node.js 24.12 eller nyere. Kjør fra prosjektmappen.

@@ -11,7 +11,11 @@
     "build": "tsc --noEmit && vite build",
     "start": "node server/index.ts",
     "seed:2025": "node scripts/seed-2025.ts",
-    "test": "node --test tests/*.test.ts"
+    "test": "node --test tests/*.test.ts",
+    "test:ha-app": "node scripts/test-ha-app.mjs",
+    "test:release": "node scripts/test-release-workflow.mjs",
+    "test:deploy": "node scripts/test-deploy.mjs",
+    "deploy": "./deploy.sh"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
@@ -24,6 +28,7 @@
     "@types/node": "24.19.2",
     "@types/react": "18.3.23",
     "@types/react-dom": "18.3.7",
+    "js-yaml": "4.3.2",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   }
