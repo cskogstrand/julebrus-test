@@ -1,0 +1,363 @@
+{
+  "name": "Julebrustesten 2025",
+  "startDate": "2025-12-01",
+  "endDate": "2025-12-25",
+  "participants": [
+    "Ole",
+    "Fredric",
+    "Susanne",
+    "Christer"
+  ],
+  "entries": [
+    {
+      "name": "Hamar og Lillehammer bryggeri - Julebrus",
+      "date": "2025-12-01",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Ja",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 5.0, "texture": 3.0, "christmas": 4.0, "positive": "", "negative": "Inneholder sukker"},
+        {"participant": "Fredric", "taste": 7.2, "texture": 5.0, "christmas": 4.0, "positive": "", "negative": "Ingen aftertaste, mye kullsyre"},
+        {"participant": "Susanne", "taste": 8.0, "texture": 5.0, "christmas": 7.0, "positive": "Fyldig og god smak", "negative": "Mye kullsyre"},
+        {"participant": "Christer", "taste": 6.0, "texture": 6.0, "christmas": 6.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "CB Julebrus",
+      "date": "2025-12-02",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Ja",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 4.0, "texture": 2.0, "christmas": 0.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 3.0, "texture": 6.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 8.0, "texture": 8.0, "christmas": 8.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 7.0, "texture": 5.0, "christmas": 7.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Mack julebrus",
+      "date": "2025-12-03",
+      "bonus": false,
+      "color": "Oransje",
+      "sugar": "Ja",
+      "container": "Plastflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 5.0, "texture": 3.0, "christmas": 0.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 7.0, "texture": 4.0, "christmas": 0.5, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 5.0, "texture": 4.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 7.0, "texture": 2.0, "christmas": 5.0, "positive": "Slaker klementin", "negative": ""}
+      ]
+    },
+    {
+      "name": "Ringnes Julebrus",
+      "date": "2025-12-04",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Ja",
+      "container": "Plastflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 7.0, "texture": 3.0, "christmas": 8.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 7.0, "texture": 3.0, "christmas": 6.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 8.0, "texture": 8.0, "christmas": 8.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 3.0, "texture": 6.0, "christmas": 2.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Oskar Sylte Rudolf & Nissens julebrus uten sukker",
+      "date": "2025-12-05",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Nei",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 8.0, "texture": 6.5, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 7.0, "texture": 5.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 2.0, "texture": 4.0, "christmas": 2.0, "positive": "", "negative": "Tam på smak"},
+        {"participant": "Christer", "taste": 4.0, "texture": 6.0, "christmas": 4.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Nøysom - Gamlebyens julebrus",
+      "date": "2025-12-06",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Ja",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 9.0, "texture": 6.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 4.0, "texture": 6.0, "christmas": 2.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 8.0, "texture": 7.0, "christmas": 2.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 5.0, "texture": 7.0, "christmas": 1.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Aass Julebrus",
+      "date": "2025-12-07",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Nei",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 3.0, "texture": 4.0, "christmas": 7.0, "positive": "", "negative": "Lite smak"},
+        {"participant": "Fredric", "taste": 5.0, "texture": 5.0, "christmas": 8.5, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 5.0, "texture": 4.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 2.0, "texture": 2.0, "christmas": 7.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Oskar Sylte Rudolf & Nissemors julebrus",
+      "date": "2025-12-08",
+      "bonus": false,
+      "color": "Lilla",
+      "sugar": "Ja",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 2.0, "texture": 4.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 4.0, "texture": 3.0, "christmas": 2.5, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 5.0, "texture": 4.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 5.0, "texture": 3.0, "christmas": 2.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Oskar Sylte Rudolf & Nissens julebrus med sukker",
+      "date": "2025-12-09",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Ja",
+      "container": "Plastflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 6.5, "texture": 5.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 8.0, "texture": 4.5, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 9.0, "texture": 8.0, "christmas": 9.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 2.0, "texture": 6.0, "christmas": 4.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Bryggekompaniet Klokk & Co Skviz Julebrus",
+      "date": "2025-12-10",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Nei",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 6.5, "texture": 3.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 5.0, "texture": 3.0, "christmas": 0.5, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 3.0, "texture": 2.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 2.0, "texture": 6.0, "christmas": 2.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Askim Julebrus",
+      "date": "2025-12-11",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Ja",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 8.5, "texture": 5.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 2.0, "texture": 1.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 6.0, "texture": 4.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 1.0, "texture": 1.0, "christmas": 5.0, "positive": "Smakte godt blandet med Skviz fra 10.12.2025", "negative": "Alt for sterk smak. Føles som ublandet saft"}
+      ]
+    },
+    {
+      "name": "Unil - Sukkerfri julebrus",
+      "date": "2025-12-12",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Nei",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 7.0, "texture": 6.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 9.0, "texture": 5.0, "christmas": 3.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 8.0, "texture": 8.0, "christmas": 9.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 3.0, "texture": 7.0, "christmas": 6.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Unil - Julebrus med sukker",
+      "date": "2025-12-13",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Ja",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 6.5, "texture": 4.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 7.0, "texture": 4.0, "christmas": 2.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 7.0, "texture": 6.0, "christmas": 6.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 3.0, "texture": 3.0, "christmas": 3.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Ringnes Julebrus (glass)",
+      "date": "2025-12-14",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Ja",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 7.0, "texture": 5.0, "christmas": 0.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 1.0, "texture": 2.0, "christmas": 0.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 7.0, "texture": 4.0, "christmas": 4.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 2.0, "texture": 2.0, "christmas": 1.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Solo Super Julebrus",
+      "date": "2025-12-15",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Nei",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 5.0, "texture": 3.0, "christmas": 6.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 6.5, "texture": 3.0, "christmas": 4.5, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 5.0, "texture": 3.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 4.0, "texture": 3.0, "christmas": 3.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Hamar og Lillehammer bryggeri - Lett julebrus",
+      "date": "2025-12-16",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Nei",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 7.0, "texture": 7.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 4.0, "texture": 3.0, "christmas": 2.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 8.0, "texture": 6.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 8.0, "texture": 9.0, "christmas": 8.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Hamar og Lillehammer bryggeri - Julebrus",
+      "date": "2025-12-17",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Nei",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 7.0, "texture": 9.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 3.0, "texture": 3.0, "christmas": 2.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 9.0, "texture": 8.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 9.0, "texture": 8.0, "christmas": 8.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Coop julebrus",
+      "date": "2025-12-18",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Ja",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 2.0, "texture": 2.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 1.0, "texture": 1.0, "christmas": 0.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 3.0, "texture": 2.0, "christmas": 1.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 1.0, "texture": 2.0, "christmas": 0.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Oscar Sylte Rudolf & Nussens julebrus uten sukker",
+      "date": "2025-12-19",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Nei",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 4.0, "texture": 3.0, "christmas": 6.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 5.0, "texture": 5.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 6.0, "texture": 4.0, "christmas": 6.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 6.0, "texture": 4.0, "christmas": 4.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Hamar og Lillehammer bryggeri - Julebrus",
+      "date": "2025-12-20",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Ja",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 6.0, "texture": 3.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 3.0, "texture": 2.0, "christmas": 0.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 8.0, "texture": 5.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 7.0, "texture": 7.0, "christmas": 9.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Coop julebrus - Sukkerfri",
+      "date": "2025-12-21",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Nei",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 1.0, "texture": 3.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 0.0, "texture": 0.0, "christmas": 0.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 0.0, "texture": 0.0, "christmas": 0.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 2.0, "texture": 3.0, "christmas": 0.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Ringnes julebrus",
+      "date": "2025-12-22",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Nei",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 3.0, "texture": 7.0, "christmas": 4.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 6.0, "texture": 3.0, "christmas": 3.0, "positive": "", "negative": "Tam ettersmak"},
+        {"participant": "Susanne", "taste": 3.0, "texture": 2.0, "christmas": 3.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 4.0, "texture": 4.0, "christmas": 3.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Aas julebrus",
+      "date": "2025-12-23",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Ja",
+      "container": "Aluboks",
+      "scores": [
+        {"participant": "Ole", "taste": 1.0, "texture": 3.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 10.0, "texture": 5.0, "christmas": 9.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 6.0, "texture": 3.0, "christmas": 7.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 1.0, "texture": 1.0, "christmas": 1.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Berentsens brygghus - Sørlands julebrus",
+      "date": "2025-12-24",
+      "bonus": false,
+      "color": "Brun",
+      "sugar": "Ja",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 2.0, "texture": 3.0, "christmas": 5.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 2.0, "texture": 4.0, "christmas": 4.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 9.0, "texture": 8.0, "christmas": 8.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 3.0, "texture": 5.0, "christmas": 2.0, "positive": "", "negative": ""}
+      ]
+    },
+    {
+      "name": "Nøysom - Gamlebyens julebrus (Reprise)",
+      "date": "2025-12-25",
+      "bonus": false,
+      "color": "Rød",
+      "sugar": "Ja",
+      "container": "Glassflaske",
+      "scores": [
+        {"participant": "Ole", "taste": 8.0, "texture": 5.0, "christmas": 2.0, "positive": "", "negative": ""},
+        {"participant": "Fredric", "taste": 3.0, "texture": 1.0, "christmas": 2.0, "positive": "", "negative": ""},
+        {"participant": "Susanne", "taste": 5.0, "texture": 5.0, "christmas": 2.0, "positive": "", "negative": ""},
+        {"participant": "Christer", "taste": 6.0, "texture": 6.0, "christmas": 2.0, "positive": "", "negative": ""}
+      ]
+    }
+  ]
+}

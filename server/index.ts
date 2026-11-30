@@ -1,0 +1,304 @@
+import { createServer } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { extname, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import type { DatabaseSync } from 'node:sqlite'
+import type { AppState, TasteTest, User } from '../shared/types.ts'
+import { standings } from '../shared/ranking.ts'
+import {
+  checkPassword,
+  createAccount,
+  digest,
+  loginLimiter,
+  needsSetup,
+  sameSecret,
+  sessionUser,
+  setSession,
+  tokenUser,
+} from './auth.ts'
+import { importArchive } from './archive.ts'
+import {
+  createTest,
+  field,
+  HttpError,
+  openStore,
+  readTest,
+  record,
+  requireValue,
+  updateTest,
+  visibleTests,
+} from './store.ts'
+import type { Body } from './store.ts'
+
+const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+const mime: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.avif': 'image/avif',
+}
+
+async function serveStatic(path: string, request: IncomingMessage, response: ServerResponse) {
+  requireValue(request.method === 'GET' || request.method === 'HEAD', 405, 'Ugyldig metode.')
+  const file = resolve(dist, '.' + path)
+  requireValue(
+    file === resolve(dist) || file.startsWith(resolve(dist) + sep),
+    404,
+    'Fant ikke filen.',
+  )
+  const target = extname(file) ? file : resolve(dist, 'index.html')
+  let bytes: Buffer
+  try {
+    bytes = await readFile(target)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    throw new HttpError(
+      404,
+      target === resolve(dist, 'index.html')
+        ? 'Kjør npm run build for å bygge appen.'
+        : 'Fant ikke filen.',
+    )
+  }
+  response.setHeader('Content-Type', mime[extname(target)] ?? 'application/octet-stream')
+  response.setHeader(
+    'Cache-Control',
+    path.startsWith('/assets/') ? 'public,max-age=31536000,immutable' : 'no-cache',
+  )
+  response.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; form-action 'self'; base-uri 'none'; object-src 'none'",
+  )
+  response.end(request.method === 'HEAD' ? undefined : bytes)
+}
+
+function json(response: ServerResponse, data: unknown, status = 200) {
+  response.statusCode = status
+  response.setHeader('Cache-Control', 'no-store')
+  response.setHeader('Content-Type', 'application/json; charset=utf-8')
+  response.end(JSON.stringify(data))
+}
+
+async function requestBody(request: IncomingMessage): Promise<Body> {
+  requireValue(
+    request.headers['content-type']?.split(';')[0].trim().toLowerCase() === 'application/json',
+    415,
+    'Forespørselen må inneholde JSON.',
+  )
+  requireValue(
+    Number(request.headers['content-length'] || 0) <= 16_384,
+    413,
+    'Forespørselen er for stor.',
+  )
+  const chunks: Buffer[] = []
+  let length = 0
+  for await (const chunk of request) {
+    length += chunk.length
+    requireValue(length <= 16_384, 413, 'Forespørselen er for stor.')
+    chunks.push(chunk)
+  }
+  let value
+  try {
+    value = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    throw new HttpError(400, 'Ugyldig JSON.')
+  }
+  requireValue(
+    value !== null && typeof value === 'object' && !Array.isArray(value),
+    400,
+    'Innholdet må være et JSON-objekt.',
+  )
+  return value
+}
+
+function state(db: DatabaseSync, user: User | undefined): AppState {
+  const setupRequired = needsSetup(db)
+  if (!user) return { user: null, setupRequired, tests: [], users: [], tokens: [] }
+  const columns = user.role === 'admin' ? 'id, name, username, role' : 'id, name, username'
+  const users = db
+    .prepare(`SELECT ${columns} FROM users ORDER BY name`)
+    .all() as unknown as AppState['users']
+  const tokens = db
+    .prepare('SELECT id,name,createdAt FROM tokens WHERE userId=? ORDER BY createdAt DESC')
+    .all(user.id) as unknown as AppState['tokens']
+  return { user, setupRequired, tests: visibleTests(db, user), users, tokens }
+}
+
+function summary(test: TasteTest) {
+  return {
+    id: test.id,
+    name: test.name,
+    startDate: test.startDate,
+    endDate: test.endDate,
+    entryCount: test.entries.length,
+    participantCount: test.participants.length,
+    scoreCount: test.scores.length,
+  }
+}
+
+function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
+  requireValue(request.method === 'GET', 405, 'Integrasjons-API-et støtter bare lesing.')
+  const user = tokenUser(db, request)
+  if (path === '/api/v1/tests') return { tests: visibleTests(db, user).map(summary) }
+  const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|leaderboard))?$/.exec(path)
+  requireValue(match, 404, 'Ukjent API-endepunkt.')
+  const test = readTest(db, user, match[1])
+  const calendar = test.entries
+  if (match[2] === 'calendar') return { calendar }
+  const leaderboard = standings(test)
+  const winners = leaderboard.filter((row) => row.rank === 1)
+  if (match[2] === 'leaderboard') return { leaderboard, winners }
+  return {
+    ...summary(test),
+    calendar,
+    leaderboard,
+    winners,
+    participants: test.participants.map((p) => ({ id: p.id, name: p.name })),
+  }
+}
+
+interface ServerOptions {
+  databasePath: string
+  setupKey?: string
+  secureCookies?: boolean
+  publicOrigin?: string
+}
+
+export function createApp(options: ServerOptions) {
+  const db = openStore(options.databasePath)
+  const setupKey = options.setupKey || randomBytes(24).toString('base64url')
+  const limit = loginLimiter()
+  const secure = options.secureCookies ?? false
+  const server = createServer(async (request, response) => {
+    response.setHeader('X-Content-Type-Options', 'nosniff')
+    response.setHeader('Referrer-Policy', 'same-origin')
+    try {
+      let path
+      try {
+        path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)
+      } catch {
+        throw new HttpError(400, 'Ugyldig URL.')
+      }
+      if (!path.startsWith('/api/')) {
+        await serveStatic(path, request, response)
+        return
+      }
+      if (path.startsWith('/api/v1/')) {
+        json(response, integration(db, request, path))
+        return
+      }
+      const user = sessionUser(db, request)
+      if (request.method === 'GET' && path === '/api/state') {
+        json(response, state(db, user))
+        return
+      }
+      requireValue(request.method === 'POST', 405, 'Ugyldig metode.')
+      const origin = request.headers.origin
+      requireValue(
+        !origin ||
+          origin === options.publicOrigin ||
+          origin === 'https://' + request.headers.host ||
+          origin === 'http://' + request.headers.host,
+        403,
+        'Forespørselen må komme fra appens adresse.',
+      )
+      const body = await requestBody(request)
+      if (path === '/api/login' || path === '/api/setup') {
+        const succeeded = limit(request.socket.remoteAddress ?? 'local')
+        let account
+        if (path === '/api/setup') {
+          requireValue(needsSetup(db), 409, 'Administrator er allerede opprettet.')
+          requireValue(sameSecret(body.setupKey, setupKey), 403, 'Feil oppsettsnøkkel.')
+          account = await createAccount(db, body, true)
+        } else {
+          account = await checkPassword(db, body)
+        }
+        setSession(db, request, response, account, secure)
+        succeeded()
+        json(response, { id: account.id })
+        return
+      }
+      requireValue(user, 401, 'Logg inn for å fortsette.')
+      if (path === '/api/logout') {
+        setSession(db, request, response, null, secure)
+        json(response, { ok: true })
+      } else if (path === '/api/users') {
+        requireValue(user.role === 'admin', 403, 'Bare administratorer kan opprette brukere.')
+        const account = await createAccount(db, body, false)
+        json(response, { id: account.id }, 201)
+      } else if (path === '/api/tests/import-2025') {
+        json(response, importArchive(db, user))
+      } else if (path === '/api/tests') {
+        const test = createTest(user, body)
+        record(test, `${user.name} opprettet testen.`)
+        db.prepare('INSERT INTO tests (id,document) VALUES (?,?)').run(
+          test.id,
+          JSON.stringify(test),
+        )
+        json(response, { id: test.id }, 201)
+      } else if (path === '/api/tokens') {
+        const name = field(body.name, 'navn', 80)
+        const id = randomUUID()
+        const token = 'jb_' + randomBytes(32).toString('hex')
+        db.prepare('INSERT INTO tokens (id,userId,name,hash,createdAt) VALUES (?,?,?,?,?)').run(
+          id,
+          user.id,
+          name,
+          digest(token),
+          new Date().toISOString(),
+        )
+        json(response, { id, token }, 201)
+      } else {
+        const revoke = /^\/api\/tokens\/([^/]+)\/revoke$/.exec(path)
+        if (revoke) {
+          const result = db
+            .prepare('DELETE FROM tokens WHERE id=? AND userId=?')
+            .run(revoke[1], user.id)
+          requireValue(result.changes, 404, 'Fant ikke lesetilgangen.')
+          json(response, { ok: true })
+          return
+        }
+        const match = /^\/api\/tests\/([^/]+)(?:\/(entries|participants|scores))?$/.exec(path)
+        requireValue(match, 404, 'Ukjent API-endepunkt.')
+        json(response, updateTest(db, user, match[1], match[2] ?? '', body))
+      }
+    } catch (error) {
+      if (!(error instanceof HttpError)) console.error('Serverfeil:', error)
+      json(
+        response,
+        { error: error instanceof HttpError ? error.message : 'En intern feil oppstod.' },
+        error instanceof HttpError ? error.status : 500,
+      )
+    }
+  })
+  server.on('close', () => db.close())
+  return { server, setupRequired: needsSetup(db), setupKey }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const host = process.env.HOST || '127.0.0.1'
+  const port = Number(process.env.PORT || 3000)
+  const app = createApp({
+    databasePath: process.env.JULEBRUS_DB || resolve('data/julebrus.sqlite'),
+    setupKey: process.env.JULEBRUS_SETUP_KEY,
+    secureCookies:
+      process.env.COOKIE_SECURE === 'true' || process.env.PUBLIC_ORIGIN?.startsWith('https://'),
+    publicOrigin: process.env.PUBLIC_ORIGIN,
+  })
+  app.server.listen(port, host, () => {
+    console.log(`Brusklubben lytter på http://${host}:${port}`)
+    if (app.setupRequired)
+      console.log(
+        process.env.JULEBRUS_SETUP_KEY
+          ? 'Bruk JULEBRUS_SETUP_KEY for å opprette første administrator.'
+          : `Oppsettsnøkkel for første administrator: ${app.setupKey}`,
+      )
+  })
+}
