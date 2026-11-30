@@ -3,6 +3,8 @@ export interface User {
   name: string
   username: string
   role: 'user' | 'admin'
+  // The sha256 of the account's picture. Absent without a picture.
+  avatar?: string
 }
 
 export interface Participant {
@@ -20,6 +22,23 @@ export interface Entry {
   sugar: string
   container: string
   photoId?: string
+  // A linked entry: name is "<brand> <productName>", and name, brand, productName, color, sugar and
+  // container are a copy of the product, refreshed on every read.
+  productId?: string
+  brand?: string
+  productName?: string
+  // Set only on entries redacted for the viewer. Never stored.
+  hidden?: true
+}
+
+// The specific soda on the shelf. Unique by all five values, compared without regard to case.
+export interface Product {
+  id: string
+  brand: string
+  name: string
+  color: string
+  sugar: string
+  container: string
 }
 
 export interface Score {
@@ -38,11 +57,17 @@ export interface Activity {
   text: string
 }
 
+// hidden: the server keeps future sodas secret from participants.
+// peek: everything is sent, and the client keeps future doors closed until asked.
+// open: everything is visible.
+export type Reveal = 'hidden' | 'peek' | 'open'
+
 export interface TasteTest {
   id: string
   name: string
   startDate: string
   endDate: string
+  reveal: Reveal
   ownerId: string | null
   participants: Participant[]
   entries: Entry[]
@@ -50,10 +75,21 @@ export interface TasteTest {
   activity: Activity[]
 }
 
+// The values a test leader can pick for a soda, shared by the whole installation.
+export interface SodaOptions {
+  // hex is "#rrggbb": the soda's ribbon colour.
+  colors: { name: string; hex: string }[]
+  sugars: { name: string; sugarFree: boolean }[]
+  containers: { name: string; shape: 'glass' | 'plastic' | 'can' }[]
+}
+
 export interface AppState {
   user: User | null
   setupRequired: boolean
+  options: SodaOptions
+  // Every product for admins and test leaders, otherwise those behind the sodas the viewer can see.
+  products: Product[]
   tests: TasteTest[]
-  users: (Pick<User, 'id' | 'name'> & Partial<Pick<User, 'username' | 'role'>>)[]
+  users: (Pick<User, 'id' | 'name'> & Partial<Pick<User, 'username' | 'role' | 'avatar'>>)[]
   tokens: { id: string; name: string; createdAt: string }[]
 }

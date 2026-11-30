@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { DatabaseSync } from 'node:sqlite'
-import type { User } from '../shared/types.ts'
+import type { TasteTest, User } from '../shared/types.ts'
 import { importArchive } from '../server/archive.ts'
 import { exportDatabase, importDatabase } from '../server/database-transfer.ts'
 import { createTest, HttpError, openStore, updateTest } from '../server/store.ts'
@@ -238,5 +238,54 @@ test('kilde-, ID- og brukerkonflikter bevarer alle eksisterende data', () => {
     assert.equal(importArchive(db, actor).id, localArchive)
   } finally {
     db.close()
+  }
+})
+
+test('reveal følger eksporten, og eldre filer uten feltet leses som hidden', () => {
+  const { backup, testId } = sourceFixture()
+  type Copy = typeof backup
+  const tasting = (copy: Copy) => copy.tests.find(({ test }) => test.id === testId)!.test
+  const allHidden = (copy: Copy) => copy.tests.every(({ test }) => test.reveal === 'hidden')
+  assert.ok(allHidden(backup))
+  const older = structuredClone(backup)
+  for (const { test } of older.tests) delete (test as Partial<TasteTest>).reveal
+  const peek = structuredClone(backup)
+  tasting(peek).reveal = 'peek'
+  const unchanged = { importedTests: 0, skippedTests: 2 }
+  const db = openStore(':memory:')
+  try {
+    const actor = addUser(db, 'admin', 'lokal', 'admin')
+    for (const invalid of [
+      (b: Copy) => Object.assign(tasting(b), { reveal: 'synlig' }),
+      (b: Copy) => Object.assign(tasting(b), { reveal: null }),
+      (b: Copy) => Object.assign(tasting(b).entries[0], { hidden: true }),
+    ]) {
+      const copy = structuredClone(backup)
+      invalid(copy)
+      assert.throws(() => importDatabase(db, copy, actor), isStatus(400))
+    }
+    assert.deepEqual(importDatabase(db, older, actor), { importedTests: 2, skippedTests: 0 })
+    // With or without the field the test is the same, also when the stored document lacks it.
+    for (const legacy of [false, true]) {
+      if (legacy) db.exec("UPDATE tests SET document = json_remove(document, '$.reveal')")
+      assert.ok(allHidden(exportDatabase(db)))
+      assert.deepEqual(importDatabase(db, older, actor), unchanged)
+      assert.deepEqual(importDatabase(db, backup, actor), unchanged)
+      assert.throws(() => importDatabase(db, peek, actor), isStatus(409))
+    }
+    const withField = "SELECT count(*) n FROM tests WHERE document LIKE '%reveal%'"
+    assert.equal(db.prepare(withField).get()?.n, 0)
+  } finally {
+    db.close()
+  }
+  const other = openStore(':memory:')
+  try {
+    const actor = addUser(other, 'admin', 'lokal', 'admin')
+    importDatabase(other, peek, actor)
+    const restored = exportDatabase(other)
+    assert.equal(tasting(restored).reveal, 'peek')
+    assert.deepEqual(importDatabase(other, JSON.parse(JSON.stringify(restored)), actor), unchanged)
+  } finally {
+    other.close()
   }
 })

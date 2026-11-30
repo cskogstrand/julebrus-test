@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'no
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
 import type { User } from '../shared/types.ts'
-import { field, requireValue, transaction } from './store.ts'
+import { decodePhoto, field, renameParticipants, requireValue, transaction } from './store.ts'
 import type { Body } from './store.ts'
 
 const sessionLifetime = 14 * 24 * 60 * 60
@@ -27,6 +27,41 @@ function passwordKey(password: string, salt: string) {
   })
 }
 
+function usernameField(input: unknown) {
+  const username = field(input, 'brukernavn', 64).toLocaleLowerCase('nb')
+  requireValue(
+    /^[a-z0-9æøå_.@-]{2,64}$/u.test(username),
+    400,
+    'Brukernavnet må ha 2–64 bokstaver, tall eller tegnene . @ _ -.',
+  )
+  return username
+}
+
+function passwordField(input: unknown) {
+  requireValue(
+    typeof input === 'string' && input.length >= 10 && input.length <= 256,
+    400,
+    'Passordet må ha 10–256 tegn.',
+  )
+  return input
+}
+
+async function passwordHash(password: string) {
+  const salt = randomBytes(16).toString('hex')
+  return salt + ':' + (await passwordKey(password, salt)).toString('hex')
+}
+
+// Hashes even when there is no stored hash, so a missing account takes as long as a wrong password.
+async function passwordMatches(password: string, stored: unknown) {
+  const [salt, hash] = stored ? String(stored).split(':') : ['unknown-account', '0'.repeat(128)]
+  return timingSafeEqual(await passwordKey(password, salt), Buffer.from(hash, 'hex'))
+}
+
+function roleField(input: unknown): User['role'] {
+  requireValue(input === 'user' || input === 'admin', 400, 'Ugyldig rolle.')
+  return input
+}
+
 export async function createAccount(
   db: DatabaseSync,
   data: Body,
@@ -34,22 +69,10 @@ export async function createAccount(
   authorize?: () => void,
 ): Promise<User> {
   const name = field(data.name, 'navn', 80)
-  const username = field(data.username, 'brukernavn', 64).toLocaleLowerCase('nb')
-  const password = data.password
-  requireValue(
-    /^[a-z0-9æøå_.@-]{2,64}$/u.test(username),
-    400,
-    'Brukernavnet må ha 2–64 bokstaver, tall eller tegnene . @ _ -.',
-  )
-  requireValue(
-    typeof password === 'string' && password.length >= 10 && password.length <= 256,
-    400,
-    'Passordet må ha 10–256 tegn.',
-  )
-  const role = setup ? 'admin' : (data.role ?? 'user')
-  requireValue(role === 'user' || role === 'admin', 400, 'Ugyldig rolle.')
-  const salt = randomBytes(16).toString('hex')
-  const key = await passwordKey(password, salt)
+  const username = usernameField(data.username)
+  const password = passwordField(data.password)
+  const role = setup ? 'admin' : roleField(data.role ?? 'user')
+  const hash = await passwordHash(password)
   const user: User = { id: randomUUID(), name, username, role }
   return transaction(db, () => {
     // A reset can invalidate the administrator's session while scrypt is running.
@@ -65,7 +88,7 @@ export async function createAccount(
       name,
       username,
       role,
-      salt + ':' + key.toString('hex'),
+      hash,
     )
     if (setup) {
       db.prepare(
@@ -89,12 +112,8 @@ export async function checkPassword(db: DatabaseSync, data: Body): Promise<User>
     'Feil brukernavn eller passord.',
   )
   const row = db.prepare('SELECT * FROM users WHERE username=?').get(username)
-  const [salt, hash] = row
-    ? String(row.passwordHash).split(':')
-    : ['unknown-account', '0'.repeat(128)]
-  const key = await passwordKey(data.password, salt)
   requireValue(
-    timingSafeEqual(key, Buffer.from(hash, 'hex')) && row,
+    (await passwordMatches(data.password, row?.passwordHash)) && row,
     401,
     'Feil brukernavn eller passord.',
   )
@@ -104,6 +123,71 @@ export async function checkPassword(db: DatabaseSync, data: Body): Promise<User>
     username: String(row.username),
     role: row.role as User['role'],
   }
+}
+
+// Changes the fields that are present in `data`. An administrator (`admin`) may also set the role,
+// and sets a new password without the current one. `authorize` runs inside the transaction, as in
+// createAccount.
+export async function updateAccount(
+  db: DatabaseSync,
+  request: IncomingMessage,
+  id: string,
+  data: Body,
+  admin: boolean,
+  authorize: () => void,
+) {
+  const stored = db.prepare('SELECT passwordHash FROM users WHERE id=?').get(id)
+  requireValue(stored, 404, 'Fant ikke brukeren.')
+  const name = data.name === undefined ? null : field(data.name, 'navn', 80)
+  const username = data.username === undefined ? null : usernameField(data.username)
+  const role = admin && data.role !== undefined ? roleField(data.role) : null
+  const avatar = data.avatar == null ? data.avatar : decodePhoto(data.avatar)
+  const password = data.password === undefined ? null : passwordField(data.password)
+  if (password !== null && !admin) {
+    const current = data.currentPassword
+    requireValue(
+      typeof current === 'string' &&
+        current.length <= 256 &&
+        (await passwordMatches(current, stored.passwordHash)),
+      403,
+      'Feil nåværende passord.',
+    )
+  }
+  const hash = password === null ? null : await passwordHash(password)
+  return transaction(db, () => {
+    authorize()
+    const account = db.prepare('SELECT name, role FROM users WHERE id=?').get(id)
+    requireValue(account, 404, 'Fant ikke brukeren.')
+    requireValue(
+      !username || !db.prepare('SELECT 1 FROM users WHERE username=? AND id<>?').get(username, id),
+      409,
+      'Brukernavnet er opptatt.',
+    )
+    requireValue(
+      role !== 'user' ||
+        account.role !== 'admin' ||
+        db.prepare("SELECT 1 FROM users WHERE role='admin' AND id<>?").get(id),
+      409,
+      'Appen må ha minst én administrator.',
+    )
+    db.prepare(
+      `UPDATE users SET name=COALESCE(?,name), username=COALESCE(?,username), role=COALESCE(?,role),
+        passwordHash=COALESCE(?,passwordHash) WHERE id=?`,
+    ).run(name, username, role, hash, id)
+    if (name !== null && name !== account.name) renameParticipants(db, id, name)
+    // A new password ends the account's sessions. The one making the change stays logged in.
+    if (hash) {
+      db.prepare('DELETE FROM sessions WHERE userId=? AND hash<>?').run(id, sessionHash(request))
+    }
+    if (avatar === null) db.prepare('DELETE FROM avatars WHERE userId=?').run(id)
+    else if (avatar) {
+      db.prepare(
+        `INSERT INTO avatars (userId, id, jpeg) VALUES (?,?,?)
+          ON CONFLICT(userId) DO UPDATE SET id = excluded.id, jpeg = excluded.jpeg`,
+      ).run(id, avatar.id, avatar.bytes)
+    }
+    return { id }
+  })
 }
 
 export function sessionHash(request: IncomingMessage) {
@@ -129,7 +213,7 @@ export function tokenUser(db: DatabaseSync, request: IncomingMessage): User {
     db
       .prepare(`SELECT ${publicColumns} FROM users u JOIN tokens t ON t.userId=u.id WHERE t.hash=?`)
       .get(digest(token))
-  requireValue(row, 401, 'En gyldig lesetilgang kreves.')
+  requireValue(row, 401, 'En gyldig API-nøkkel kreves.')
   return row as unknown as User
 }
 

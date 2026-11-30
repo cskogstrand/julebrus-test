@@ -1,8 +1,22 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
-import type { TasteTest, User } from '../shared/types.ts'
+import type { Product, TasteTest, User } from '../shared/types.ts'
 import { jpegPrefix } from '../shared/photo.ts'
-import { dateField, decodePhoto, field, requireValue, storePhoto, transaction } from './store.ts'
+import { knownBrands, linkUnlinked } from './products.ts'
+import {
+  catalog,
+  dateField,
+  decodePhoto,
+  field,
+  findOrCreateProduct,
+  linkEntry,
+  requireValue,
+  revealField,
+  storedTest,
+  storePhoto,
+  transaction,
+  unlinkEntry,
+} from './store.ts'
 
 function checked(value: unknown, message: string): asserts value {
   requireValue(value, 400, message)
@@ -85,6 +99,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       'activity',
     ],
     'test',
+    ['reveal'],
   )
   const ownerId = t.ownerId === null ? null : id(t.ownerId)
   checked(
@@ -113,6 +128,9 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
   const entries = array(t.entries, 'bruser').map((raw) => {
     const e = object(raw, ['id', 'name', 'date', 'bonus', 'color', 'sugar', 'container'], 'brus', [
       'photoId',
+      'productId',
+      'brand',
+      'productName',
     ])
     const scheduled = date(e.date)
     checked(startDate <= scheduled && scheduled <= endDate, 'En brus ligger utenfor testperioden.')
@@ -126,6 +144,11 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       sugar: string(e.sugar, 'sukker', 80, true),
       container: string(e.container, 'emballasje', 80, true),
       ...(e.photoId === undefined ? {} : { photoId: id(e.photoId) }),
+      ...(e.productId === undefined ? {} : { productId: id(e.productId) }),
+      ...(e.brand === undefined ? {} : { brand: string(e.brand, 'merke', 80) }),
+      ...(e.productName === undefined
+        ? {}
+        : { productName: string(e.productName, 'navn på brusen', 80) }),
     }
   })
   const entryIds = unique(
@@ -178,6 +201,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
     ownerId,
     startDate,
     endDate,
+    reveal: revealField(t.reveal),
     participants,
     entries,
     scores,
@@ -186,6 +210,40 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
 }
 
 type StoredTest = { source: 'workbook-2025' | null; test: TasteTest }
+
+function parseProducts(value: unknown): Map<string, Product> {
+  const products = array(value, 'produkter').map((raw) => {
+    const p = object(raw, ['id', 'brand', 'name', 'color', 'sugar', 'container'], 'produkt')
+    return {
+      id: id(p.id),
+      brand: string(p.brand, 'merke', 80),
+      name: string(p.name, 'navn på brusen', 80),
+      color: string(p.color, 'farge', 80, true),
+      sugar: string(p.sugar, 'sukker', 80, true),
+      container: string(p.container, 'emballasje', 80, true),
+    }
+  })
+  unique(
+    products.map((p) => p.id),
+    'produkt-ID-er',
+  )
+  return new Map(products.map((p) => [p.id, p]))
+}
+
+// The same test, whatever product its sodas were linked to on the way. A linked soda's name and
+// details come from its product, which may have been renamed since the export.
+function sameTest(saved: TasteTest, incoming: TasteTest) {
+  const linked = new Set(
+    [...saved.entries, ...incoming.entries].filter((e) => e.productId).map((e) => e.id),
+  )
+  const plain = (test: TasteTest) => ({
+    ...test,
+    entries: test.entries.map(({ productId, brand, productName, ...entry }) =>
+      linked.has(entry.id) ? { ...entry, name: '', color: '', sugar: '', container: '' } : entry,
+    ),
+  })
+  return isDeepStrictEqual(plain(saved), plain(incoming))
+}
 
 function parseTests(value: unknown, userIds: Set<string>) {
   const tests = array(value, 'tester').map((raw) => {
@@ -213,7 +271,14 @@ function parseTests(value: unknown, userIds: Set<string>) {
   return tests
 }
 
-function storeTests(db: DatabaseSync, tests: ReturnType<typeof parseTests>, actorId: string) {
+// `products` are the file's products. Without any, every soda is linked like the stored ones were.
+function storeTests(
+  db: DatabaseSync,
+  tests: ReturnType<typeof parseTests>,
+  actorId: string,
+  products: Map<string, Product>,
+) {
+  const brands = knownBrands(db)
   const existingById = db.prepare('SELECT source, document FROM tests WHERE id = ?')
   const existingBySource = db.prepare('SELECT id FROM tests WHERE source = ?')
   const insert = db.prepare('INSERT INTO tests(id, source, document) VALUES (?, ?, ?)')
@@ -221,11 +286,11 @@ function storeTests(db: DatabaseSync, tests: ReturnType<typeof parseTests>, acto
   for (const { source, test, photos } of tests) {
     const existing = existingById.get(test.id)
     if (existing) {
-      const saved: TasteTest = JSON.parse(String(existing.document))
+      const saved = storedTest(existing.document, catalog(db))
       // A retry by another administrator keeps the owner assigned during the first import.
       test.ownerId ??= saved.ownerId
       requireValue(
-        existing.source === source && isDeepStrictEqual(saved, test),
+        existing.source === source && sameTest(saved, test),
         409,
         `Testen «${test.name}» har samme ID og annet innhold i databasen.`,
       )
@@ -237,6 +302,15 @@ function storeTests(db: DatabaseSync, tests: ReturnType<typeof parseTests>, acto
       '2025-arkivet finnes allerede med en annen ID. Importen ble avbrutt.',
     )
     test.ownerId ??= actorId
+    for (const entry of test.entries) {
+      const product = entry.productId ? products.get(entry.productId) : undefined
+      const unknown = !!entry.productId && !product
+      unlinkEntry(entry)
+      if (product) {
+        const { id: fileId, ...values } = product
+        linkEntry(entry, findOrCreateProduct(db, values, fileId))
+      } else if (unknown || !products.size) linkUnlinked(db, entry, source, brands)
+    }
     insert.run(test.id, source, JSON.stringify(test))
     for (const photo of photos) storePhoto(db, test.id, photo.id, photo.bytes)
     importedTests++
@@ -249,17 +323,20 @@ interface DatabaseExport {
   version: 1 | 2
   exportedAt: string
   users: Pick<User, 'id' | 'username'>[]
+  // The products behind the exported sodas. Absent in files from before products existed.
+  products?: Product[]
   tests: (StoredTest & { photos?: Record<string, string> })[]
 }
 
 export function exportDatabase(db: DatabaseSync): DatabaseExport {
   return transaction(db, () => {
+    const products = catalog(db)
     const tests: DatabaseExport['tests'] = db
       .prepare('SELECT source, document FROM tests ORDER BY id')
       .all()
       .map((row) => ({
         source: row.source as StoredTest['source'],
-        test: JSON.parse(String(row.document)) as TasteTest,
+        test: storedTest(row.document, products),
       }))
     const referenced = new Set<string>()
     const getPhotos = db.prepare('SELECT id, jpeg FROM photos WHERE testId=?')
@@ -285,13 +362,25 @@ export function exportDatabase(db: DatabaseSync): DatabaseExport {
       .map((row) => ({ id: String(row.id), username: String(row.username) }))
       .filter((user) => referenced.has(user.id))
     const version = tests.some((item) => item.photos) ? 2 : 1
-    return { format: 'brusklubben', version, exportedAt: new Date().toISOString(), users, tests }
+    const used = new Set(tests.flatMap((item) => item.test.entries.map((e) => e.productId)))
+    return {
+      format: 'brusklubben',
+      version,
+      exportedAt: new Date().toISOString(),
+      users,
+      products: [...products.values()]
+        .filter((product) => used.has(product.id))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+      tests,
+    }
   })
 }
 
 export function importDatabase(db: DatabaseSync, backup: unknown, actor: User) {
   requireValue(actor.role === 'admin', 403, 'Bare administratorer kan importere testdata.')
-  const data = object(backup, ['format', 'version', 'exportedAt', 'users', 'tests'], 'eksportfil')
+  const data = object(backup, ['format', 'version', 'exportedAt', 'users', 'tests'], 'eksportfil', [
+    'products',
+  ])
   checked(
     data.format === 'brusklubben' && (data.version === 1 || data.version === 2),
     'Ukjent eksportformat eller versjon.',
@@ -312,6 +401,7 @@ export function importDatabase(db: DatabaseSync, backup: unknown, actor: User) {
     'brukernavn',
   )
   const tests = parseTests(data.tests, userIds)
+  const products = parseProducts(data.products ?? [])
 
   return transaction(db, () => {
     requireValue(
@@ -339,6 +429,6 @@ export function importDatabase(db: DatabaseSync, backup: unknown, actor: User) {
         if (person.userId) person.userId = localIds.get(person.userId) ?? null
       }
     }
-    return storeTests(db, tests, actor.id)
+    return storeTests(db, tests, actor.id, products)
   })
 }

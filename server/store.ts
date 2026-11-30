@@ -2,7 +2,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { Entry, TasteTest, User } from '../shared/types.ts'
+import { isDeepStrictEqual } from 'node:util'
+import type { Entry, Product, Reveal, SodaOptions, TasteTest, User } from '../shared/types.ts'
+import { osloToday } from '../shared/date.ts'
+import { defaultSodaOptions } from '../shared/options.ts'
+import { productKey, productLabel } from '../shared/products.ts'
 import { jpegPrefix, maxPhotoBytes } from '../shared/photo.ts'
 
 export class HttpError extends Error {
@@ -73,6 +77,16 @@ export function dateField(input: unknown): string {
   return date
 }
 
+export function revealField(input: unknown, fallback: Reveal = 'hidden'): Reveal {
+  if (input === undefined) return fallback
+  requireValue(
+    input === 'hidden' || input === 'peek' || input === 'open',
+    400,
+    'Velg om kommende bruser skal være skjult, kunne kikkes på eller vises åpent.',
+  )
+  return input
+}
+
 export function openStore(path: string): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(path)
@@ -99,6 +113,17 @@ export function openStore(path: string): DatabaseSync {
       testId TEXT NOT NULL REFERENCES tests(id) ON DELETE CASCADE,
       id TEXT NOT NULL, jpeg BLOB NOT NULL, PRIMARY KEY(testId, id)
     );
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY, value TEXT NOT NULL CHECK(json_valid(value))
+    );
+    CREATE TABLE IF NOT EXISTS avatars (
+      userId TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, jpeg BLOB NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS products (
+      id TEXT PRIMARY KEY, brand TEXT NOT NULL, name TEXT NOT NULL,
+      color TEXT NOT NULL, sugar TEXT NOT NULL, container TEXT NOT NULL
+    );
   `)
   return db
 }
@@ -116,12 +141,146 @@ export function transaction<T>(db: DatabaseSync, action: () => T): T {
   }
 }
 
+export function sodaOptions(db: DatabaseSync): SodaOptions {
+  const row = db.prepare("SELECT value FROM settings WHERE key='sodaOptions'").get()
+  return row ? JSON.parse(String(row.value)) : defaultSodaOptions
+}
+
+// Replaces the lists. Sodas keep the values they already have, whether or not they are still listed.
+export function saveSodaOptions(db: DatabaseSync, data: Body) {
+  function list<T>(input: unknown, label: string, rest: (item: Body, name: string) => T) {
+    requireValue(
+      Array.isArray(input) && input.length >= 1 && input.length <= 40,
+      400,
+      `Listen over ${label} må ha mellom 1 og 40 valg.`,
+    )
+    const seen = new Set<string>()
+    return input.map((item: unknown) => {
+      requireValue(
+        item && typeof item === 'object' && !Array.isArray(item),
+        400,
+        `Ugyldig valg i listen over ${label}.`,
+      )
+      const row = item as Body
+      const name = typeof row.name === 'string' ? row.name.trim() : ''
+      requireValue(
+        name.length >= 1 && name.length <= 80,
+        400,
+        `Alle ${label} må ha et navn på opptil 80 tegn.`,
+      )
+      const folded = name.toLocaleLowerCase('nb')
+      requireValue(!seen.has(folded), 400, `«${name}» står flere ganger i listen over ${label}.`)
+      seen.add(folded)
+      return { name, ...rest(row, name) }
+    })
+  }
+  const options: SodaOptions = {
+    colors: list(data.colors, 'farger', ({ hex }, name) => {
+      requireValue(
+        typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex),
+        400,
+        `Fargen «${name}» må ha en fargekode på formen #rrggbb.`,
+      )
+      return { hex: hex.toLowerCase() }
+    }),
+    sugars: list(data.sugars, 'sukkervalg', ({ sugarFree }, name) => {
+      requireValue(typeof sugarFree === 'boolean', 400, `Velg om «${name}» er sukkerfri.`)
+      return { sugarFree }
+    }),
+    containers: list(data.containers, 'emballasjer', ({ shape }, name) => {
+      requireValue(
+        shape === 'glass' || shape === 'plastic' || shape === 'can',
+        400,
+        `Velg form for emballasjen «${name}»: glassflaske, plastflaske eller boks.`,
+      )
+      return { shape }
+    }),
+  }
+  db.prepare(
+    "INSERT INTO settings (key, value) VALUES ('sodaOptions', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+  ).run(JSON.stringify(options))
+}
+
 export function canManage(user: User, test: TasteTest) {
   return user.role === 'admin' || test.ownerId === user.id
 }
 
 export function canRead(user: User, test: TasteTest) {
   return canManage(user, test) || test.participants.some((person) => person.userId === user.id)
+}
+
+export function catalog(db: DatabaseSync): Map<string, Product> {
+  const rows = db.prepare('SELECT id, brand, name, color, sugar, container FROM products').all()
+  return new Map(rows.map((row) => [String(row.id), { ...row } as unknown as Product]))
+}
+
+// Uniqueness is checked here rather than by SQLite, whose NOCASE does not fold æøå.
+export function findOrCreateProduct(
+  db: DatabaseSync,
+  values: Omit<Product, 'id'>,
+  preferredId?: string,
+): Product {
+  const key = productKey(values)
+  const products = catalog(db)
+  for (const product of products.values()) if (productKey(product) === key) return product
+  const id = preferredId && !products.has(preferredId) ? preferredId : randomUUID()
+  const product = { id, ...values }
+  db.prepare(
+    'INSERT INTO products (id, brand, name, color, sugar, container) VALUES (?,?,?,?,?,?)',
+  ).run(id, values.brand, values.name, values.color, values.sugar, values.container)
+  return product
+}
+
+export function linkEntry(entry: Entry, product: Product) {
+  Object.assign(entry, {
+    productId: product.id,
+    name: productLabel(product),
+    brand: product.brand,
+    productName: product.name,
+    color: product.color,
+    sugar: product.sugar,
+    container: product.container,
+  })
+}
+
+export function unlinkEntry(entry: Entry) {
+  delete entry.productId
+  delete entry.brand
+  delete entry.productName
+}
+
+// The only place stored documents are parsed. Tests saved before reveal existed read as hidden.
+// Linked entries get the product's current values.
+export function storedTest(document: unknown, products: Map<string, Product>): TasteTest {
+  const test: TasteTest = JSON.parse(String(document))
+  test.reveal ??= 'hidden'
+  for (const entry of test.entries) {
+    if (!entry.productId) continue
+    const product = products.get(entry.productId)
+    if (product) linkEntry(entry, product)
+    else unlinkEntry(entry)
+  }
+  return test
+}
+
+// What the user may see: future sodas stay secret to participants while the test is hidden.
+export function forViewer(test: TasteTest, user: User, today = osloToday()): TasteTest {
+  if (canManage(user, test) || test.reveal !== 'hidden') return test
+  const secret = test.entries.filter((e) => e.date > today)
+  const ids = new Set(secret.map((e) => e.id))
+  return {
+    ...test,
+    entries: test.entries.map((entry) => {
+      if (!ids.has(entry.id)) return entry
+      const { id, date, bonus } = entry
+      return { id, date, bonus, name: '', color: '', sugar: '', container: '', hidden: true }
+    }),
+    scores: test.scores.filter((s) => !ids.has(s.entryId)),
+    activity: test.activity.filter((a) => {
+      const text = a.text.toLocaleLowerCase('nb')
+      return !secret.some((e) => text.includes(e.name.toLocaleLowerCase('nb')))
+    }),
+  }
 }
 
 export function visibleTests(db: DatabaseSync, user: User): TasteTest[] {
@@ -133,14 +292,32 @@ export function visibleTests(db: DatabaseSync, user: User): TasteTest[] {
     ORDER BY json_extract(document,'$.startDate') DESC, rowid DESC`,
     )
     .all(user.role, user.id, user.id)
-  return rows.map((row) => JSON.parse(String(row.document)))
+  const products = catalog(db)
+  return rows.map((row) => storedTest(row.document, products))
 }
 
 export function readTest(db: DatabaseSync, user: User, id: string): TasteTest {
   const row = db.prepare('SELECT document FROM tests WHERE id=?').get(id)
-  const test = row && (JSON.parse(String(row.document)) as TasteTest)
+  const test = row && storedTest(row.document, catalog(db))
   requireValue(test && canRead(user, test), 404, 'Fant ikke testen.')
   return test
+}
+
+// Participants store a copy of their account's name.
+export function renameParticipants(db: DatabaseSync, userId: string, name: string) {
+  const update = db.prepare('UPDATE tests SET document = ? WHERE id = ?')
+  const rows = db
+    .prepare(
+      `SELECT id, document FROM tests WHERE EXISTS (
+        SELECT 1 FROM json_each(tests.document,'$.participants') AS p WHERE json_extract(p.value,'$.userId') = ?)`,
+    )
+    .all(userId)
+  const products = catalog(db)
+  for (const row of rows) {
+    const test = storedTest(row.document, products)
+    for (const person of test.participants) if (person.userId === userId) person.name = name
+    update.run(JSON.stringify(test), row.id)
+  }
 }
 
 export function record(test: TasteTest, text: string) {
@@ -157,6 +334,7 @@ export function createTest(user: User, data: Body): TasteTest {
     name,
     startDate,
     endDate,
+    reveal: revealField(data.reveal),
     ownerId: user.id,
     participants: [{ id: randomUUID(), name: user.name, userId: user.id }],
     entries: [],
@@ -175,48 +353,45 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
       'Bare testlederen eller en administrator kan endre testen.',
     )
     let resultId = id
+    let ids: string[] | undefined
     switch (action) {
       case '': {
         const name = field(data.name, 'testnavn', 160)
         const startDate = dateField(data.startDate)
         const endDate = dateField(data.endDate)
+        const reveal = revealField(data.reveal, test.reveal)
         requireValue(
           startDate <= endDate &&
             test.entries.every((e) => startDate <= e.date && e.date <= endDate),
           400,
           'Perioden må dekke alle planlagte bruser.',
         )
-        Object.assign(test, { name, startDate, endDate })
+        Object.assign(test, { name, startDate, endDate, reveal })
         record(test, `${user.name} endret testoppsettet.`)
         break
       }
       case 'entries': {
-        const entry = {
-          id: data.id == null ? randomUUID() : field(data.id, 'brus-ID', 80),
-          name: field(data.name, 'brusnavn', 160),
-          date: dateField(data.date),
-          bonus: data.bonus ?? false,
-          color: field(data.color, 'farge', 80, true),
-          sugar: field(data.sugar, 'sukker', 80, true),
-          container: field(data.container, 'emballasje', 80, true),
-        }
-        requireValue(typeof entry.bonus === 'boolean', 400, 'Velg om dette er en bonusbrus.')
-        requireValue(
-          test.startDate <= entry.date && entry.date <= test.endDate,
-          400,
-          'Datoen må være innenfor testperioden.',
-        )
+        const entry = entryFields(db, test, data)
         const previous = test.entries.find((e) => e.id === entry.id)
         requireValue(data.id == null || previous, 404, 'Fant ikke brusen.')
+        requireValue(
+          !previous ||
+            previous.date === entry.date ||
+            !test.scores.some((s) => s.entryId === entry.id),
+          409,
+          `«${entry.name}» har poeng og er låst til datoen.`,
+        )
         requireValue(
           entry.bonus ||
             !test.entries.some((e) => e.date === entry.date && e.id !== entry.id && !e.bonus),
           409,
           'Dagen har allerede en brus. Velg bonusbrus eller en annen dato.',
         )
-        const saved: Entry = previous ?? { ...entry, bonus: entry.bonus }
-        if (previous) Object.assign(previous, entry)
-        else test.entries.push(saved)
+        const saved: Entry = previous ?? entry
+        if (previous) {
+          unlinkEntry(previous)
+          Object.assign(previous, entry)
+        } else test.entries.push(saved)
         if (data.photo !== undefined) {
           const oldPhoto = saved.photoId
           if (data.photo === null) delete saved.photoId
@@ -229,9 +404,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
             db.prepare('DELETE FROM photos WHERE testId=? AND id=?').run(id, oldPhoto)
           }
         }
-        test.entries.sort(
-          (a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus),
-        )
+        test.entries.sort(byDate)
         record(
           test,
           `${user.name} ${previous ? 'endret' : 'la til'} ${entry.name}${entry.bonus ? ' (bonusbrus)' : ''}.`,
@@ -239,10 +412,88 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         resultId = entry.id
         break
       }
+      // The submitted list is the whole calendar: rows with an id are updated, the rest are new,
+      // and entries left out are removed.
+      case 'calendar': {
+        const rows = data.entries
+        requireValue(
+          Array.isArray(rows) && rows.length <= 400,
+          400,
+          'Kalenderen må være en liste med opptil 400 bruser.',
+        )
+        const scored = new Set(test.scores.map((s) => s.entryId))
+        let added = 0
+        let changed = 0
+        const entries: Entry[] = rows.map((row) => {
+          requireValue(
+            row && typeof row === 'object' && !Array.isArray(row),
+            400,
+            'Ugyldig brus i kalenderen.',
+          )
+          const entry = entryFields(db, test, row)
+          const previous = test.entries.find((e) => e.id === entry.id)
+          requireValue(row.id == null || previous, 404, 'Fant ikke brusen.')
+          if (!previous) {
+            added++
+            return entry
+          }
+          requireValue(
+            previous.date === entry.date || !scored.has(entry.id),
+            409,
+            `«${entry.name}» har poeng og er låst til datoen.`,
+          )
+          const updated: Entry = { ...previous }
+          unlinkEntry(updated)
+          Object.assign(updated, entry)
+          if (!isDeepStrictEqual(previous, updated)) changed++
+          return updated
+        })
+        ids = entries.map((e) => e.id)
+        const kept = new Set(ids)
+        requireValue(kept.size === ids.length, 400, 'Samme brus står flere ganger i kalenderen.')
+        const ordinary = entries.filter((e) => !e.bonus).map((e) => e.date)
+        const crowded = ordinary.find((date, i) => ordinary.indexOf(date) !== i)
+        if (crowded) {
+          throw new HttpError(
+            409,
+            `Flere ordinære bruser er lagt på ${dayLabel(crowded)}. Marker en av dem som bonusbrus.`,
+          )
+        }
+        const removed = test.entries.filter((e) => !kept.has(e.id))
+        for (const entry of removed) {
+          requireValue(!scored.has(entry.id), 409, `«${entry.name}» har poeng og kan ikke fjernes.`)
+        }
+        const parts = [
+          [added, added === 1 ? 'ny' : 'nye'],
+          [changed, 'endret'],
+          [removed.length, 'fjernet'],
+        ].flatMap(([count, word]) => (count ? [`${count} ${word}`] : []))
+        if (!parts.length) return { id, ids }
+        for (const { photoId } of removed) {
+          if (photoId && !entries.some((e) => e.photoId === photoId)) {
+            db.prepare('DELETE FROM photos WHERE testId=? AND id=?').run(id, photoId)
+          }
+        }
+        test.entries = entries.sort(byDate)
+        record(test, `${user.name} oppdaterte kalenderen: ${parts.join(', ')}.`)
+        break
+      }
       case 'participants': {
         const previous =
           data.id == null ? undefined : test.participants.find((p) => p.id === data.id)
         requireValue(data.id == null || previous, 404, 'Fant ikke deltakeren.')
+        if (data.remove === true) {
+          requireValue(previous, 404, 'Fant ikke deltakeren.')
+          requireValue(
+            !test.scores.some((s) => s.participantId === previous.id),
+            409,
+            `${previous.name} har gitt poeng og kan ikke fjernes.`,
+          )
+          test.participants.splice(test.participants.indexOf(previous), 1)
+          record(test, `${user.name} fjernet deltakeren ${previous.name}.`)
+          resultId = previous.id
+          break
+        }
         const userId = data.userId == null ? null : field(data.userId, 'bruker-ID', 80)
         requireValue(
           !previous?.userId || previous.userId === userId,
@@ -287,6 +538,11 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           403,
           'Du kan bare føre dine egne poeng.',
         )
+        requireValue(
+          manager || test.reveal !== 'hidden' || entry.date <= osloToday(),
+          403,
+          'Luken er ikke åpnet ennå.',
+        )
         const score = {
           entryId: entry.id,
           participantId: participant.id,
@@ -312,8 +568,49 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         throw new HttpError(404, 'Ukjent handling.')
     }
     db.prepare('UPDATE tests SET document = ? WHERE id = ?').run(JSON.stringify(test), id)
-    return { id: resultId }
+    return { id: resultId, ids }
   })
+}
+
+const byDate = (a: Entry, b: Entry) =>
+  a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus)
+
+const dayLabel = (date: string) =>
+  new Intl.DateTimeFormat('nb-NO', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(date),
+  )
+
+// With a brand the soda is linked to the product with these five values, created when it is new,
+// and `name` is ignored. Without one it is a free-text soda as before.
+function entryFields(db: DatabaseSync, test: TasteTest, data: Body): Entry {
+  const linked = data.brand != null
+  const entry = {
+    id: data.id == null ? randomUUID() : field(data.id, 'brus-ID', 80),
+    name: linked ? '' : field(data.name, 'brusnavn', 160),
+    date: dateField(data.date),
+    bonus: data.bonus ?? false,
+    color: field(data.color, 'farge', 80, true),
+    sugar: field(data.sugar, 'sukker', 80, true),
+    container: field(data.container, 'emballasje', 80, true),
+  }
+  requireValue(typeof entry.bonus === 'boolean', 400, 'Velg om dette er en bonusbrus.')
+  requireValue(
+    test.startDate <= entry.date && entry.date <= test.endDate,
+    400,
+    'Datoen må være innenfor testperioden.',
+  )
+  const result: Entry = { ...entry, bonus: entry.bonus }
+  if (linked) {
+    const { color, sugar, container } = entry
+    const brand = productField(data.brand, 'merke')
+    const name = productField(data.productName, 'navn på brusen')
+    linkEntry(result, findOrCreateProduct(db, { brand, name, color, sugar, container }))
+  }
+  return result
+}
+
+export function productField(input: unknown, label: string) {
+  return field(input, label, 80).replace(/\s+/g, ' ')
 }
 
 function points(value: unknown): number {

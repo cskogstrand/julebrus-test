@@ -1,14 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
 import { createApp } from '../server/index.ts'
+import { openStore } from '../server/store.ts'
 import type { AppState, TasteTest } from '../shared/types.ts'
+import { osloToday } from '../shared/date.ts'
+import { defaultSodaOptions } from '../shared/options.ts'
 import { standings } from '../shared/ranking.ts'
-import { jpegPrefix, maxPhotoBytes, photoUrl } from '../shared/photo.ts'
+import { avatarUrl, jpegPrefix, maxPhotoBytes, photoUrl } from '../shared/photo.ts'
 
 async function start(databasePath: string) {
   const { server } = createApp({ databasePath, setupKey: 'local-test-key' })
@@ -59,12 +63,47 @@ function client(base: string) {
     state: async () => (await ok('/state')) as AppState,
     photo: (testId: string, photoId: string) =>
       fetch(base + photoUrl(testId, photoId), { headers: { cookie } }),
+    avatar: (userId: string, hash: string) =>
+      fetch(base + avatarUrl(userId, hash), { headers: { cookie } }),
   }
 }
 
 const adminAccount = { name: 'Testleder', username: 'leder', password: 'lokalt testpassord' }
 const account = { name: 'Deltaker', username: 'deltaker', password: 'langt testpassord' }
+const organizer = { ...account, name: 'Arrangør', username: 'arrangor' }
 const testData = { name: 'Advent', startDate: '2026-12-01', endDate: '2026-12-24' }
+const bytes = Buffer.from(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCRADKW/9k=',
+  'base64',
+)
+const photo = jpegPrefix + bytes.toString('base64')
+// Same JPEG with a comment segment, giving the replacement its own image ID.
+const replacement =
+  jpegPrefix +
+  Buffer.concat([
+    bytes.subarray(0, 2),
+    Buffer.from('fffe000361', 'hex'),
+    bytes.subarray(2),
+  ]).toString('base64')
+
+// An administrator, a test leader without the admin role, and an ordinary account.
+async function family(base: string) {
+  const admin = client(base),
+    owner = client(base),
+    member = client(base)
+  await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+  await admin.ok('/users', organizer)
+  const { id: memberId } = await admin.ok('/users', account)
+  await owner.ok('/login', organizer)
+  await member.ok('/login', account)
+  return { admin, owner, member, memberId: memberId as string }
+}
+
+function day(offset: number) {
+  const date = new Date(osloToday())
+  date.setUTCDate(date.getUTCDate() + offset)
+  return date.toISOString().slice(0, 10)
+}
 
 test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
   const { server, base } = await start(':memory:')
@@ -78,11 +117,6 @@ test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
     const { id } = await owner.ok('/tests', testData)
     const path = '/tests/' + id + '/entries'
     const entry = { name: 'Rød', date: testData.startDate }
-    const bytes = Buffer.from(
-      '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCRADKW/9k=',
-      'base64',
-    )
-    const photo = jpegPrefix + bytes.toString('base64')
     const first = await owner.ok(path, { ...entry, photo })
     const photoId = (await owner.state()).tests[0].entries[0].photoId!
     assert.deepEqual(Buffer.from(await (await owner.photo(id, photoId)).arrayBuffer()), bytes)
@@ -109,14 +143,6 @@ test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
     assert.equal((await owner.send('/admin/import', changed)).status, 400)
 
     const second = await owner.ok(path, { ...entry, bonus: true, photo })
-    // Same JPEG with a comment segment, giving the replacement its own image ID.
-    const replacement =
-      jpegPrefix +
-      Buffer.concat([
-        bytes.subarray(0, 2),
-        Buffer.from('fffe000361', 'hex'),
-        bytes.subarray(2),
-      ]).toString('base64')
     await owner.ok(path, { ...edit, photo: replacement })
     const replacementId = (await owner.state()).tests[0].entries[0].photoId!
     assert.notEqual(replacementId, photoId)
@@ -146,6 +172,8 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     assert.deepEqual(await owner.state(), {
       user: null,
       setupRequired: true,
+      options: defaultSodaOptions,
+      products: [],
       tests: [],
       users: [],
       tokens: [],
@@ -167,7 +195,8 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     assert.ok((await member.state()).users.every((u) => u.username && !('role' in u)))
     assert.equal((await member.send('/tests/import-2025', {})).status, 403)
     assert.equal((await owner.send('/tests', { ...testData, startDate: '2026-02-30' })).status, 400)
-    const { id } = await owner.ok('/tests', testData)
+    // Open, so the participant can score whatever today's date is.
+    const { id } = await owner.ok('/tests', { ...testData, reveal: 'open' })
     const path = '/tests/' + id
     assert.equal((await outsider.state()).tests.length, 0)
     assert.equal((await outsider.send(path + '/scores', {})).status, 404)
@@ -300,6 +329,7 @@ test('rangering inkluderer null og ser bort fra bruser uten vurderinger', () => 
     name: 'Test',
     startDate: '2026-12-01',
     endDate: '2026-12-02',
+    reveal: 'hidden',
     participants: [],
     activity: [],
     ownerId: 'owner',
@@ -399,5 +429,650 @@ test('administrator eksporterer JSON, tømmer databasen og importerer 2025 etter
     assert.equal(restored.ownerId, (await admin.state()).user?.id)
   } finally {
     await stop(server)
+  }
+})
+
+test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med kikk eller åpen kalender', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-luker-'))
+  const database = join(dir, 'luker.sqlite')
+  const { server, base } = await start(database)
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const period = { name: 'Luker', startDate: day(-2), endDate: day(3) }
+    for (const reveal of ['synlig', null, true]) {
+      assert.equal((await owner.send('/tests', { ...period, reveal })).status, 400)
+    }
+    const { id } = await owner.ok('/tests', period)
+    const path = '/tests/' + id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: guestId } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const add = async (name: string, offset: number, extra = {}): Promise<string> =>
+      (await owner.ok(path + '/entries', { name, date: day(offset), ...extra })).id
+    const past = await add('Gårsdagens brus', -1)
+    const current = await add('Dagens brus', 0)
+    const future = await add('Hemmelig brus', 1, { color: 'Rød', sugar: 'Ja', photo })
+    const bonus = await add('Hemmelig bonus', 1, { bonus: true })
+    const score = { taste: 7, texture: 8, christmas: 9 }
+    const own = { ...score, participantId: pid }
+    await owner.ok(path + '/scores', { ...score, entryId: past, participantId: guestId })
+    await owner.ok(path + '/scores', { ...own, entryId: future, positive: 'Hemmelig god' })
+
+    const locked = await member.send(path + '/scores', { ...own, entryId: bonus })
+    assert.deepEqual([locked.status, locked.value.error], [403, 'Luken er ikke åpnet ennå.'])
+    await member.ok(path + '/scores', { ...own, entryId: current })
+
+    const full = (await owner.state()).tests[0]
+    assert.equal(full.reveal, 'hidden')
+    assert.deepEqual(
+      full.entries.map((e) => e.name),
+      ['Gårsdagens brus', 'Dagens brus', 'Hemmelig brus', 'Hemmelig bonus'],
+    )
+    assert.equal(full.scores.length, 3)
+    assert.deepEqual((await admin.state()).tests[0], full)
+    const redacted = [future, bonus].map((id) => ({
+      id,
+      date: day(1),
+      bonus: id === bonus,
+      name: '',
+      color: '',
+      sugar: '',
+      container: '',
+      hidden: true,
+    }))
+    const seen = (await member.state()).tests[0]
+    assert.deepEqual(seen.entries, [...full.entries.slice(0, 2), ...redacted])
+    assert.deepEqual(
+      seen.scores,
+      full.scores.filter((s) => s.entryId !== future),
+    )
+    assert.deepEqual(
+      seen.activity,
+      full.activity.filter((a) => !a.text.includes('Hemmelig')),
+    )
+    assert.equal(full.activity.length - seen.activity.length, 3)
+    for (const secret of ['Hemmelig', full.entries[2].photoId!]) {
+      assert.ok(JSON.stringify(full).includes(secret))
+      assert.ok(!JSON.stringify(seen).includes(secret))
+    }
+
+    const { token } = await member.ok('/tokens', { name: 'Familiedashboard' })
+    const { token: ownerToken } = await owner.ok('/tokens', { name: 'Testleder' })
+    const api = '/v1/tests/' + id
+    const whole = full.entries.map(({ photoId, ...entry }) => entry)
+    assert.deepEqual((await member.ok(api + '/calendar', undefined, token)).calendar, seen.entries)
+    assert.deepEqual((await owner.ok(api + '/calendar', undefined, ownerToken)).calendar, whole)
+    const detail = await member.ok(api, undefined, token)
+    assert.ok(!JSON.stringify(detail).includes('Hemmelig'))
+    assert.deepEqual(detail.calendar, seen.entries)
+    assert.deepEqual([detail.entryCount, detail.scoreCount], [4, 2])
+    assert.deepEqual((await member.ok('/v1/tests', undefined, token)).tests[0].scoreCount, 2)
+    const entryIds = (rows: { entryId: string }[]) => rows.map((row) => row.entryId).sort()
+    assert.deepEqual(entryIds(detail.leaderboard), [past, current].sort())
+    assert.deepEqual(
+      entryIds((await member.ok(api + '/leaderboard', undefined, token)).winners),
+      [past, current].sort(),
+    )
+    const ownerDetail = await owner.ok(api, undefined, ownerToken)
+    assert.deepEqual([ownerDetail.scoreCount, ownerDetail.leaderboard.length], [3, 3])
+
+    assert.equal((await member.send(path, { ...period, reveal: 'open' })).status, 403)
+    assert.equal((await owner.send(path, { ...period, reveal: 'synlig' })).status, 400)
+    for (const reveal of ['peek', 'open']) {
+      await owner.ok(path, { ...period, reveal })
+      // A settings update without reveal keeps the rule.
+      await owner.ok(path, period)
+      await member.ok(path + '/scores', { ...own, entryId: bonus })
+      const all = (await owner.state()).tests[0]
+      assert.equal(all.reveal, reveal)
+      assert.deepEqual((await member.state()).tests[0], all)
+      assert.deepEqual((await member.ok(api + '/calendar', undefined, token)).calendar, whole)
+    }
+    const { id: openId } = await owner.ok('/tests', { ...period, reveal: 'open' })
+    assert.equal((await owner.state()).tests.find((t) => t.id === openId)?.reveal, 'open')
+
+    // A test saved before the rule existed has no reveal and reads as hidden.
+    const db = openStore(database)
+    db.prepare("UPDATE tests SET document = json_remove(document, '$.reveal') WHERE id = ?").run(id)
+    db.close()
+    assert.equal((await owner.state()).tests.find((t) => t.id === id)?.reveal, 'hidden')
+    assert.deepEqual((await member.state()).tests[0].entries.slice(2), redacted)
+    assert.deepEqual(
+      (await member.ok(api + '/calendar', undefined, token)).calendar.slice(2),
+      redacted,
+    )
+    const backup = await admin.ok('/admin/export')
+    assert.ok(backup.tests.every((item: { test: TasteTest }) => item.test.reveal))
+    assert.ok(!JSON.stringify(backup).includes('"hidden":true'))
+  } finally {
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig operasjon', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', testData)
+    const path = '/tests/' + id
+    await owner.ok(path + '/participants', { userId: memberId })
+    const save = (entries: unknown, as = owner) => as.send(path + '/calendar', { entries })
+    const saved = async () => (await owner.state()).tests[0]
+    const rows = async () => (await saved()).entries.map(({ photoId, ...entry }) => entry)
+    const row = (name: string, date: number, bonus = false) => ({
+      name,
+      date: '2026-12-' + String(date).padStart(2, '0'),
+      bonus,
+    })
+
+    assert.equal((await save([row('Første', 1)], client(base))).status, 401)
+    assert.equal((await save([row('Første', 1)], member)).status, 403)
+    const created = await owner.ok(path + '/calendar', {
+      entries: [row('Andre', 2), row('Første', 1), row('Bonus', 1, true)],
+    })
+    const [second, first, bonus] = created.ids
+    assert.equal(created.id, id)
+    assert.deepEqual(
+      (await rows()).map((e) => [e.id, e.name]),
+      [
+        [first, 'Første'],
+        [bonus, 'Bonus'],
+        [second, 'Andre'],
+      ],
+    )
+    assert.equal((await saved()).activity[0].text, 'Arrangør oppdaterte kalenderen: 3 nye.')
+
+    // Photos are set per entry afterwards and survive later batches.
+    await owner.ok(path + '/entries', { ...row('Første', 1), id: first, photo })
+    await owner.ok(path + '/entries', { ...row('Bonus', 1, true), id: bonus, photo: replacement })
+    let before = await saved()
+    const [keptPhoto, lostPhoto] = before.entries.map((e) => e.photoId!)
+    const same = await owner.ok(path + '/calendar', { entries: (await rows()).reverse() })
+    assert.deepEqual(same, { id, ids: [second, bonus, first] })
+    assert.deepEqual(await saved(), before)
+    // Nothing is saved when one row fails, even though the other rows are valid.
+    assert.equal((await save([row('Ny', 3), row('Utenfor', 25)])).status, 400)
+    assert.deepEqual(await saved(), before)
+    assert.equal((await owner.photo(id, lostPhoto)).status, 200)
+
+    const mixed = await owner.ok(path + '/calendar', {
+      entries: [
+        row('Ny', 3),
+        { ...row('Første flaske', 1), id: first, color: 'Rød' },
+        { ...row('Andre', 2), id: second },
+      ],
+    })
+    const fresh = (await rows())[2].id
+    assert.deepEqual(mixed.ids, [fresh, first, second])
+    before = await saved()
+    assert.deepEqual(
+      before.entries.map((e) => [e.id, e.name, e.color, e.photoId]),
+      [
+        [first, 'Første flaske', 'Rød', keptPhoto],
+        [second, 'Andre', '', undefined],
+        [fresh, 'Ny', '', undefined],
+      ],
+    )
+    assert.equal(
+      before.activity[0].text,
+      'Arrangør oppdaterte kalenderen: 1 ny, 1 endret, 1 fjernet.',
+    )
+    assert.equal((await owner.photo(id, keptPhoto)).status, 200)
+    assert.equal((await owner.photo(id, lostPhoto)).status, 404)
+
+    await owner.ok(path + '/scores', {
+      entryId: first,
+      participantId: before.participants[0].id,
+      taste: 5,
+      texture: 5,
+      christmas: 5,
+    })
+    before = await saved()
+    const kept = await rows()
+    const rejected: [number, unknown, string?][] = [
+      [
+        409,
+        kept.map((e) => (e.id === first ? { ...e, name: 'Flyttet', date: '2026-12-05' } : e)),
+        '«Flyttet» har poeng og er låst til datoen.',
+      ],
+      [409, kept.slice(1), '«Første flaske» har poeng og kan ikke fjernes.'],
+      [
+        409,
+        [...kept, row('Dobbel', 2)],
+        'Flere ordinære bruser er lagt på 2. desember. Marker en av dem som bonusbrus.',
+      ],
+      [400, [...kept, row('Utenfor', 25)]],
+      [400, [...kept, { ...row('', 6) }]],
+      [400, [...kept, { ...row('Bonus', 6), bonus: 'ja' }]],
+      [400, [...kept, 'brus']],
+      [400, [...kept, kept[0]]],
+      [404, [...kept, { ...row('Ukjent', 6), id: 'ukjent' }]],
+      [400, Array.from({ length: 401 }, (_, i) => row('Bonus ' + i, 6, true))],
+      [400, 'kalender'],
+    ]
+    for (const [status, entries, error] of rejected) {
+      const result = await save(Array.isArray(entries) ? [row('Gyldig', 10), ...entries] : entries)
+      assert.equal(result.status, status, JSON.stringify(result.value))
+      if (error) assert.equal(result.value.error, error)
+    }
+    assert.equal(
+      (await owner.send(path + '/calendar', { entries: kept, fyll: 'x'.repeat(256 * 1024) }))
+        .status,
+      413,
+    )
+    assert.deepEqual(await saved(), before)
+
+    // A scored soda can still be renamed, and a full calendar fits within the size limit.
+    const full = [
+      ...kept.map((e) => (e.id === first ? { ...e, name: 'Første igjen' } : e)),
+      ...Array.from({ length: 397 }, (_, i) => row('Bonusbrus nummer ' + i, 24, true)),
+    ]
+    assert.equal((await owner.ok(path + '/calendar', { entries: full })).ids.length, 400)
+    const after = await saved()
+    assert.equal(after.entries.length, 400)
+    assert.equal(after.entries[0].name, 'Første igjen')
+    assert.equal(after.scores.length, 1)
+    assert.equal(after.activity[0].text, 'Arrangør oppdaterte kalenderen: 397 nye, 1 endret.')
+  } finally {
+    await stop(server)
+  }
+})
+
+test('testlederen kan fjerne deltakere som ikke har gitt poeng', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', testData)
+    const path = '/tests/' + id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: guestId } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const { id: entryId } = await owner.ok(path + '/entries', { name: 'Rød', date: '2026-12-01' })
+    await owner.ok(path + '/scores', {
+      entryId,
+      participantId: guestId,
+      taste: 5,
+      texture: 5,
+      christmas: 5,
+    })
+    const remove = (id?: string, as = owner) =>
+      as.send(path + '/participants', { id, remove: true })
+    assert.equal((await remove(pid, member)).status, 403)
+    assert.equal((await remove('ukjent')).status, 404)
+    assert.equal((await remove()).status, 404)
+    assert.deepEqual(await remove(guestId), {
+      status: 409,
+      value: { error: 'Gjest har gitt poeng og kan ikke fjernes.' },
+    })
+    assert.equal((await member.state()).tests.length, 1)
+    assert.deepEqual(await remove(pid), { status: 200, value: { id: pid } })
+    const after = (await owner.state()).tests[0]
+    assert.deepEqual(
+      after.participants.map((p) => p.name),
+      ['Arrangør', 'Gjest'],
+    )
+    assert.equal(after.scores.length, 1)
+    assert.equal(after.activity[0].text, 'Arrangør fjernet deltakeren Deltaker.')
+    assert.equal((await member.state()).tests.length, 0)
+    assert.equal((await remove(pid)).status, 404)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('administrator styrer valgene for farge, sukker og emballasje', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-valg-'))
+  const database = join(dir, 'valg.sqlite')
+  // A database from before the lists existed gets the table when the server opens it.
+  const old = openStore(database)
+  old.exec('DROP TABLE settings')
+  old.close()
+  const { server, base } = await start(database)
+  try {
+    const anonymous = client(base)
+    const { admin, owner, member } = await family(base)
+    for (const viewer of [anonymous, member, admin])
+      assert.deepEqual((await viewer.state()).options, defaultSodaOptions)
+
+    const options = {
+      colors: [
+        { name: ' Grønn ', hex: '#2E9E6B', ukjent: true },
+        { name: 'Rød', hex: '#e5484d' },
+      ],
+      sugars: [
+        { name: 'Lett', sugarFree: false },
+        { name: 'Nei', sugarFree: true },
+      ],
+      containers: [{ name: 'Glass 0,5 l', shape: 'glass' }],
+      ukjent: 'felt',
+    }
+    assert.equal((await anonymous.send('/admin/options', options)).status, 401)
+    assert.equal((await member.send('/admin/options', options)).status, 403)
+    assert.equal((await owner.send('/admin/options', options)).status, 403)
+    assert.deepEqual((await member.state()).options, defaultSodaOptions)
+    assert.deepEqual(await admin.ok('/admin/options', options), { ok: true })
+    // Names are trimmed, colour codes are stored in lower case, and unknown fields are dropped.
+    const saved = {
+      ...options,
+      colors: [{ name: 'Grønn', hex: '#2e9e6b' }, options.colors[1]],
+      ukjent: undefined,
+    }
+    delete saved.ukjent
+    for (const viewer of [anonymous, member, admin])
+      assert.deepEqual((await viewer.state()).options, saved)
+
+    const many = Array.from({ length: 41 }, (_, i) => ({ name: 'Farge ' + i, hex: '#000000' }))
+    const rejected: [object, string][] = [
+      [{ ...saved, colors: [] }, 'Listen over farger må ha mellom 1 og 40 valg.'],
+      [{ ...saved, colors: many }, 'Listen over farger må ha mellom 1 og 40 valg.'],
+      [{ ...saved, sugars: 'Ja' }, 'Listen over sukkervalg må ha mellom 1 og 40 valg.'],
+      [{ colors: saved.colors, sugars: saved.sugars }, 'Listen over emballasjer må ha mellom 1 og 40 valg.'],
+      [{ ...saved, containers: ['Boks'] }, 'Ugyldig valg i listen over emballasjer.'],
+      [
+        { ...saved, colors: [{ name: '  ', hex: '#000000' }] },
+        'Alle farger må ha et navn på opptil 80 tegn.',
+      ],
+      [
+        { ...saved, sugars: [{ name: 'x'.repeat(81), sugarFree: true }] },
+        'Alle sukkervalg må ha et navn på opptil 80 tegn.',
+      ],
+      [
+        { ...saved, containers: [{ name: 7, shape: 'can' }] },
+        'Alle emballasjer må ha et navn på opptil 80 tegn.',
+      ],
+      [
+        { ...saved, colors: [...saved.colors, { name: 'GRØNN ', hex: '#00ff00' }] },
+        '«GRØNN» står flere ganger i listen over farger.',
+      ],
+      [
+        { ...saved, colors: [{ name: 'Blå', hex: 'blue' }] },
+        'Fargen «Blå» må ha en fargekode på formen #rrggbb.',
+      ],
+      [
+        { ...saved, colors: [{ name: 'Blå', hex: '#12345' }] },
+        'Fargen «Blå» må ha en fargekode på formen #rrggbb.',
+      ],
+      [{ ...saved, sugars: [{ name: 'Litt', sugarFree: 'nei' }] }, 'Velg om «Litt» er sukkerfri.'],
+      [
+        { ...saved, containers: [{ name: 'Kartong', shape: 'box' }] },
+        'Velg form for emballasjen «Kartong»: glassflaske, plastflaske eller boks.',
+      ],
+    ]
+    for (const [body, error] of rejected)
+      assert.deepEqual(await admin.send('/admin/options', body), { status: 400, value: { error } })
+    assert.deepEqual((await admin.state()).options, saved)
+    const full = (list: string, rest: object) =>
+      Array.from({ length: 40 }, (_, i) => ({ name: (list + ' ' + i).padEnd(80, 'å'), ...rest }))
+    const largest = {
+      colors: full('Farge', { hex: '#abcdef' }),
+      sugars: full('Sukker', { sugarFree: false }),
+      containers: full('Emballasje', { shape: 'plastic' }),
+    }
+    // The longest lists the rules allow fit within the size limit.
+    await admin.ok('/admin/options', largest)
+    assert.deepEqual((await admin.state()).options, largest)
+    await admin.ok('/admin/options', saved)
+
+    // Sodas store plain text: values outside the lists are kept, and a list change renames nothing.
+    const { id } = await owner.ok('/tests', testData)
+    const path = '/tests/' + id
+    const values = { color: 'Turkis', sugar: 'Litt', container: 'Kartong' }
+    await owner.ok(path + '/entries', { name: 'Utenfor', date: '2026-12-01', ...values })
+    await owner.ok(path + '/calendar', {
+      entries: [
+        ...(await owner.state()).tests[0].entries,
+        { name: 'Listet', date: '2026-12-02', color: 'Grønn', sugar: 'Lett', container: 'Glass 0,5 l' },
+      ],
+    })
+    await admin.ok('/admin/options', {
+      ...saved,
+      colors: [{ name: 'Gressgrønn', hex: '#2e9e6b' }],
+    })
+    assert.deepEqual(
+      (await owner.state()).tests[0].entries.map(({ color, sugar, container }) => ({
+        color,
+        sugar,
+        container,
+      })),
+      [values, { color: 'Grønn', sugar: 'Lett', container: 'Glass 0,5 l' }],
+    )
+    assert.ok(!JSON.stringify(await admin.ok('/admin/export')).includes('Gressgrønn'))
+
+    // The lists survive a restart, and "Tøm database" brings the defaults back.
+    await stop(server)
+    const restarted = await start(database)
+    try {
+      const again = client(restarted.base)
+      assert.equal((await again.state()).options.colors[0].name, 'Gressgrønn')
+      await again.ok('/login', adminAccount)
+      await again.ok('/admin/clear', { confirmation: 'TØM DATABASE' })
+      assert.deepEqual((await again.state()).options, defaultSodaOptions)
+    } finally {
+      await stop(restarted.server)
+    }
+  } finally {
+    if (server.listening) await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('en bruker endrer eget navn, brukernavn, profilbilde og passord', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-profil-'))
+  const database = join(dir, 'profil.sqlite')
+  // A database from before profile pictures existed gets the table when the server opens it.
+  const old = openStore(database)
+  old.exec('DROP TABLE avatars')
+  old.close()
+  const { server, base } = await start(database)
+  try {
+    const anonymous = client(base)
+    const { admin, owner, member, memberId } = await family(base)
+    const { token } = await member.ok('/tokens', { name: 'Familiedashboard' })
+    // The account takes part in two tests, each with a guest of the same name.
+    const testIds = [
+      (await owner.ok('/tests', testData)).id,
+      (await admin.ok('/tests', { ...testData, name: 'Påske' })).id,
+    ]
+    for (const [i, leader] of [owner, admin].entries()) {
+      await leader.ok('/tests/' + testIds[i] + '/participants', { userId: memberId })
+      await leader.ok('/tests/' + testIds[i] + '/participants', { name: account.name })
+    }
+
+    assert.equal((await anonymous.send('/account', { name: 'Ukjent' })).status, 401)
+    assert.deepEqual(await member.ok('/account', { name: ' Fornyet ', role: 'admin' }), {
+      id: memberId,
+    })
+    // Only the name changed: the role is not the account's own to set.
+    assert.deepEqual((await member.state()).user, {
+      id: memberId,
+      name: 'Fornyet',
+      username: account.username,
+      role: 'user',
+    })
+    const tests = (await admin.state()).tests
+    assert.deepEqual(tests.map((t) => t.id).sort(), [...testIds].sort())
+    for (const { participants } of tests) {
+      assert.deepEqual(
+        participants.filter((p) => p.userId === memberId || p.name === account.name),
+        [
+          { id: participants[1].id, name: 'Fornyet', userId: memberId },
+          { id: participants[2].id, name: account.name, userId: null },
+        ],
+      )
+    }
+    assert.equal((await member.send('/account', { name: ' ' })).status, 400)
+    assert.equal((await member.send('/account', { username: 'x' })).status, 400)
+    assert.deepEqual(await member.send('/account', { username: organizer.username.toUpperCase() }), {
+      status: 409,
+      value: { error: 'Brukernavnet er opptatt.' },
+    })
+    await member.ok('/account', { username: 'Fornyet', name: 'Fornyet' })
+    assert.equal((await member.state()).user?.username, 'fornyet')
+
+    // A new password needs the current one, and ends the account's other sessions.
+    const elsewhere = client(base)
+    const login = { username: 'fornyet', password: account.password }
+    await elsewhere.ok('/login', login)
+    const password = randomUUID()
+    for (const currentPassword of [undefined, 7, randomUUID()]) {
+      assert.deepEqual(await member.send('/account', { password, currentPassword }), {
+        status: 403,
+        value: { error: 'Feil nåværende passord.' },
+      })
+    }
+    const short = { password: 'kort', currentPassword: account.password }
+    assert.equal((await member.send('/account', short)).status, 400)
+    assert.ok((await elsewhere.state()).user)
+    await member.ok('/account', { password, currentPassword: account.password })
+    assert.equal((await member.state()).user?.id, memberId)
+    assert.equal((await elsewhere.state()).user, null)
+    assert.equal((await elsewhere.send('/login', login)).status, 401)
+    await elsewhere.ok('/login', { ...login, password })
+    assert.equal((await member.ok('/v1/tests', undefined, token)).tests.length, 2)
+
+    // The picture is set, replaced and removed, and every logged-in account can fetch it.
+    await member.ok('/account', { avatar: photo })
+    const { users } = await owner.state()
+    const hash = users.find((u) => u.id === memberId)!.avatar!
+    assert.match(hash, /^[a-f0-9]{64}$/)
+    assert.ok(users.every((u) => u.id === memberId || !('avatar' in u)))
+    assert.equal((await member.state()).user?.avatar, hash)
+    assert.equal((await member.state()).users.find((u) => u.id === memberId)?.avatar, hash)
+    const picture = await owner.avatar(memberId, hash)
+    assert.deepEqual(Buffer.from(await picture.arrayBuffer()), bytes)
+    assert.deepEqual(
+      ['content-type', 'cache-control', 'content-security-policy'].map((h) => picture.headers.get(h)),
+      ['image/jpeg', 'private, no-store', "default-src 'none'; sandbox"],
+    )
+    assert.equal((await anonymous.avatar(memberId, hash)).status, 401)
+    assert.equal((await owner.avatar('ukjent', hash)).status, 404)
+    for (const invalid of ['https://invalid.test', jpegPrefix + 'bmVp', 7]) {
+      assert.equal((await member.send('/account', { avatar: invalid })).status, 400)
+    }
+    assert.equal(
+      (await member.send('/account', { avatar: jpegPrefix + 'A'.repeat(maxPhotoBytes * 2) })).status,
+      413,
+    )
+    await member.ok('/account', { avatar: replacement })
+    const replaced = (await member.state()).user!.avatar!
+    assert.notEqual(replaced, hash)
+    assert.equal((await owner.avatar(memberId, hash)).status, 404)
+    assert.equal((await owner.avatar(memberId, replaced)).status, 200)
+    // Other changes leave the picture alone.
+    await member.ok('/account', { name: 'Deltaker' })
+    assert.equal((await member.state()).user?.avatar, replaced)
+    await member.ok('/account', { avatar: null })
+    assert.ok(!('avatar' in (await member.state()).user!))
+    assert.ok((await owner.state()).users.every((u) => !('avatar' in u)))
+    assert.equal((await owner.avatar(memberId, replaced)).status, 404)
+  } finally {
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('gjetting på nåværende passord teller mot innloggingsgrensen', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const admin = client(base)
+    await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    const password = randomUUID()
+    for (let i = 0; i < 12; i++) {
+      const guess = await admin.send('/account', { password, currentPassword: randomUUID() })
+      assert.equal(guess.status, 403)
+    }
+    const right = { password, currentPassword: adminAccount.password }
+    assert.equal((await admin.send('/account', right)).status, 429)
+    assert.equal((await client(base).send('/login', adminAccount)).status, 429)
+    // Other changes to the profile are not password attempts.
+    await admin.ok('/account', { name: 'Fortsatt leder' })
+  } finally {
+    await stop(server)
+  }
+})
+
+test('administrator endrer brukere, og minst én administrator består', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-brukere-'))
+  const database = join(dir, 'brukere.sqlite')
+  const { server, base } = await start(database)
+  try {
+    const anonymous = client(base)
+    const { admin, owner, member, memberId } = await family(base)
+    const adminId = (await admin.state()).user!.id
+    const path = '/users/' + memberId
+    const { id: testId } = await owner.ok('/tests', testData)
+    await owner.ok('/tests/' + testId + '/participants', { userId: memberId })
+
+    assert.equal((await anonymous.send(path, { name: 'Ukjent' })).status, 401)
+    assert.equal((await owner.send(path, { name: 'Ukjent' })).status, 403)
+    assert.equal((await member.send(path, { role: 'admin' })).status, 403)
+    assert.equal((await admin.send('/users/ukjent', { name: 'Ukjent' })).status, 404)
+    assert.equal((await admin.send(path, { role: 'sjef' })).status, 400)
+    assert.deepEqual(await admin.send(path, { username: adminAccount.username }), {
+      status: 409,
+      value: { error: 'Brukernavnet er opptatt.' },
+    })
+    assert.deepEqual((await admin.state()).users.find((u) => u.id === memberId), {
+      id: memberId,
+      name: account.name,
+      username: account.username,
+      role: 'user',
+    })
+
+    assert.deepEqual(
+      await admin.ok(path, { name: 'Omdøpt', username: 'omdopt', role: 'admin', avatar: photo }),
+      { id: memberId },
+    )
+    const edited = (await member.state()).user!
+    assert.deepEqual(
+      [edited.name, edited.username, edited.role, typeof edited.avatar],
+      ['Omdøpt', 'omdopt', 'admin', 'string'],
+    )
+    assert.equal((await owner.state()).tests[0].participants[1].name, 'Omdøpt')
+    assert.equal((await admin.avatar(memberId, edited.avatar!)).status, 200)
+
+    // With two administrators either can step down, but never the last one.
+    await member.ok('/users/' + adminId, { role: 'user' })
+    assert.equal((await admin.send(path, { name: 'Ukjent' })).status, 403)
+    const last = { status: 409, value: { error: 'Appen må ha minst én administrator.' } }
+    assert.deepEqual(await member.send(path, { role: 'user' }), last)
+    assert.deepEqual(await member.send(path, { name: 'Deltaker', role: 'user' }), last)
+    assert.equal((await member.state()).user?.name, 'Omdøpt')
+    await member.ok(path, { role: 'admin', name: 'Deltaker' })
+    await member.ok('/users/' + adminId, { role: 'admin' })
+    await admin.ok(path, { role: 'user' })
+    assert.equal((await member.state()).user?.role, 'user')
+
+    // A reset needs no current password and logs the account out everywhere.
+    const reset = randomUUID()
+    assert.equal((await admin.send(path, { password: 'kort' })).status, 400)
+    assert.ok((await member.state()).user)
+    await admin.ok(path, { password: reset })
+    assert.equal((await member.state()).user, null)
+    const login = { username: 'omdopt', password: account.password }
+    assert.equal((await member.send('/login', login)).status, 401)
+    await member.ok('/login', { ...login, password: reset })
+    // An administrator who resets their own password stays logged in here only.
+    const elsewhere = client(base)
+    await elsewhere.ok('/login', adminAccount)
+    await admin.ok('/users/' + adminId, { password: randomUUID() })
+    assert.equal((await admin.state()).user?.id, adminId)
+    assert.equal((await elsewhere.state()).user, null)
+
+    const stored = () => {
+      const db = openStore(database)
+      try {
+        return db.prepare('SELECT COUNT(*) AS n FROM avatars').get()!.n
+      } finally {
+        db.close()
+      }
+    }
+    assert.equal(stored(), 1)
+    await admin.ok('/admin/clear', { confirmation: 'TØM DATABASE' })
+    assert.equal(stored(), 0)
+    await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    assert.equal((await admin.avatar(memberId, edited.avatar!)).status, 404)
+  } finally {
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
   }
 })

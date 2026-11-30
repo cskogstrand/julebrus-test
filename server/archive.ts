@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Entry, Score, TasteTest, User } from '../shared/types.ts'
+import { knownBrands, linkUnlinked } from './products.ts'
 import { record, requireValue, transaction } from './store.ts'
 
 interface Archive {
@@ -44,14 +45,18 @@ function storeArchive(db: DatabaseSync, actor: User | null) {
       name: archive.name,
       startDate: archive.startDate,
       endDate: archive.endDate,
+      reveal: 'hidden',
       participants: archive.participants.map((name) => ({ id: randomUUID(), name, userId: null })),
       entries: [],
       scores: [],
       activity: [],
     }
-    for (const { scores, ...entry } of archive.entries) {
+    const brands = knownBrands(db)
+    for (const { scores, ...fields } of archive.entries) {
       const entryId = randomUUID()
-      test.entries.push({ ...entry, id: entryId })
+      const entry = { ...fields, id: entryId }
+      linkUnlinked(db, entry, 'workbook-2025', brands)
+      test.entries.push(entry)
       for (const { participant, ...score } of scores) {
         const person = test.participants.find((p) => p.name === participant)
         if (!person) throw new Error('Ukjent deltaker i 2025-arkivet')
