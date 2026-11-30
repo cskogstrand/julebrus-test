@@ -1,0 +1,565 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import type { AppState, Entry, Product, TasteTest } from '../shared/types.ts'
+import { osloToday } from '../shared/date.ts'
+import { splitSodaName } from '../shared/products.ts'
+import { createApp } from '../server/index.ts'
+import { exportDatabase, importDatabase } from '../server/database-transfer.ts'
+import { HttpError, openStore } from '../server/store.ts'
+
+async function start(databasePath: string) {
+  const { server } = createApp({ databasePath, setupKey: 'local-test-key' })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  const stop = () =>
+    new Promise<void>((resolve) => {
+      server.close(() => resolve())
+      server.closeIdleConnections()
+    })
+  return { base, stop }
+}
+
+function client(base: string) {
+  let cookie = ''
+  async function send(path: string, body?: object) {
+    const response = await fetch(base + '/api' + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { ...(body && { 'content-type': 'application/json' }), ...(cookie && { cookie }) },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    const received = response.headers.get('set-cookie')
+    if (received) cookie = received.split(';')[0]
+    return { status: response.status, value: await response.json() }
+  }
+  async function ok(path: string, body?: object) {
+    const result = await send(path, body)
+    assert.ok(result.status < 300, `${path} failed: ${JSON.stringify(result)}`)
+    return result.value
+  }
+  return { send, ok, state: async () => (await ok('/state')) as AppState }
+}
+
+function day(offset: number) {
+  const date = new Date(osloToday())
+  date.setUTCDate(date.getUTCDate() + offset)
+  return date.toISOString().slice(0, 10)
+}
+
+// An administrator, a test leader and a participant, each logged in.
+async function family(base: string) {
+  const admin = client(base),
+    leader = client(base),
+    member = client(base)
+  const password = 'lokalt testpassord'
+  await admin.ok('/setup', {
+    name: 'Admin',
+    username: 'admin',
+    password,
+    setupKey: 'local-test-key',
+  })
+  await admin.ok('/users', { name: 'Leder', username: 'leder', password })
+  const { id: memberId } = await admin.ok('/users', {
+    name: 'Deltaker',
+    username: 'deltaker',
+    password,
+  })
+  await leader.ok('/login', { username: 'leder', password })
+  await member.ok('/login', { username: 'deltaker', password })
+  return { admin, leader, member, memberId: memberId as string }
+}
+
+const glass = { color: 'Brun', sugar: 'Ja', container: 'Glassflaske' }
+
+test('navnet på en brus deles i merke og navn', () => {
+  const cases: [string, string[], string, string][] = [
+    ['Nøysom - Gamlebyens julebrus', [], 'Nøysom', 'Gamlebyens julebrus'],
+    ['Unil; sukkerfri julebrus', [], 'Unil', 'Sukkerfri julebrus'],
+    ['Aass\tjulebrus', [], 'Aass', 'Julebrus'],
+    [
+      'Hamar og Lillehammer Bryggeri lett julebrus',
+      ['Hamar', 'Hamar og Lillehammer Bryggeri'],
+      'Hamar og Lillehammer Bryggeri',
+      'Lett julebrus',
+    ],
+    ['ringnes julebrus (glass)', ['Ringnes'], 'Ringnes', 'Julebrus'],
+    ['Aass Julebrus', ['Aas'], 'Aass', 'Julebrus'],
+    ['Oskar  Sylte Rudolf & Nissens julebrus', [], 'Oskar Sylte Rudolf & Nissens', 'Julebrus'],
+    ['Hansa Fersk Juleøl', [], 'Hansa Fersk', 'Juleøl'],
+    ['Solo Super', [], 'Solo', 'Super'],
+    ['Ringnes', [], 'Ringnes', 'Julebrus'],
+    ['Nøysom - Gamlebyens julebrus (Reprise)', [], 'Nøysom', 'Gamlebyens julebrus'],
+    ['   ', [], '', ''],
+  ]
+  for (const [text, brands, brand, name] of cases)
+    assert.deepEqual(splitSodaName(text, brands), { brand, name }, text)
+})
+
+test('brusene kobles til produkter som finnes fra før eller opprettes, også i samlet lagring', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-produkter-'))
+  const { base, stop } = await start(join(dir, 'p.sqlite'))
+  try {
+    const { admin, leader, member } = await family(base)
+    const { id } = await leader.ok('/tests', { name: 'Advent', startDate: day(1), endDate: day(6) })
+    const path = '/tests/' + id
+    const ringnes = { brand: 'Ringnes', productName: 'Julebrus', ...glass }
+    const first = await leader.ok(path + '/entries', {
+      ...ringnes,
+      name: 'ignoreres',
+      date: day(1),
+    })
+    await leader.ok(path + '/entries', {
+      ...ringnes,
+      brand: ' ringnes ',
+      productName: 'JULEBRUS',
+      date: day(2),
+    })
+    let state = await leader.state()
+    assert.equal(state.products.length, 1)
+    const [product] = state.products
+    assert.deepEqual(
+      state.tests[0].entries.map((e) => [e.productId, e.name, e.brand, e.productName]),
+      [
+        [product.id, 'Ringnes Julebrus', 'Ringnes', 'Julebrus'],
+        [product.id, 'Ringnes Julebrus', 'Ringnes', 'Julebrus'],
+      ],
+    )
+
+    // The whole calendar: same values reuse the product, another container is another product,
+    // and a row without a brand stays a free-text soda.
+    const saved = state.tests[0].entries
+    const rows = [
+      ...saved.map(({ id, date, bonus, color, sugar, container, brand, productName }) => ({
+        id,
+        date,
+        bonus,
+        color,
+        sugar,
+        container,
+        brand,
+        productName,
+      })),
+      { ...ringnes, container: 'Aluboks', date: day(3) },
+      { ...ringnes, brand: 'RINGNES', date: day(4) },
+      { name: 'Fritekst', date: day(5), color: '', sugar: '', container: '' },
+    ]
+    await leader.ok(path + '/calendar', { entries: rows })
+    state = await leader.state()
+    const entries = state.tests[0].entries
+    assert.equal(state.products.length, 2)
+    const can = state.products.find((p) => p.container === 'Aluboks')!
+    assert.deepEqual(
+      entries.map((e) => e.productId),
+      [product.id, product.id, can.id, product.id, undefined],
+    )
+    assert.equal(entries[4].name, 'Fritekst')
+    assert.equal(entries[4].brand, undefined)
+
+    // A new colour points the soda to another product and leaves the old one as it is.
+    await leader.ok(path + '/entries', { ...ringnes, id: first.id, date: day(1), color: 'Rød' })
+    state = await leader.state()
+    assert.equal(state.products.length, 3)
+    const red = state.products.find((p) => p.color === 'Rød')!
+    assert.equal(state.tests[0].entries[0].productId, red.id)
+    assert.ok(state.products.some((p) => p.id === product.id))
+    // A row without a brand unlinks it again.
+    await leader.ok(path + '/entries', { id: first.id, name: 'Egen brus', date: day(1) })
+    state = await leader.state()
+    assert.deepEqual(
+      [state.tests[0].entries[0].name, state.tests[0].entries[0].productId],
+      ['Egen brus', undefined],
+    )
+
+    assert.equal((await leader.send(path + '/entries', { brand: 'X', date: day(6) })).status, 400)
+    assert.equal(
+      (
+        await leader.send(path + '/entries', {
+          brand: 'X'.repeat(81),
+          productName: 'Y',
+          date: day(6),
+        })
+      ).status,
+      400,
+    )
+    // Admin only.
+    for (const who of [leader, member, client(base)]) {
+      const status = who === leader || who === member ? 403 : 401
+      assert.equal(
+        (await who.send('/admin/products/' + product.id, { remove: true })).status,
+        status,
+      )
+      assert.equal((await who.send('/admin/brands', { from: 'Ringnes', to: 'X' })).status, status)
+    }
+    assert.ok((await admin.state()).products.length === 3)
+  } finally {
+    await stop()
+  }
+})
+
+test('administrator gir nytt navn, slår sammen og sletter produkter', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-produkter-'))
+  const { base, stop } = await start(join(dir, 'p.sqlite'))
+  try {
+    const { admin, leader } = await family(base)
+    const { id } = await leader.ok('/tests', { name: 'Advent', startDate: day(1), endDate: day(4) })
+    const path = '/tests/' + id
+    const add = (date: string, brand: string, productName: string, extra = {}) =>
+      leader.ok(path + '/entries', { brand, productName, date, ...glass, ...extra })
+    await add(day(1), 'Aas', 'Julebrus')
+    await add(day(2), 'Aass', 'Julebrus')
+    await add(day(3), 'Aas', 'Juleøl')
+    await add(day(4), 'Mack', 'Julebrus', { container: 'Aluboks' })
+    const product = (state: AppState, brand: string, name: string) =>
+      state.products.find((p) => p.brand === brand && p.name === name)!
+    let state = await admin.state()
+    assert.equal(state.products.length, 4)
+
+    // An edit that makes a product equal another merges the two.
+    const mack = product(state, 'Mack', 'Julebrus')
+    const edited = await admin.ok('/admin/products/' + mack.id, { ...mack, name: 'Jule brus' })
+    assert.deepEqual(edited, { id: mack.id, merged: false, label: 'Mack Jule brus' })
+    let entries = (await admin.state()).tests[0].entries
+    assert.equal(entries[3].name, 'Mack Jule brus')
+    const { token } = await admin.ok('/tokens', { name: 'Integrasjon' })
+    const calendar = await (
+      await fetch(base + '/api/v1/tests/' + id + '/calendar', {
+        headers: { authorization: 'Bearer ' + token },
+      })
+    ).json()
+    assert.equal(calendar.calendar[3].name, 'Mack Jule brus')
+    assert.equal(calendar.calendar[3].productName, 'Jule brus')
+
+    const aas = product(state, 'Aas', 'Julebrus')
+    const aass = product(state, 'Aass', 'Julebrus')
+    const merged = await admin.ok('/admin/products/' + aas.id, { ...aas, brand: 'AASS' })
+    assert.deepEqual(merged, { id: aass.id, merged: true, label: 'Aass Julebrus' })
+    state = await admin.state()
+    assert.equal(state.products.length, 3)
+    entries = state.tests[0].entries
+    assert.deepEqual(
+      entries.slice(0, 2).map((e) => [e.productId, e.name]),
+      [
+        [aass.id, 'Aass Julebrus'],
+        [aass.id, 'Aass Julebrus'],
+      ],
+    )
+
+    // Renaming a brand moves all its products, merging those that collide.
+    await add(day(4), 'Aass', 'Juleøl', { id: entries[3].id })
+    state = await admin.state()
+    assert.equal(state.products.length, 4)
+    const renamed = await admin.ok('/admin/brands', { from: 'aas', to: ' Aass ' })
+    assert.deepEqual(renamed, { products: 1, merged: 1 })
+    state = await admin.state()
+    assert.equal(state.products.length, 3)
+    entries = state.tests[0].entries
+    assert.equal(entries[2].productId, entries[3].productId)
+    assert.equal(entries[2].name, 'Aass Juleøl')
+    assert.equal((await admin.send('/admin/brands', { from: 'Finnes ikke', to: 'X' })).status, 404)
+    assert.equal((await admin.send('/admin/brands', { from: 'Aass', to: '' })).status, 400)
+
+    // Only a product no soda uses can be deleted.
+    const used = await admin.send('/admin/products/' + aass.id, { remove: true })
+    assert.equal(used.status, 409)
+    const leftover = product(state, 'Mack', 'Jule brus')
+    assert.equal((await admin.send('/admin/products/' + leftover.id, { remove: true })).status, 200)
+    assert.equal((await admin.state()).products.length, 2)
+    assert.equal((await admin.send('/admin/products/' + leftover.id, { remove: true })).status, 404)
+    const invalid = await admin.send('/admin/products/' + aass.id, { ...aass, brand: '' })
+    assert.equal(invalid.status, 400)
+  } finally {
+    await stop()
+  }
+})
+
+test('deltakere ser bare produktene bak bruser de kan se', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-produkter-'))
+  const { base, stop } = await start(join(dir, 'p.sqlite'))
+  try {
+    const { leader, member, memberId } = await family(base)
+    const { id } = await leader.ok('/tests', { name: 'Luker', startDate: day(-1), endDate: day(2) })
+    const path = '/tests/' + id
+    await leader.ok(path + '/participants', { userId: memberId })
+    const add = (date: string, brand: string, extra = {}) =>
+      leader.ok(path + '/entries', { brand, productName: 'Julebrus', date, ...glass, ...extra })
+    await add(day(-1), 'Ringnes')
+    await add(day(1), 'Ringnes')
+    await add(day(2), 'Hemmelig', { color: 'Rød' })
+    const all = await leader.state()
+    assert.equal(all.products.length, 2)
+    const seen = await member.state()
+    assert.deepEqual(
+      seen.products.map((p) => p.brand),
+      ['Ringnes'],
+    )
+    const hidden = seen.tests[0].entries.filter((e) => e.hidden)
+    assert.equal(hidden.length, 2)
+    for (const entry of hidden)
+      assert.deepEqual(Object.keys(entry).sort(), [
+        'bonus',
+        'color',
+        'container',
+        'date',
+        'hidden',
+        'id',
+        'name',
+        'sugar',
+      ])
+    assert.ok(!JSON.stringify(seen).includes('Hemmelig'))
+    assert.deepEqual((await client(base).state()).products, [])
+  } finally {
+    await stop()
+  }
+})
+
+const archive = JSON.parse(
+  readFileSync(new URL('../server/fixtures/2025.json', import.meta.url), 'utf8'),
+)
+
+// A test document as the app stored it before products existed.
+function oldTest(ownerId: string, name: string, entries: Omit<Entry, 'id'>[]): TasteTest {
+  return {
+    id: randomUUID(),
+    name,
+    startDate: entries[0].date,
+    endDate: entries.at(-1)!.date,
+    reveal: 'hidden',
+    ownerId,
+    participants: [],
+    entries: entries.map((entry) => ({ ...entry, id: randomUUID() })),
+    scores: [],
+    activity: [],
+  }
+}
+
+test('en database fra før produktene kobles én gang, og 2025-arkivet får de kuraterte produktene', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-migrering-'))
+  const database = join(dir, 'gammel.sqlite')
+  let app = await start(database)
+  await family(app.base)
+  await app.stop()
+
+  const db = openStore(database)
+  const adminId = String(db.prepare("SELECT id FROM users WHERE role='admin'").get()!.id)
+  // As the database was before this version: no products and no flag.
+  db.exec("DELETE FROM products; DELETE FROM settings WHERE key='productsLinked'")
+  const workbook = oldTest(
+    adminId,
+    archive.name,
+    archive.entries.map(({ scores, ...entry }: { scores: unknown }) => entry),
+  )
+  const planned = oldTest(adminId, 'Neste år', [
+    {
+      name: 'Ringnes julebrus',
+      date: '2026-12-01',
+      bonus: false,
+      ...glass,
+      color: 'Brun',
+      container: 'Glassflaske',
+    },
+    {
+      name: 'Hansa - Fersk julebrus (glass)',
+      date: '2026-12-02',
+      bonus: false,
+      color: '',
+      sugar: '',
+      container: '',
+    },
+    {
+      name: 'Solo Super Julebrus',
+      date: '2026-12-03',
+      bonus: false,
+      color: 'Rød',
+      sugar: 'Nei',
+      container: 'Aluboks',
+    },
+  ])
+  const insert = db.prepare('INSERT INTO tests (id, source, document) VALUES (?,?,?)')
+  insert.run(planned.id, null, JSON.stringify(planned))
+  insert.run(workbook.id, 'workbook-2025', JSON.stringify(workbook))
+  db.close()
+
+  app = await start(database)
+  try {
+    const admin = client(app.base)
+    await admin.ok('/login', { username: 'admin', password: 'lokalt testpassord' })
+    const state = await admin.state()
+    const linked = state.tests.find((t) => t.id === workbook.id)!.entries
+    assert.ok(linked.every((e) => e.productId))
+    const mapping = JSON.parse(
+      readFileSync(new URL('../server/fixtures/2025-products.json', import.meta.url), 'utf8'),
+    )
+    for (const entry of linked) {
+      assert.equal(entry.brand, mapping[entry.date].brand)
+      assert.equal(entry.productName, mapping[entry.date].name)
+      assert.equal(entry.name, entry.brand + ' ' + entry.productName)
+    }
+    const byDate = (date: string) => linked.find((e) => e.date === date)!.productId
+    assert.equal(byDate('2025-12-05'), byDate('2025-12-19'))
+    assert.equal(byDate('2025-12-06'), byDate('2025-12-25'))
+    assert.notEqual(byDate('2025-12-04'), byDate('2025-12-14'))
+    const archiveProducts = new Set(linked.map((e) => e.productId))
+    assert.equal(archiveProducts.size, 23)
+
+    const next = state.tests.find((t) => t.id === planned.id)!.entries
+    assert.deepEqual(
+      next.map((e) => [e.brand, e.productName]),
+      [
+        ['Ringnes', 'Julebrus'],
+        ['Hansa', 'Fersk julebrus'],
+        ['Solo', 'Super Julebrus'],
+      ],
+    )
+    // The 2025 brands are known when other names are split, and the same variant is the same product.
+    assert.equal(next[0].productId, byDate('2025-12-14'))
+    assert.equal(next[2].productId, byDate('2025-12-15'))
+    assert.equal(state.products.length, 24)
+    // Scores and other data are untouched.
+    assert.deepEqual(
+      state.tests.find((t) => t.id === workbook.id)!.entries.map((e) => [e.id, e.date, e.color]),
+      workbook.entries.map((e) => [e.id, e.date, e.color]),
+    )
+  } finally {
+    await app.stop()
+  }
+
+  const snapshot = () => {
+    const db = openStore(database)
+    try {
+      return {
+        tests: db.prepare('SELECT id, document FROM tests ORDER BY id').all(),
+        products: db.prepare('SELECT * FROM products ORDER BY id').all(),
+      }
+    } finally {
+      db.close()
+    }
+  }
+  const before = snapshot()
+  app = await start(database)
+  await app.stop()
+  assert.deepEqual(snapshot(), before)
+  // Even without the flag a second run finds nothing to link.
+  const again = openStore(database)
+  again.exec("DELETE FROM settings WHERE key='productsLinked'")
+  again.close()
+  app = await start(database)
+  await app.stop()
+  assert.deepEqual(snapshot(), before)
+})
+
+test('eksport tar med produktene, og import kobler både nye og gamle filer', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-eksport-'))
+  const { base, stop } = await start(join(dir, 'kilde.sqlite'))
+  let backup: ReturnType<typeof exportDatabase>
+  try {
+    const { admin, leader } = await family(base)
+    await admin.ok('/tests/import-2025', {})
+    const { id } = await leader.ok('/tests', { name: 'Advent', startDate: day(1), endDate: day(3) })
+    const path = '/tests/' + id
+    await leader.ok(path + '/entries', {
+      brand: 'Nidar',
+      productName: 'Julebrus',
+      date: day(1),
+      ...glass,
+    })
+    await leader.ok(path + '/entries', { name: 'Hansa julebrus', date: day(2) })
+    await admin.ok('/admin/brands', { from: 'Nidar', to: 'Nidar Bryggeri' })
+    backup = await admin.ok('/admin/export')
+  } finally {
+    await stop()
+  }
+  const products = backup.products!
+  const used = new Set(backup.tests.flatMap(({ test }) => test.entries.map((e) => e.productId)))
+  assert.deepEqual(new Set(products.map((p) => p.id)), new Set([...used].filter(Boolean)))
+  const advent = backup.tests.find(({ source }) => source === null)!.test
+  assert.equal(advent.entries[0].name, 'Nidar Bryggeri Julebrus')
+  assert.equal(advent.entries[1].productId, undefined)
+
+  const actor = { id: 'lokal', name: 'Lokal', username: 'lokal', role: 'admin' as const }
+  const addAdmin = (db: ReturnType<typeof openStore>) =>
+    db
+      .prepare('INSERT INTO users VALUES (?,?,?,?,?)')
+      .run(actor.id, actor.name, actor.username, 'admin', 'hash')
+
+  // A file with products: the same products come back, under the file's ids.
+  const db = openStore(':memory:')
+  try {
+    addAdmin(db)
+    assert.deepEqual(importDatabase(db, structuredClone(backup), actor), {
+      importedTests: 2,
+      skippedTests: 0,
+    })
+    const restored = exportDatabase(db)
+    assert.deepEqual(restored.products, products)
+    assert.deepEqual(
+      restored.tests.map(({ test }) => test.entries),
+      backup.tests.map(({ test }) => test.entries),
+    )
+    assert.deepEqual(importDatabase(db, structuredClone(backup), actor), {
+      importedTests: 0,
+      skippedTests: 2,
+    })
+
+    // A file from before products is the same calendar, and is skipped.
+    const old = structuredClone(backup)
+    delete old.products
+    for (const { test } of old.tests)
+      for (const entry of test.entries) {
+        delete entry.productId
+        delete entry.brand
+        delete entry.productName
+      }
+    old.tests
+      .find(({ source }) => source === 'workbook-2025')!
+      .test.entries.forEach((entry, i) => {
+        entry.name = archive.entries[i].name
+      })
+    assert.deepEqual(importDatabase(db, old, actor), { importedTests: 0, skippedTests: 2 })
+    const changed = structuredClone(old)
+    changed.tests.find(({ source }) => source)!.test.scores[0].taste = 1
+    assert.throws(
+      () => importDatabase(db, changed, actor),
+      (error) => error instanceof HttpError && error.status === 409,
+    )
+
+    // Imported into an empty database, the old file is linked like the stored tests were.
+    const fresh = openStore(':memory:')
+    try {
+      addAdmin(fresh)
+      importDatabase(fresh, old, actor)
+      const tests = exportDatabase(fresh).tests
+      const workbook = tests.find(({ source }) => source === 'workbook-2025')!.test.entries
+      assert.ok(workbook.every((e) => e.productId))
+      assert.equal(workbook[4].productId, workbook[18].productId)
+      assert.equal(workbook[0].name, 'Hamar og Lillehammer Bryggeri Julebrus')
+      const plain = tests.find(({ source }) => source === null)!.test.entries
+      assert.deepEqual(
+        plain.map((e) => [e.brand, e.productName]),
+        [
+          ['Nidar Bryggeri', 'Julebrus'],
+          ['Hansa', 'Julebrus'],
+        ],
+      )
+    } finally {
+      fresh.close()
+    }
+
+    // An unknown product id is linked by the name instead.
+    const unknown = structuredClone(backup)
+    unknown.tests = unknown.tests.filter(({ source }) => source === null)
+    unknown.tests[0].test.id = 'kopi'
+    unknown.tests[0].test.entries[0].productId = 'finnes-ikke'
+    importDatabase(db, unknown, actor)
+    const copy = exportDatabase(db).tests.find(({ test }) => test.id === 'kopi')!.test
+    const nidar = products.find((p: Product) => p.brand === 'Nidar Bryggeri')!
+    assert.equal(copy.entries[0].productId, nidar.id)
+    assert.equal(copy.entries[1].productId, undefined)
+  } finally {
+    db.close()
+  }
+})

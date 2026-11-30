@@ -1,0 +1,607 @@
+/* One panel per sub-tab. A flex column, so the save bar can stick inside it. */
+.setup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.setup-panel[hidden] {
+  display: none;
+}
+.setup-panel h2:focus {
+  outline: none;
+}
+.setup-people {
+  max-width: 920px;
+}
+.setup-test {
+  max-width: 560px;
+}
+.setup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.setup-head p {
+  max-width: 70ch;
+  margin-top: 4px;
+}
+.lock-legend,
+.lock-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: var(--t-14);
+}
+.lock-legend svg,
+.lock-note svg {
+  margin-top: 4px;
+}
+.lock-word {
+  display: none;
+}
+
+/* The soda table: one row per date. Stacked rows by default, a real table on wide screens with a mouse. */
+.sodas-wrap {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.sodas-wrap[aria-busy] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.sodas {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.soda-row.drop {
+  background: var(--lilac);
+}
+.soda-row.dragging {
+  opacity: 0.5;
+}
+.door {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.door-date {
+  color: var(--ink-2);
+  font-size: var(--t-14);
+  white-space: nowrap;
+}
+.door-date.today {
+  color: var(--ink);
+  font-weight: 700;
+}
+.bonus-mark {
+  color: var(--ink-2);
+}
+.lock-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: var(--t-13);
+  font-weight: 700;
+}
+.grip {
+  display: none;
+}
+/* Brand and name: stacked, side by side where the cell has room. The details toggle stays on the
+   first line. */
+.c-name {
+  container-type: inline-size;
+}
+.name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+.name > :not(.details-toggle) {
+  grid-column: 1;
+}
+.name > .details-toggle {
+  grid-area: 1 / 2;
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.pick > :is(input, select) {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+@container (min-width: 400px) {
+  .name {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+  .name > .pick {
+    grid-column: auto;
+  }
+  .name > .details-toggle {
+    grid-area: 1 / 3;
+  }
+  .name > .field-error {
+    grid-column: 1 / -1;
+  }
+}
+/* A date without a soda: the same dashed look as a participant who has not scored yet. */
+.soda-row.vacant :is(input, select):not(:focus) {
+  border-style: dashed;
+  border-color: var(--numeral);
+  background: var(--surface);
+}
+.details-toggle svg {
+  transition: transform 150ms ease-out;
+}
+.details-toggle[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.details-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.cell-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--t-13);
+  font-weight: 700;
+}
+/* The colour select, with a drop in the chosen colour at its left edge. */
+.color-pick {
+  position: relative;
+}
+.color-pick .drop {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.color-pick select {
+  padding-left: 34px;
+}
+.sodas select {
+  text-overflow: ellipsis;
+}
+.photo-cell,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.photo-cell {
+  --bottle: 56px;
+}
+.photo-cell[aria-busy] .bottle {
+  opacity: 0.5;
+}
+.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--t-14);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.row-action:hover {
+  border-color: var(--ink-3);
+  background: var(--surface-2);
+}
+.row-action:active {
+  transform: translateY(1px);
+}
+.webcam {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.webcam-title {
+  font-weight: 700;
+}
+.webcam video {
+  width: min(100%, 480px);
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+  object-fit: cover;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .door {
+    grid-template-columns: 16px auto minmax(0, 1fr) auto;
+  }
+  /* Explicit columns, so the door numbers line up whether or not the row has a handle. */
+  .door > .grip,
+  .door > .bonus-mark {
+    grid-column: 1;
+  }
+  .door > .door-tab {
+    grid-column: 2;
+  }
+  .door > .door-date {
+    grid-column: 3;
+  }
+  .door > .bonus-date {
+    grid-column: 2 / 4;
+  }
+  .door > .lock-mark {
+    grid-column: 4;
+  }
+  .grip {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 32px;
+    border-radius: var(--r-pill);
+    color: var(--ink-3);
+    cursor: grab;
+  }
+  .grip:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .grip:active {
+    cursor: grabbing;
+  }
+}
+
+@media not all and (min-width: 1280px) and (pointer: fine) {
+  .sodas,
+  .sodas tbody {
+    display: block;
+  }
+  .sodas thead,
+  .sodas colgroup,
+  .sodas .c-rest,
+  .soda-row:not(.open) > .detail {
+    display: none;
+  }
+  .sodas tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .sodas tr:first-child {
+    border-top: 0;
+  }
+  .sodas td {
+    display: block;
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 0;
+  }
+  .sodas .c-color,
+  .sodas .c-sugar {
+    grid-column: auto;
+  }
+  /* On the narrowest phones a colour name with its drop needs the whole row. */
+  @media (max-width: 359px) {
+    .sodas .c-color,
+    .sodas .c-sugar {
+      grid-column: 1 / -1;
+    }
+  }
+  .sodas .c-scores .cell-label {
+    display: inline;
+    margin-right: 8px;
+  }
+  .soda-row.bonus {
+    padding-left: 40px;
+  }
+  .soda-row.open {
+    padding-bottom: 16px;
+  }
+  @media (min-width: 600px) {
+    .sodas tr {
+      grid-template-columns: 224px repeat(3, minmax(0, 1fr));
+    }
+    .sodas .c-door {
+      grid-column: 1;
+      align-self: center;
+    }
+    .sodas .c-name,
+    .sodas .c-photo,
+    .sodas .c-scores,
+    .sodas .c-actions {
+      grid-column: 2 / -1;
+    }
+    .sodas .c-color {
+      grid-column: 2;
+    }
+    .sodas .c-sugar {
+      grid-column: 3;
+    }
+    .sodas .c-container {
+      grid-column: 4;
+    }
+    .soda-row.bonus {
+      padding-left: 16px;
+    }
+    .soda-row.bonus .lock-mark span {
+      display: none;
+    }
+  }
+}
+
+@media (min-width: 1280px) and (pointer: fine) {
+  .sodas {
+    table-layout: fixed;
+    font-size: var(--t-14);
+  }
+  .w-door {
+    width: 192px;
+  }
+  .w-color {
+    width: 132px;
+  }
+  .w-sugar {
+    width: 100px;
+  }
+  .w-container {
+    width: 140px;
+  }
+  .w-photo {
+    width: 156px;
+  }
+  .w-scores {
+    width: 96px;
+  }
+  .w-actions {
+    width: 176px;
+  }
+  .sodas th {
+    height: 40px;
+    padding: 0 6px;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-size: var(--t-13);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .sodas td {
+    height: 48px;
+    padding: 6px;
+    border-top: 1px solid var(--line);
+  }
+  .sodas :is(th, td):first-child {
+    padding-left: 14px;
+  }
+  .sodas :is(th, td):last-child {
+    padding-right: 14px;
+  }
+  .sodas th:last-child {
+    text-align: right;
+  }
+  .sodas td :is(input, select) {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: var(--t-14);
+  }
+  .sodas td select {
+    padding-right: 28px;
+    background-position:
+      calc(100% - 16px) 50%,
+      calc(100% - 10px) 50%;
+  }
+  .sodas .color-pick .drop {
+    left: 9px;
+  }
+  .sodas .color-pick select {
+    padding-left: 29px;
+  }
+  .soda-row.bonus .c-name {
+    padding-left: 30px;
+  }
+  .door {
+    gap: 6px;
+  }
+  .cell-label,
+  .details-toggle,
+  .lock-mark,
+  .row-action span {
+    display: none;
+  }
+  .photo-cell,
+  .actions {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .photo-cell {
+    --bottle: 36px;
+  }
+  .photo-cell .bottle {
+    margin-right: 6px;
+  }
+  .actions {
+    justify-content: flex-end;
+  }
+  .row-action {
+    flex: none;
+    width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-color: transparent;
+    background: none;
+    color: var(--ink-2);
+  }
+  .row-action:hover {
+    border-color: transparent;
+    color: var(--ink);
+  }
+  /* The only action on a locked row carries its label. */
+  .row-action.lone {
+    width: auto;
+    padding: 0 8px;
+  }
+  .row-action.lone > span {
+    display: inline;
+  }
+  /* The lock as a word; the reason stays in the tooltip and for screen readers. */
+  .lock-note {
+    position: relative;
+    align-items: center;
+    gap: 4px;
+    margin-right: auto;
+    font-size: var(--t-13);
+    font-weight: 700;
+  }
+  .lock-note svg {
+    margin-top: 0;
+  }
+  .lock-reason {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lock-word {
+    display: inline;
+  }
+  .camera-row td {
+    padding: 16px 14px;
+  }
+}
+
+/* Unsaved changes: sticks to the bottom of the window, above the phone's tab bar. */
+.save-bar {
+  position: sticky;
+  bottom: calc(var(--tabbar) + 12px);
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.save-bar[hidden] {
+  display: none;
+}
+.save-bar p {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 2px;
+  min-width: 0;
+  padding-left: 8px;
+}
+.save-bar p span {
+  color: var(--ink-2);
+  font-size: var(--t-13);
+}
+.save-actions {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+}
+.save-actions .button {
+  flex: 1 1 auto;
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+@media (min-width: 600px) {
+  .save-actions {
+    flex: none;
+  }
+  .save-actions .button {
+    padding-inline: 20px;
+  }
+  .save-bar p span {
+    font-size: var(--t-14);
+  }
+}
+
+/* Participants */
+.people-list {
+  padding: 0;
+}
+.people-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+.people-list > li:first-child {
+  border-top: 0;
+}
+.people-who {
+  display: grid;
+}
+.people-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 4px;
+  margin: -4px 0 -4px -12px;
+}
+.people-edit {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 12px;
+}
+.people-add {
+  display: grid;
+  gap: 16px;
+}
+.people-add form {
+  display: grid;
+  gap: 12px;
+}
+@media (pointer: coarse) {
+  .people-list .button.compact {
+    min-height: 44px;
+  }
+}
+@media (min-width: 600px) {
+  .people-list > li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-inline: 24px;
+  }
+  .people-actions {
+    grid-column: auto;
+    justify-content: flex-end;
+    margin: 0 -12px 0 0;
+  }
+  .people-edit {
+    grid-column: 2 / -1;
+  }
+  .people-add form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  /* Level with the input, below the field's label. */
+  .people-add form .button {
+    min-width: 152px;
+    margin-top: 26px;
+  }
+}
