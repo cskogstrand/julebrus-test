@@ -1,0 +1,242 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { ArrowLeft, Check, DoorClosed, DoorOpen, Info, Plus } from 'lucide-react'
+import type { Reveal, TasteTest } from '../../shared/types'
+import { post } from '../api'
+import { count, dateLabel, periodLabel } from '../format'
+import {
+  canManage,
+  doorCount,
+  links,
+  pastel,
+  progress,
+  ranking,
+  statusLabel,
+  testStatus,
+} from '../model'
+import type { PageProps } from '../model'
+import {
+  Bottle,
+  Button,
+  EmptyState,
+  ErrorNote,
+  Field,
+  NamePlate,
+  RankMedal,
+  RevealField,
+  ScoreBadge,
+  useRequest,
+} from '../ui'
+import './home.css'
+
+const statusChip = {
+  planned: { className: 'chip info', icon: DoorClosed },
+  running: { className: 'chip ok', icon: DoorOpen },
+  ended: { className: 'chip', icon: Check },
+}
+
+function CalendarCard({ test, index, p }: { test: TasteTest; index: number; p: PageProps }) {
+  const status = testStatus(test, p.today)
+  const chip = statusChip[status]
+  const { opened, total } = progress(test, p.today)
+  const top = ranking(test, canManage(test, p.state.user), p.today)[0]
+  const lead = top && test.entries.find((entry) => entry.id === top.entryId)
+  return (
+    <li className="card calendar-card">
+      <div className="calendar-info">
+        <div className="row">
+          <h2>
+            <a href={links.test(test.id)}>{test.name}</a>
+          </h2>
+          <span className={chip.className}>
+            <chip.icon size={14} aria-hidden="true" />
+            {statusLabel[status]}
+          </span>
+          {p.demo && <span className="chip solid">Eksempel</span>}
+        </div>
+        <p className="muted">{periodLabel(test, true)}</p>
+        <p className="muted">
+          {count(test.participants.length, 'deltaker', 'deltakere')} · {opened} av {total} luker
+          åpnet
+        </p>
+      </div>
+      <div className="cell calendar-lead" data-pastel={pastel(index)}>
+        {lead ? (
+          <>
+            <p className="lead-label">
+              <RankMedal rank={1} />
+              {status === 'ended' ? 'Vinner' : 'Leder nå'}
+            </p>
+            <Bottle entry={lead} testId={test.id} />
+            <NamePlate name={lead} />
+            <ScoreBadge value={top.average} color={lead.color} />
+          </>
+        ) : (
+          <p className="lead-none">
+            {status === 'planned'
+              ? 'Første luke åpner ' + dateLabel(test.startDate, { day: 'numeric', month: 'long' })
+              : 'Ingen poeng ennå'}
+          </p>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function NewCalendar(p: PageProps) {
+  const year = p.today.slice(0, 4)
+  const [start, setStart] = useState(year + '-12-01')
+  const [end, setEnd] = useState(year + '-12-24')
+  const [reveal, setReveal] = useState<Reveal>('hidden')
+  const { busy, error, run } = useRequest()
+  const doors = start && end && start <= end ? doorCount({ startDate: start, endDate: end }) : 0
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const name = String(new FormData(event.currentTarget).get('name')).trim()
+    void run(async () => {
+      const { id } = await post<{ id: string }>('tests', {
+        name,
+        startDate: start,
+        endDate: end,
+        reveal,
+      })
+      await p.reload()
+      p.notify('Kalenderen er opprettet. Legg inn brusene.')
+      p.go(links.setup(id))
+    })
+  }
+
+  return (
+    <div className="narrow stack">
+      <a className="back-link" href={links.home}>
+        <ArrowLeft size={18} aria-hidden="true" />
+        Kalendere
+      </a>
+      <h1>Ny kalender</h1>
+      <form className="card stack" onSubmit={submit}>
+        <Field label="Navn">
+          <input name="name" required maxLength={160} placeholder="Familiens julebrustest" />
+        </Field>
+        <div className="cols-2">
+          <Field label="Første dag">
+            <input
+              type="date"
+              required
+              value={start}
+              onChange={(event) => {
+                const date = event.currentTarget.value
+                setStart(date)
+                if (date > end) setEnd(date)
+              }}
+            />
+          </Field>
+          <Field label="Siste dag">
+            <input
+              type="date"
+              required
+              min={start}
+              value={end}
+              onChange={(event) => setEnd(event.currentTarget.value)}
+            />
+          </Field>
+        </div>
+        <p className="field-hint">
+          {doors > 0 && count(doors, 'luke', 'luker') + ', én per dag. '}
+          Du blir testleder og første deltaker.
+        </p>
+        <RevealField value={reveal} onChange={setReveal} />
+        <ErrorNote>{error}</ErrorNote>
+        <div className="row">
+          <Button type="submit" busy={busy && 'Oppretter …'}>
+            Opprett kalender
+          </Button>
+          <a className="button quiet" href={links.home}>
+            Avbryt
+          </a>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+export default function Home(p: PageProps) {
+  const { busy, error, run } = useRequest()
+  if (p.route.page === 'new') return <NewCalendar {...p} />
+
+  const importArchive = () =>
+    run(async () => {
+      const { id } = await post<{ id: string }>('tests/import-2025')
+      await p.reload()
+      p.notify('2025-arkivet er importert.')
+      p.go(links.test(id))
+    })
+  const create = (
+    <a className="button" href={p.demo ? links.login : links.create}>
+      <Plus size={18} aria-hidden="true" />
+      Ny kalender
+    </a>
+  )
+
+  return (
+    <div className="medium">
+      <div className="page-head">
+        <h1>Kalendere</h1>
+        {create}
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      {p.demo && (
+        <div className="banner">
+          <Info size={18} aria-hidden="true" />
+          <span>
+            Dette er et eksempel du kan prøve. Poengene du gir, lagres bare i denne nettleseren.
+          </span>
+          <a className="link" href={links.login}>
+            {p.state.setupRequired ? 'Sett opp appen' : 'Logg inn'}
+          </a>
+        </div>
+      )}
+      {p.tests.length ? (
+        <ul className="stack">
+          {p.tests.map((test, index) => (
+            <CalendarCard key={test.id} test={test} index={index} p={p} />
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          title="Lag familiens første kalender"
+          action={
+            <>
+              {create}
+              {p.state.user?.role === 'admin' && (
+                <Button
+                  variant="secondary"
+                  busy={busy && 'Importerer …'}
+                  onClick={() => void importArchive()}
+                >
+                  Importer 2025-arkivet
+                </Button>
+              )}
+            </>
+          }
+        >
+          <p>
+            En kalender er en julebrustest med én luke per dag. Bak hver luke ligger en brus som
+            bordet smaker og gir poeng.
+          </p>
+          <ol className="steps">
+            <li>
+              <b>Lag kalender.</b> Velg navn og datoer.
+            </li>
+            <li>
+              <b>Legg inn brus.</b> Én per luke. Du kan lime inn en hel liste.
+            </li>
+            <li>
+              <b>Inviter bordet.</b> Legg til deltakerne, med konto eller bare navn.
+            </li>
+          </ol>
+        </EmptyState>
+      )}
+    </div>
+  )
+}

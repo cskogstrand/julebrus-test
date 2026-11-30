@@ -1,0 +1,299 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Entry, TasteTest } from "../shared/types.ts";
+import {
+  avatarSrc,
+  containerShape,
+  contrast,
+  days,
+  defaultSodaOptions,
+  doorNumber,
+  isSugarFree,
+  isVisible,
+  legacyHash,
+  links,
+  parseRoute,
+  progress,
+  ranking,
+  ribbon,
+  ribbonColors,
+  ribbonCss,
+  setAvatars,
+  setSodaOptions,
+  splitName,
+} from "../src/model.ts";
+
+const entry = (
+  id: string,
+  date: string,
+  bonus = false,
+  extra: Partial<Entry> = {},
+): Entry => ({
+  id,
+  name: id,
+  date,
+  bonus,
+  color: "",
+  sugar: "",
+  container: "",
+  ...extra,
+});
+
+const calendar = (extra: Partial<TasteTest> = {}): TasteTest => ({
+  id: "t",
+  name: "Test",
+  startDate: "2026-12-01",
+  endDate: "2026-12-05",
+  reveal: "hidden",
+  ownerId: "owner",
+  participants: [{ id: "p1", name: "Alma", userId: "owner" }],
+  entries: [
+    entry("bonus", "2026-12-02", true),
+    entry("first", "2026-12-01"),
+    entry("second", "2026-12-02"),
+    entry("later", "2026-12-04"),
+  ],
+  scores: [],
+  activity: [],
+  ...extra,
+});
+
+test("luken har dagen i måneden når perioden holder seg i én måned", () => {
+  assert.equal(
+    doorNumber(
+      { startDate: "2026-12-01", endDate: "2026-12-24" },
+      "2026-12-07",
+    ),
+    7,
+  );
+  assert.equal(
+    doorNumber(
+      { startDate: "2026-12-10", endDate: "2026-12-24" },
+      "2026-12-10",
+    ),
+    10,
+  );
+});
+
+test("luken har løpenummer når perioden krysser en månedsgrense", () => {
+  const period = { startDate: "2026-11-28", endDate: "2026-12-06" };
+  assert.equal(doorNumber(period, "2026-11-28"), 1);
+  assert.equal(doorNumber(period, "2026-12-01"), 4);
+  assert.equal(doorNumber(period, "2026-12-06"), 9);
+});
+
+test("days gir én luke per dato, med ordinær brus før bonusbrus", () => {
+  const list = days(calendar());
+  assert.deepEqual(
+    list.map((day) => [day.date, day.door, day.entries.map((e) => e.id)]),
+    [
+      ["2026-12-01", 1, ["first"]],
+      ["2026-12-02", 2, ["second", "bonus"]],
+      ["2026-12-03", 3, []],
+      ["2026-12-04", 4, ["later"]],
+      ["2026-12-05", 5, []],
+    ],
+  );
+});
+
+test("progress teller åpnede luker med brus", () => {
+  assert.deepEqual(progress(calendar(), "2026-12-02"), { opened: 2, total: 5 });
+  assert.deepEqual(progress(calendar(), "2026-11-30"), { opened: 0, total: 5 });
+});
+
+test("synlighet følger serverens skjuling og tjuvtitteregelen", () => {
+  const today = "2026-12-02";
+  const none = new Set<string>();
+  const future = entry("later", "2026-12-04");
+  const past = entry("first", "2026-12-01");
+  const redacted = entry("x", "2026-12-04", false, { hidden: true });
+
+  const hidden = calendar();
+  assert.equal(isVisible(hidden, redacted, false, today, none), false);
+  assert.equal(isVisible(hidden, past, false, today, none), true);
+  assert.equal(isVisible(hidden, future, true, today, none), true);
+  // A leader previewing the participant view of a hidden test.
+  assert.equal(isVisible(hidden, future, false, today, none), false);
+
+  const peek = calendar({ reveal: "peek" });
+  assert.equal(isVisible(peek, future, false, today, none), false);
+  assert.equal(isVisible(peek, future, false, today, new Set(["later"])), true);
+  assert.equal(
+    isVisible(peek, entry("today", today), false, today, none),
+    true,
+  );
+
+  assert.equal(
+    isVisible(calendar({ reveal: "open" }), future, false, today, none),
+    true,
+  );
+});
+
+test("stillingen røper ikke bruser deltakeren ikke kan se", () => {
+  const score = (entryId: string, value: number) => ({
+    entryId,
+    participantId: "p1",
+    taste: value,
+    texture: value,
+    christmas: value,
+    positive: "",
+    negative: "",
+  });
+  const peek = calendar({
+    reveal: "peek",
+    scores: [score("first", 6), score("later", 9)],
+  });
+  assert.deepEqual(
+    ranking(peek, false, "2026-12-02").map((row) => [row.rank, row.entryId]),
+    [[1, "first"]],
+  );
+  assert.deepEqual(
+    ranking(peek, true, "2026-12-02").map((row) => [row.rank, row.entryId]),
+    [
+      [1, "later"],
+      [2, "first"],
+    ],
+  );
+});
+
+test("ruter tolkes, og gamle adresser sendes videre", () => {
+  assert.equal(parseRoute("").page, "entry");
+  assert.equal(parseRoute("#/kalendere").page, "home");
+  assert.deepEqual(parseRoute("#/t/abc/dag/2026-12-07?poeng=p1&brus=e1"), {
+    page: "day",
+    path: "#/t/abc/dag/2026-12-07",
+    testId: "abc",
+    date: "2026-12-07",
+    query: { poeng: "p1", brus: "e1" },
+  });
+  assert.equal(parseRoute("#/t/abc/oppsett").tab, "bruser");
+  assert.equal(parseRoute("#/t/abc/oppsett/test").tab, "test");
+  assert.equal(parseRoute("#/t/abc/deltakere/p%201").participantId, "p 1");
+  assert.equal(
+    parseRoute(links.day("abc", "2026-12-07", true)).query.poeng,
+    "",
+  );
+  assert.equal(
+    parseRoute(links.setup("abc", "bruser", "2026-12-03")).query.dato,
+    "2026-12-03",
+  );
+
+  assert.equal(legacyHash("#/oversikt/abc"), "#/t/abc");
+  assert.equal(legacyHash("#/resultater/abc"), "#/t/abc/resultater");
+  assert.equal(legacyHash("#/logg/abc"), "#/t/abc/deltakere");
+  assert.equal(legacyHash("#/tester"), "#/kalendere");
+  assert.equal(legacyHash("#/innstillinger"), "#/konto");
+  assert.equal(legacyHash("#/administrasjon"), "#/admin");
+  assert.equal(legacyHash("#/oversikt"), "#/");
+  assert.equal(legacyHash("#/t/abc/resultater"), null);
+});
+
+test("brusvalgene styrer båndfarge, figurform og sukkerfri, med de gamle fargene som reserve", (t) => {
+  t.after(() => setSodaOptions(defaultSodaOptions));
+  assert.equal(ribbon("Rød"), "e5484d");
+  assert.equal(ribbon(" brun "), "9a5b2e");
+  assert.equal(ribbon("Grønn"), "green");
+  assert.equal(ribbon("Turkis"), "none");
+  assert.equal(ribbon(""), "none");
+  assert.equal(containerShape("aluboks"), "can");
+  assert.equal(containerShape("Kartong"), undefined);
+  assert.equal(isSugarFree("Nei"), true);
+  assert.equal(isSugarFree("Ja"), false);
+
+  setSodaOptions({
+    colors: [{ name: "Turkis", hex: "#1FB5AD" }],
+    sugars: [
+      { name: "Nei", sugarFree: false },
+      { name: "Uten", sugarFree: true },
+    ],
+    containers: [{ name: "Kartong", shape: "plastic" }],
+  });
+  assert.equal(ribbon("turkis"), "1fb5ad");
+  assert.equal(ribbon("Rød"), "red");
+  assert.equal(containerShape("Kartong"), "plastic");
+  assert.equal(containerShape("Aluboks"), undefined);
+  assert.equal(isSugarFree("uten"), true);
+  assert.equal(isSugarFree("Nei"), false);
+});
+
+test("profilbilder slås opp per konto, og gjester og kontoer uten bilde har ingen", (t) => {
+  t.after(() => setAvatars([]));
+  const hash = "f".repeat(64);
+  setAvatars([
+    { id: "a b", name: "Alma", avatar: hash },
+    { id: "c", name: "Carl" },
+  ]);
+  assert.equal(avatarSrc("a b"), "/api/users/a%20b/avatar/" + hash);
+  for (const id of ["c", "ukjent", null, undefined])
+    assert.equal(avatarSrc(id), undefined);
+});
+
+test("avledede båndfarger holder kontrastkravene", () => {
+  const white = "#ffffff";
+  const ink = "#2b2a33";
+  assert.equal(contrast(white, "#000000"), 21);
+  assert.equal(contrast(ink, ink), 1);
+  // Dark: white text on the colour itself. Light: ink on the colour itself.
+  assert.deepEqual(ribbonColors("#1f2a44"), {
+    ribbon: "#1f2a44",
+    onRibbon: white,
+    ribbonSmall: "#1f2a44",
+    onRibbonSmall: white,
+  });
+  assert.deepEqual(ribbonColors("#fff2a8"), {
+    ribbon: "#fff2a8",
+    onRibbon: ink,
+    ribbonSmall: "#fff2a8",
+    onRibbonSmall: ink,
+  });
+  // In between, where neither white nor ink reaches 4.5:1: a darker step under small text.
+  const red = ribbonColors("#e5484d");
+  assert.deepEqual([red.onRibbon, red.onRibbonSmall], [white, white]);
+  assert.notEqual(red.ribbonSmall, red.ribbon);
+  for (const step of [0, 51, 102, 153, 204, 255])
+    for (const hex of [
+      [step, 90, 200],
+      [230, step, 60],
+      [120, 200, step],
+      [step, step, step],
+    ].map(
+      (rgb) => "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join(""),
+    )) {
+      const c = ribbonColors(hex);
+      assert.ok(contrast(c.ribbon, c.onRibbon) >= 3, hex);
+      assert.ok(contrast(c.ribbonSmall, c.onRibbonSmall) >= 4.5, hex);
+    }
+  assert.equal(
+    ribbonCss({
+      ...defaultSodaOptions,
+      colors: [
+        { name: "Mørk", hex: "#1F2A44" },
+        { name: "x", hex: "red" },
+      ],
+    }),
+    ":root [data-ribbon='1f2a44']{--ribbon:#1f2a44;--on-ribbon:#ffffff;--ribbon-small:#1f2a44;--on-ribbon-small:#ffffff;--ribbon-edge:var(--numeral)}",
+  );
+});
+
+test("navneplate", () => {
+  assert.deepEqual(splitName("Hamar & Lillehammer Julebrus"), [
+    "Hamar & Lillehammer",
+    "Julebrus",
+  ]);
+  assert.deepEqual(splitName("Hamar og Lillehammer bryggeri - Julebrus"), [
+    "Hamar og Lillehammer bryggeri",
+    "Julebrus",
+  ]);
+  assert.deepEqual(splitName("Solo Super"), ["Solo Super", ""]);
+  assert.deepEqual(splitName("Julebrus"), ["Julebrus", ""]);
+  const linked = {
+    name: "Solo Super Julebrus",
+    brand: "Solo",
+    productName: "Super Julebrus",
+  };
+  assert.deepEqual(splitName(linked), ["Solo", "Super Julebrus"]);
+  assert.deepEqual(splitName({ name: "Ringnes Julebrus" }), [
+    "Ringnes",
+    "Julebrus",
+  ]);
+});

@@ -1,0 +1,498 @@
+import type {
+  AppState,
+  Entry,
+  Participant,
+  Reveal,
+  Score,
+  SodaOptions,
+  TasteTest,
+  User,
+} from "../shared/types.ts";
+import { osloToday } from "../shared/date.ts";
+import { defaultSodaOptions } from "../shared/options.ts";
+import { avatarUrl } from "../shared/photo.ts";
+import { standings } from "../shared/ranking.ts";
+
+// ---- Routes ----
+
+export interface Route {
+  page:
+    | "entry"
+    | "home"
+    | "new"
+    | "login"
+    | "account"
+    | "admin"
+    | "sodas"
+    | "calendar"
+    | "day"
+    | "results"
+    | "people"
+    | "setup";
+  // The hash without its query, e.g. "#/t/abc/dag/2026-12-07".
+  path: string;
+  testId?: string;
+  date?: string;
+  participantId?: string;
+  tab?: "bruser" | "deltakere" | "test";
+  query: Record<string, string>;
+}
+
+const globalPages: Record<string, Route["page"]> = {
+  kalendere: "home",
+  ny: "new",
+  "logg-inn": "login",
+  konto: "account",
+  admin: "admin",
+  bruser: "sodas",
+};
+
+function decode(part: string) {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
+export function parseRoute(hash: string): Route {
+  const [path, search = ""] = hash.replace(/^#/, "").split("?");
+  const base = {
+    path: "#" + path,
+    query: Object.fromEntries(new URLSearchParams(search)),
+  };
+  const [, a, b, c, d] = path.split("/").map(decode);
+  if (globalPages[a] && !b) return { ...base, page: globalPages[a] };
+  if (a !== "t" || !b) return { ...base, page: "entry" };
+  const test = { ...base, testId: b };
+  if (c === "dag" && /^\d{4}-\d{2}-\d{2}$/.test(d ?? ""))
+    return { ...test, page: "day", date: d };
+  if (c === "resultater") return { ...test, page: "results" };
+  if (c === "deltakere")
+    return { ...test, page: "people", participantId: d || undefined };
+  if (c === "oppsett")
+    return {
+      ...test,
+      page: "setup",
+      tab: d === "deltakere" || d === "test" ? d : "bruser",
+    };
+  return { ...test, page: "calendar" };
+}
+
+// Hashes from the previous version of the app. Returns the new hash, or null when the hash is current.
+export function legacyHash(hash: string): string | null {
+  const [, slug, id] = hash.replace(/^#/, "").split("?")[0].split("/");
+  const test = id ? "#/t/" + id : "#/";
+  switch (slug) {
+    case "oversikt":
+    case "kalender":
+      return test;
+    case "resultater":
+      return id ? test + "/resultater" : test;
+    case "deltakere":
+    case "logg":
+      return id ? test + "/deltakere" : test;
+    case "tester":
+      return "#/kalendere";
+    case "innstillinger":
+      return "#/konto";
+    case "administrasjon":
+      return "#/admin";
+  }
+  return null;
+}
+
+const testHash = (testId: string) => "#/t/" + encodeURIComponent(testId);
+
+export const links = {
+  home: "#/kalendere",
+  create: "#/ny",
+  login: "#/logg-inn",
+  account: "#/konto",
+  admin: "#/admin",
+  // Every soda the viewer can see across calendars; the query holds its filters, sorting and selection.
+  sodas: (query: Record<string, string> = {}) => {
+    const search = new URLSearchParams(query).toString();
+    return "#/bruser" + (search ? "?" + search : "");
+  },
+  test: testHash,
+  // `score` opens the score sheet: for that participant, or for the viewer when it is `true`.
+  day(
+    testId: string,
+    date: string,
+    score?: { entryId?: string; participantId?: string } | true,
+  ) {
+    const query = new URLSearchParams();
+    if (score)
+      query.set("poeng", score === true ? "" : (score.participantId ?? ""));
+    if (score && score !== true && score.entryId)
+      query.set("brus", score.entryId);
+    return testHash(testId) + "/dag/" + date + (score ? "?" + query : "");
+  },
+  results: (testId: string) => testHash(testId) + "/resultater",
+  people: (testId: string, participantId?: string) =>
+    testHash(testId) +
+    "/deltakere" +
+    (participantId ? "/" + encodeURIComponent(participantId) : ""),
+  // `date` focuses that date's row in the soda table.
+  setup: (
+    testId: string,
+    tab: "bruser" | "deltakere" | "test" = "bruser",
+    date?: string,
+  ) =>
+    testHash(testId) +
+    "/oppsett" +
+    (tab === "bruser" ? "" : "/" + tab) +
+    (date ? "?dato=" + date : ""),
+};
+
+// ---- Page props ----
+
+export interface PageProps {
+  state: AppState;
+  // Calendars the viewer can see, newest first. Logged out: the example test only.
+  tests: TasteTest[];
+  // The viewer's participant in the current test.
+  me?: Participant;
+  // Leader or admin of the current test. Always false in example mode.
+  canManage: boolean;
+  // May score for every participant: managers, and the visitor in example mode.
+  canScoreAll: boolean;
+  // Logged out: the example test, scores saved in this browser.
+  demo: boolean;
+  today: string;
+  route: Route;
+  go: (hash: string, replace?: boolean) => void;
+  reload: () => Promise<void>;
+  notify: (message: string, error?: boolean) => void;
+  // Saves in the current test (locally in example mode) and resolves when the new state is loaded.
+  saveScore: (score: Score) => Promise<void>;
+  // Reveals a closed door on this device (peek rule) and re-renders.
+  peek: (entryId: string) => void;
+  // While a message is set, leaving the page (or closing the tab) asks for confirmation first.
+  guardLeave: (message: string | null) => void;
+}
+
+export type TestPageProps = PageProps & { test: TasteTest };
+
+// ---- Dates and doors ----
+
+const dayMs = 86_400_000;
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / dayMs);
+
+export function addDays(date: string, n: number) {
+  return new Date(Date.parse(date) + n * dayMs).toISOString().slice(0, 10);
+}
+
+type Period = Pick<TasteTest, "startDate" | "endDate">;
+
+// Day of the month when the period stays inside one month, otherwise the running number from the first day.
+export function doorNumber(test: Period, date: string) {
+  return test.startDate.slice(0, 7) === test.endDate.slice(0, 7)
+    ? Number(date.slice(8))
+    : daysBetween(test.startDate, date) + 1;
+}
+
+export interface Day {
+  date: string;
+  door: number;
+  // Ordinary soda first, then bonus sodas.
+  entries: Entry[];
+}
+
+export function days(test: TasteTest): Day[] {
+  const byDate = new Map<string, Entry[]>();
+  for (const entry of test.entries)
+    byDate.set(entry.date, [...(byDate.get(entry.date) ?? []), entry]);
+  const result: Day[] = [];
+  for (let date = test.startDate; date <= test.endDate; date = addDays(date, 1))
+    result.push({
+      date,
+      door: doorNumber(test, date),
+      entries: (byDate.get(date) ?? []).sort(
+        (a, b) => Number(a.bonus) - Number(b.bonus),
+      ),
+    });
+  return result;
+}
+
+export type Status = "planned" | "running" | "ended";
+export const statusLabel: Record<Status, string> = {
+  planned: "Planlagt",
+  running: "Pågår",
+  ended: "Avsluttet",
+};
+export function testStatus(test: Period, today = osloToday()): Status {
+  return today < test.startDate
+    ? "planned"
+    : today > test.endDate
+      ? "ended"
+      : "running";
+}
+
+export const doorCount = (test: Period) =>
+  daysBetween(test.startDate, test.endDate) + 1;
+
+// Doors with a soda that have opened so far, out of all dates in the period.
+export function progress(test: TasteTest, today = osloToday()) {
+  const opened = new Set(
+    test.entries.filter((e) => e.date <= today).map((e) => e.date),
+  );
+  return { opened: opened.size, total: doorCount(test) };
+}
+
+// ---- Soda options ----
+
+export { defaultSodaOptions };
+
+// The installation's lists of colours, sugar values and containers. Kept here because mascots, badges
+// and facts all over the app look values up without props.
+let sodaOptions = defaultSodaOptions;
+export function setSodaOptions(options: SodaOptions) {
+  sodaOptions = options;
+}
+
+const fold = (text: string) => text.trim().toLocaleLowerCase("nb");
+// The list's entry for a value stored on a soda, whatever its case.
+export const listed = <T extends { name: string }>(list: T[], value: string) =>
+  list.find((option) => fold(option.name) === fold(value));
+
+export const containerShape = (container: string) =>
+  listed(sodaOptions.containers, container)?.shape;
+export const isSugarFree = (sugar: string) =>
+  listed(sodaOptions.sugars, sugar)?.sugarFree ?? sugar === "Nei";
+
+// ---- Account pictures ----
+
+// The picture of every account that has one, by user id. Kept here like the soda options: badges all over
+// the app look a participant's picture up without props.
+let avatars = new Map<string, string>();
+export function setAvatars(users: AppState["users"]) {
+  avatars = new Map(
+    users.flatMap((user) => (user.avatar ? [[user.id, user.avatar]] : [])),
+  );
+}
+
+// Where the account's picture is served. Undefined for guests and accounts without a picture.
+export function avatarSrc(userId?: string | null) {
+  const hash = userId ? avatars.get(userId) : undefined;
+  return userId && hash ? avatarUrl(userId, hash) : undefined;
+}
+
+// ---- Looks ----
+
+// Colours from before the lists existed, for sodas whose stored colour is no longer listed.
+const ribbons: Record<string, string> = {
+  rød: "red",
+  brun: "brown",
+  oransje: "orange",
+  lilla: "purple",
+  gul: "yellow",
+  grønn: "green",
+  rosa: "pink",
+  blå: "blue",
+};
+// Value for a `data-ribbon` attribute, which sets the --ribbon colours: the hex digits of a listed colour
+// (rules from ribbonCss), else a colour the stylesheet knows, else 'none'.
+export const ribbon = (color: string) =>
+  listed(sodaOptions.colors, color)?.hex.slice(1).toLowerCase() ??
+  ribbons[fold(color)] ??
+  "none";
+
+const white = "#ffffff";
+const ink = "#2b2a33";
+const channels = (hex: string) =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+function luminance(hex: string) {
+  const [r, g, b] = channels(hex).map((value) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// WCAG contrast ratio between two "#rrggbb" colours.
+export function contrast(a: string, b: string) {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+const scaled = (hex: string, share: number) =>
+  "#" +
+  channels(hex)
+    .map((value) =>
+      Math.round(value * share)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
+
+// The four ribbon values for a soda colour. Graphics and large text sit on the colour itself, with
+// whichever of white and ink reaches 3:1. Small text needs 4.5:1: the colour with white, else with ink,
+// else a darker step of the colour with white.
+export function ribbonColors(hex: string) {
+  const main = {
+    ribbon: hex,
+    onRibbon: contrast(hex, white) >= 3 ? white : ink,
+  };
+  if (contrast(hex, white) >= 4.5)
+    return { ...main, ribbonSmall: hex, onRibbonSmall: white };
+  if (contrast(hex, ink) >= 4.5)
+    return { ...main, ribbonSmall: hex, onRibbonSmall: ink };
+  let share = 0.98;
+  while (contrast(scaled(hex, share), white) < 4.5) share -= 0.02;
+  return { ...main, ribbonSmall: scaled(hex, share), onRibbonSmall: white };
+}
+
+export const faint = (hex: string) =>
+  contrast(hex, "#ffffff") < 1.5 || contrast(hex, "#252230") < 1.5;
+
+// One rule per listed colour. `:root` lifts them above the stylesheet's own [data-ribbon] rules.
+export function ribbonCss(options: SodaOptions) {
+  return options.colors
+    .map((color) => color.hex.toLowerCase())
+    .filter((hex) => /^#[0-9a-f]{6}$/.test(hex))
+    .map((hex) => {
+      const c = ribbonColors(hex);
+      // A colour close to either theme's card surface would vanish as a mascot: give it an edge.
+      const edge = faint(hex) ? ";--ribbon-edge:var(--numeral)" : "";
+      return `:root [data-ribbon='${hex.slice(1)}']{--ribbon:${c.ribbon};--on-ribbon:${c.onRibbon};--ribbon-small:${c.ribbonSmall};--on-ribbon-small:${c.onRibbonSmall}${edge}}`;
+    })
+    .join("\n");
+}
+
+// Value for a `data-pastel` attribute on a `.cell`, rotating by door index (0-based).
+export const pastel = (index: number) =>
+  (["mint", "sky", "butter", "pink"] as const)[index % 4];
+
+export type SodaName = Pick<Entry, "name" | "brand" | "productName">;
+
+// "Ringnes Julebrus" reads as "Ringnes" with "Julebrus" as the second line of a name plate. A soda linked
+// to a product reads as its brand and product name.
+export function splitName(
+  soda: string | SodaName,
+): [main: string, rest: string] {
+  if (typeof soda !== "string" && soda.brand && soda.productName)
+    return [soda.brand, soda.productName];
+  const name = typeof soda === "string" ? soda : soda.name;
+  const match = /^(.+?)[\s\-–,:]+(jule\S+)$/i.exec(name.trim());
+  return match ? [match[1], match[2]] : [name.trim(), ""];
+}
+
+export const revealOptions: { value: Reveal; label: string; help: string }[] = [
+  {
+    value: "hidden",
+    label: "Hemmelig til dagen",
+    help: "Bare testlederen ser hva som kommer. Luken åpner på datoen.",
+  },
+  {
+    value: "peek",
+    label: "Deltakerne kan tjuvtitte",
+    help: "Lukene er lukket, men den som vil kan åpne en luke før dagen.",
+  },
+  {
+    value: "open",
+    label: "Åpen kalender",
+    help: "Alle ser hele kalenderen fra første dag.",
+  },
+];
+
+// ---- Viewer ----
+
+export function canManage(test: TasteTest, user: User | null) {
+  return !!user && (user.role === "admin" || test.ownerId === user.id);
+}
+
+export function viewerParticipant(test: TasteTest, user: User | null) {
+  return user ? test.participants.find((p) => p.userId === user.id) : undefined;
+}
+
+const peekKey = (testId: string) => "brusklubben.peek." + testId;
+const peekCache = new Map<string, Set<string>>();
+
+// Entry ids the viewer has peeked at on this device.
+export function peeked(testId: string): ReadonlySet<string> {
+  let ids = peekCache.get(testId);
+  if (!ids) {
+    ids = new Set();
+    try {
+      const saved: unknown = JSON.parse(
+        window.localStorage.getItem(peekKey(testId)) ?? "[]",
+      );
+      if (Array.isArray(saved))
+        for (const id of saved) if (typeof id === "string") ids.add(id);
+    } catch {
+      /* No storage: peeks last until the page is closed. */
+    }
+    peekCache.set(testId, ids);
+  }
+  return ids;
+}
+
+export function peek(testId: string, entryId: string) {
+  const ids = new Set(peeked(testId)).add(entryId);
+  peekCache.set(testId, ids);
+  try {
+    window.localStorage.setItem(peekKey(testId), JSON.stringify([...ids]));
+  } catch {
+    /* See peeked(). */
+  }
+}
+
+// May this viewer see the soda behind the entry? Pass manage=false (and an empty set) to preview a participant's view.
+export function isVisible(
+  test: TasteTest,
+  entry: Entry,
+  manage: boolean,
+  today = osloToday(),
+  peekedIds = peeked(test.id),
+) {
+  if (entry.hidden) return false;
+  if (manage || entry.date <= today || test.reveal === "open") return true;
+  return test.reveal === "peek" && peekedIds.has(entry.id);
+}
+
+export function visibleEntries(
+  test: TasteTest,
+  manage: boolean,
+  today = osloToday(),
+) {
+  return test.entries.filter((entry) => isVisible(test, entry, manage, today));
+}
+
+// ---- Scores ----
+
+export const scoreAverage = (
+  score: Pick<Score, "taste" | "texture" | "christmas">,
+) => (score.taste + score.texture + score.christmas) / 3;
+
+export function average(scores: Score[]) {
+  return scores.length
+    ? scores.reduce((sum, s) => sum + scoreAverage(s), 0) / scores.length
+    : null;
+}
+
+export const scoresFor = (test: TasteTest, entryId: string) =>
+  test.scores.filter((score) => score.entryId === entryId);
+
+// Every participant with their score for the entry, or undefined while they are waiting.
+export function roundTable(test: TasteTest, entryId: string) {
+  const scores = scoresFor(test, entryId);
+  return test.participants.map((participant) => ({
+    participant,
+    score: scores.find((score) => score.participantId === participant.id),
+  }));
+}
+
+export type Standing = ReturnType<typeof standings>[number];
+
+// Shared ranks over the sodas this viewer may see, best first. Unscored sodas are not in the list.
+export function ranking(
+  test: TasteTest,
+  manage: boolean,
+  today = osloToday(),
+): Standing[] {
+  return standings({ ...test, entries: visibleEntries(test, manage, today) });
+}

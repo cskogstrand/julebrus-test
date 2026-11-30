@@ -1,0 +1,550 @@
+.day {
+  display: grid;
+  gap: 20px;
+  max-width: 920px;
+}
+.day > * {
+  min-width: 0;
+}
+.day .banner {
+  margin: 0;
+}
+.cap {
+  display: inline-block;
+}
+.cap::first-letter {
+  text-transform: uppercase;
+}
+[data-entry] + [data-entry] {
+  margin-top: 8px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+/* A soda: portrait, name plate, result */
+.soda {
+  display: grid;
+  gap: 20px;
+}
+.soda-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 16px;
+}
+.soda-portrait {
+  display: grid;
+  align-self: start;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+}
+.soda-portrait .bottle {
+  --bottle: 60px;
+}
+.soda-title {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.soda-title .button {
+  margin-top: 4px;
+}
+.soda-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-weight: 700;
+}
+.soda-result {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  line-height: 1.35;
+  scroll-margin-bottom: calc(var(--tabbar) + 12px);
+}
+.soda-result.complete {
+  border-color: var(--mint);
+  background: var(--mint);
+}
+.soda-result:focus,
+.sheet-title:focus {
+  outline: none;
+}
+.soda-result-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: var(--t-14);
+}
+
+/* Rundt bordet */
+.round {
+  display: grid;
+  gap: 10px;
+}
+.round-list {
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.round-cols {
+  display: none;
+}
+.who + .who {
+  border-top: 1px solid var(--line);
+}
+.who-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 64px;
+  padding: 10px 12px 10px 16px;
+}
+.who-id {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.who-id b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who-crits {
+  display: flex;
+  grid-area: 2 / 1 / 3 / -1;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  padding-left: 40px;
+  color: var(--ink-2);
+  font-size: var(--t-14);
+}
+.crit b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.who-avg,
+.who-wait {
+  grid-area: 1 / 2;
+}
+.who-wait {
+  color: var(--ink-2);
+}
+.who-act {
+  grid-area: 1 / 3;
+}
+.notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 14px 56px;
+}
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 60ch;
+  padding: 5px 12px 5px 8px;
+  border-radius: var(--r-control);
+  font-size: var(--t-14);
+  font-weight: 400;
+  line-height: 1.4;
+}
+.note svg {
+  margin-top: 3px;
+}
+.note.plus {
+  background: var(--mint);
+}
+.note.minus {
+  background: var(--pink);
+}
+
+/* Scoring view: the soda, who is scoring, three pads, save */
+.scoring {
+  display: grid;
+  gap: 24px;
+  max-width: 560px;
+}
+.scoring-top {
+  display: grid;
+  gap: 12px;
+  scroll-margin: 8px 0 calc(var(--tabbar) + 8px);
+}
+.scoring-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.scoring-head h1 {
+  font-size: var(--t-22);
+}
+.scoring-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin-top: 2px;
+  font-size: var(--t-14);
+}
+.scoring-facts > span:not(.soda-meta) {
+  font-weight: 700;
+}
+.sheet {
+  display: grid;
+  gap: 10px;
+  padding: 8px 12px 4px;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+.sheet-title {
+  font-size: var(--t-18);
+}
+.sheet-head .icon-button {
+  margin: -4px -8px -4px 0;
+}
+/* One row to switch scorer; it scrolls sideways inside the card when the table is large. */
+.scorers {
+  display: flex;
+  gap: 6px;
+  margin-inline: -12px;
+  padding: 4px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.scorer {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px dashed var(--numeral);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--t-14);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.scorer > .avatar {
+  width: 24px;
+  height: 24px;
+  margin-left: -8px;
+}
+.scorer.done {
+  border: 1px solid var(--mint);
+  background: var(--mint);
+  color: var(--ink);
+}
+.scorer:hover {
+  border-color: var(--ink-3);
+}
+.scorer[aria-pressed='true'] {
+  border: 1px solid var(--ink);
+  background: var(--lilac);
+  color: var(--ink);
+}
+.criterion {
+  display: grid;
+  gap: 4px;
+}
+.criterion-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+}
+.criterion-value {
+  font-size: var(--t-22);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1.2;
+}
+/* Twelve keys in two rows: 0 to 10, and the half point in the last place. */
+.pad {
+  --pad-gap: 4px;
+  position: relative;
+}
+.pad-numbers {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--pad-gap);
+}
+.pad-numbers label,
+.pad-half {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+  font-size: var(--t-18);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+.pad-half {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: calc((100% - 5 * var(--pad-gap)) / 6);
+}
+.pad-numbers label:hover,
+.pad-half:hover {
+  box-shadow: inset 0 0 0 1px var(--ink-3);
+}
+.pad-numbers label:has(:checked),
+.pad-half[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.pad-numbers label:has(:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.pad-numbers label input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.sheet-notes summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 10px;
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.sheet-notes summary::-webkit-details-marker {
+  display: none;
+}
+.sheet-notes summary svg {
+  transition: transform 150ms ease-out;
+}
+.sheet-notes[open] summary svg {
+  transform: rotate(180deg);
+}
+.sheet-notes .stack {
+  padding-block: 4px 8px;
+}
+/* The save button stays within reach above the tab bar. */
+.sheet-actions {
+  position: sticky;
+  bottom: var(--tabbar);
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  margin-inline: -12px;
+  padding: 8px 12px;
+  background: var(--surface);
+}
+.sheet-actions:last-child {
+  border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+}
+.sheet > .button.quiet {
+  margin-top: -10px;
+}
+.table-now {
+  display: grid;
+  gap: 4px;
+}
+.table-now h2 {
+  font-size: var(--t-16);
+}
+.table-now li + li {
+  border-top: 1px solid var(--line);
+}
+.table-now li > * {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.table-now li span:first-child {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+.table-now button:hover span:first-child {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.table-now svg {
+  color: var(--ink-2);
+}
+
+/* Closed and empty doors, neighbours */
+.closed-door {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+  color: var(--numeral);
+  font-size: var(--t-44);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+}
+.closed-door.blank {
+  border: 1px dashed var(--numeral);
+  background: none;
+}
+.day-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.day-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 16px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-weight: 700;
+}
+.day-nav a:hover {
+  border-color: var(--ink-3);
+  background: var(--surface-2);
+}
+.day-nav a > span:not(.door-tab, .sr-only) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-nav .day-next {
+  margin-left: auto;
+  padding: 6px 12px 6px 16px;
+}
+
+@media (pointer: coarse) {
+  .who-act,
+  .scorer {
+    min-height: 44px;
+  }
+}
+@media (min-width: 760px) {
+  .soda-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 20px 24px;
+  }
+  .soda-portrait {
+    width: 128px;
+    height: 128px;
+  }
+  .soda-portrait .bottle {
+    --bottle: 96px;
+  }
+  .soda-result {
+    grid-column: auto;
+  }
+  .round-cols,
+  .who-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, 92px) 76px 124px;
+    align-items: center;
+    gap: 0 8px;
+    padding-inline: 20px 16px;
+  }
+  .round-cols {
+    min-height: 40px;
+    border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-size: var(--t-13);
+    font-weight: 700;
+  }
+  .round-cols span:not(:first-child) {
+    text-align: right;
+  }
+  .who-id {
+    grid-area: auto;
+  }
+  .who-crits {
+    display: contents;
+  }
+  .crit {
+    color: var(--ink);
+    font-size: var(--t-16);
+    text-align: right;
+  }
+  .crit-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .who-avg {
+    grid-area: auto / 5;
+    justify-self: end;
+  }
+  .who-wait {
+    grid-area: auto / 2 / auto / span 4;
+    justify-self: end;
+  }
+  .who-act {
+    grid-area: auto / 6;
+    justify-self: end;
+  }
+  .notes {
+    padding-left: 60px;
+  }
+  .sheet {
+    padding: 12px 20px 8px;
+  }
+  .scorers,
+  .sheet-actions {
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+  .pad-numbers label,
+  .pad-half {
+    height: 48px;
+  }
+}

@@ -1,0 +1,474 @@
+/* Criterion summary */
+.res-summary {
+  display: grid;
+  gap: 10px 40px;
+  padding-block: 14px;
+}
+.res-summary h2 {
+  font-size: var(--t-16);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.res-summary ul {
+  display: grid;
+  gap: 6px 40px;
+}
+.res-summary li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 2.25rem;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: var(--t-14);
+  font-weight: 700;
+}
+.res-summary b {
+  color: var(--ink);
+  font-size: var(--t-18);
+  font-weight: 800;
+  text-align: right;
+}
+.res-meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.res-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 200ms ease-out;
+}
+@media (min-width: 1100px) {
+  .res-summary {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .res-summary ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .res-summary li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
+/* View switch and search */
+.res-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.res-bar .search-field {
+  flex: 1 1 240px;
+  max-width: 320px;
+}
+.res-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+/* Empty, the live region stays in the page but takes no room in the stack. */
+.res-status:empty {
+  position: absolute;
+}
+@media (max-width: 599px) {
+  .res-bar .search-field {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* The soda as its character, in every results table */
+.res-soda {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+.res-soda-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.res-soda-text > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+/* Two-digit doors keep the portraits in line. */
+.res-soda .door-tab,
+.res-table .door-tab {
+  min-width: 32px;
+}
+.res-soda small {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.res-name {
+  font-weight: 700;
+  outline: none;
+}
+.res-name::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.res-name:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.res-crit-label {
+  display: none;
+}
+
+/* Standings and score sheets: a table with room, two lines per soda without */
+.res-wrap {
+  container-type: inline-size;
+}
+.res-table tbody tr {
+  position: relative;
+}
+.res-table tbody tr:hover {
+  background: var(--surface-2);
+}
+.res-table tbody tr:hover .res-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.res-table tbody tr.res-first {
+  background: var(--butter);
+}
+/* Everything but the soda keeps to the width of its content. */
+.res-table :is(.col-rank, .col-door, .num) {
+  width: 1%;
+}
+.res-table .col-points {
+  color: var(--ink);
+  font-size: var(--t-18);
+  font-weight: 800;
+}
+.res-table thead .col-points {
+  color: var(--ink-2);
+  font-size: var(--t-13);
+}
+.res-table thead th button {
+  margin-inline: -8px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+}
+.res-table thead th.num button {
+  flex-direction: row-reverse;
+}
+.res-table thead th button:hover,
+.res-table thead th[aria-sort] button {
+  color: var(--ink);
+}
+.res-table thead th:not([aria-sort]) svg {
+  color: var(--numeral);
+}
+
+@container (min-width: 781px) and (max-width: 880px) {
+  .res-wrap .res-table.table :is(th, td) {
+    padding-inline: 8px;
+  }
+  .res-wrap .res-table.table :is(th, td):first-child {
+    padding-left: 16px;
+  }
+  .res-wrap .res-table.table :is(th, td):last-child {
+    padding-right: 16px;
+  }
+  .res-standings .col-count {
+    display: none;
+  }
+}
+@container (max-width: 780px) {
+  .res-table.table,
+  .res-table.table :is(thead, tbody, th, td) {
+    display: block;
+  }
+  .res-wrap .res-table.table :is(th, td) {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .res-table.table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .res-table.table tbody tr {
+    gap: 3px 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+  }
+  /* Line break: the criteria go on a second line under the soda. */
+  .res-table.table tbody tr::after {
+    flex-basis: 100%;
+    order: 1;
+    content: '';
+  }
+  .res-table.table tbody .col-soda {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .res-table.table .col-count,
+  .res-table .res-soda small {
+    display: none;
+  }
+  .res-table.table .res-crit {
+    display: flex;
+    flex: 1 1 0;
+    align-items: baseline;
+    order: 2;
+    gap: 6px;
+    font-size: var(--t-14);
+    font-weight: 700;
+    text-align: left;
+  }
+  /* The three values spread across the row: left, centre, right under the points. */
+  .res-table.table .res-crit + .res-crit {
+    justify-content: center;
+  }
+  .res-table.table .res-crit + .res-crit + .res-crit {
+    justify-content: flex-end;
+  }
+  .res-table .res-crit-label {
+    display: inline;
+    color: var(--ink-2);
+    font-size: var(--t-13);
+    font-weight: 500;
+  }
+
+  /* Standings rows: rank over door, then the portrait, in a 96px block on the left (32 + 10 + 44 + 10).
+     The name and the three criteria start at the same edge after it. */
+  .res-standings.table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 7.5rem));
+    gap: 4px 10px;
+    min-height: 78px;
+    padding-left: 108px;
+  }
+  .res-standings.table tbody tr::after {
+    content: none;
+  }
+  .res-standings.table tbody :is(.col-rank, .col-door, .col-points) {
+    position: absolute;
+    top: 10px;
+  }
+  .res-standings.table tbody :is(.col-rank, .col-door) {
+    left: 12px;
+    width: 32px;
+    text-align: center;
+  }
+  .res-standings.table tbody .col-door {
+    top: 42px;
+  }
+  .res-standings.table tbody .col-points {
+    right: 12px;
+    line-height: 1.3;
+    pointer-events: none;
+  }
+  .res-standings .res-soda .bottle {
+    position: absolute;
+    top: 17px;
+    left: 54px;
+  }
+  .res-standings.table tbody .col-soda {
+    grid-column: 1 / -1;
+  }
+  /* The name runs as text, with Bonus and Sukkerfri on its last line; the first line leaves room for the points. */
+  .res-standings :is(.res-soda, .res-soda-text) {
+    display: block;
+  }
+  .res-standings .res-soda-text::before {
+    float: right;
+    width: 3.25rem;
+    height: 1.3em;
+    content: '';
+  }
+  .res-standings :is(.res-soda-text > span, .soda-meta) {
+    display: inline;
+  }
+  .res-standings :is(.res-name, .res-soda .chip) {
+    margin-right: 8px;
+  }
+  .res-standings .res-soda .chip {
+    min-height: 20px;
+  }
+  .res-standings :is(.res-soda .chip, .soda-fact) {
+    vertical-align: middle;
+  }
+  .res-standings .soda-fact:not(.sugar-free) {
+    display: none;
+  }
+  .res-standings.table .res-crit {
+    display: block;
+    flex: none;
+    order: 0;
+    line-height: 1.3;
+  }
+  .res-standings .res-crit-label {
+    display: block;
+    font-size: var(--t-12);
+  }
+
+  /* The header row becomes a strip of sort buttons. */
+  .res-standings thead tr {
+    gap: 4px;
+    padding: 8px 10px;
+    background: var(--surface-2);
+  }
+  .res-standings thead tr::before {
+    margin-right: 6px;
+    color: var(--ink-2);
+    font-size: var(--t-13);
+    font-weight: 700;
+    content: attr(data-label);
+  }
+  .res-standings thead th button,
+  .res-standings thead th.num button {
+    flex-direction: row;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid transparent;
+  }
+  .res-standings thead th[aria-sort] button {
+    border-color: var(--line);
+    background: var(--surface);
+  }
+  .res-standings thead th:not([aria-sort]) svg {
+    display: none;
+  }
+}
+@container (max-width: 330px) {
+  .res-table.table .res-crit {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .res-table.table .res-crit + .res-crit {
+    align-items: center;
+  }
+  .res-table.table .res-crit + .res-crit + .res-crit {
+    align-items: flex-end;
+  }
+}
+@container (max-width: 325px) {
+  /* Too narrow for three columns beside the portrait: the criteria take the full row under it. */
+  .res-standings.table tbody tr {
+    padding-left: 12px;
+  }
+  .res-standings.table tbody .col-soda {
+    min-height: 58px;
+    padding-left: 96px;
+  }
+}
+@media (pointer: coarse) {
+  .res-standings thead th button {
+    min-height: 44px;
+  }
+}
+
+/* Per participant: scrolls inside its own frame, with the header row and the soda column pinned */
+.res-matrix-wrap {
+  max-height: calc(100dvh - var(--tabbar) - 32px);
+  overflow: auto;
+  container-type: inline-size;
+}
+.res-matrix {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.res-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 44px;
+  padding-block: 0;
+}
+.res-matrix thead a {
+  display: block;
+  max-width: 7rem;
+  margin-left: auto;
+  overflow: hidden;
+  line-height: 44px;
+  text-overflow: ellipsis;
+}
+.res-matrix thead a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.res-matrix.table tbody :is(th, td) {
+  height: 44px;
+}
+.res-matrix .num {
+  min-width: 72px;
+}
+.res-matrix .col-soda,
+.res-matrix .col-points {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface);
+}
+.res-matrix .col-soda {
+  left: 0;
+  width: 1%;
+  border-right: 1px solid var(--line);
+}
+.res-matrix .col-points {
+  right: 0;
+  border-left: 1px solid var(--line);
+  font-weight: 800;
+}
+.res-matrix thead :is(.col-soda, .col-points) {
+  z-index: 3;
+  background: var(--surface-2);
+}
+.res-matrix tbody tr:hover > * {
+  background: var(--surface-2);
+}
+.res-matrix tbody .col-points {
+  color: var(--ink);
+}
+.res-matrix .res-soda {
+  width: max-content;
+  max-width: 340px;
+}
+@container (max-width: 640px) {
+  .res-matrix.table :is(th, td) {
+    padding-inline: 8px;
+  }
+  .res-matrix.table .col-soda {
+    padding-left: 12px;
+  }
+  .res-matrix .res-soda {
+    gap: 8px;
+    width: 136px;
+    font-size: var(--t-14);
+  }
+  .res-matrix .res-soda .bottle {
+    display: none;
+  }
+  .res-matrix .num {
+    min-width: 56px;
+  }
+  /* Left-aligned, so a column cut off by the pinned average shows there is more to scroll to. */
+  .res-matrix.table .num:not(.col-points) {
+    text-align: left;
+  }
+  .res-matrix thead a {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,76 @@
+.calendar-card {
+  position: relative;
+  display: grid;
+  gap: 16px;
+}
+.calendar-card:hover {
+  border-color: var(--ink-3);
+}
+.calendar-card:has(h2 a:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.calendar-info {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+}
+.calendar-info .row {
+  margin-bottom: 4px;
+}
+.calendar-info h2 a {
+  outline: none;
+}
+/* The whole card opens the calendar. */
+.calendar-info h2 a::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--r-card);
+  content: '';
+}
+.calendar-lead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 14px 16px;
+}
+.calendar-lead .plate {
+  justify-self: start;
+}
+.lead-label {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-14);
+  font-weight: 700;
+}
+.lead-none {
+  grid-column: 1 / -1;
+  padding-block: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.steps {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-left: 1.5em;
+  list-style: decimal;
+  text-align: left;
+}
+.steps li::marker {
+  color: var(--ink);
+  font-weight: 700;
+}
+.steps b {
+  color: var(--ink);
+}
+@media (min-width: 700px) {
+  .calendar-card {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    gap: 24px;
+  }
+}
