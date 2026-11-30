@@ -1,0 +1,429 @@
+/* Account and admin: one column of cards with forms and plain lists. */
+.settings h3 {
+  font-size: var(--t-18);
+}
+.settings .card p {
+  max-width: 68ch;
+}
+.settings-group + .settings-group {
+  margin-top: 16px;
+}
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.setting-row > :first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* Rows with a name on the left and a state or an action on the right: API keys, users */
+.row-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 10px;
+}
+.row-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.row-list > li:first-child {
+  padding-top: 0;
+}
+.row-list > li:last-child {
+  padding-bottom: 0;
+}
+.row-list > li > :first-child {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.row-list small {
+  display: block;
+  color: var(--ink-2);
+}
+
+/* Profile */
+.profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.profile .avatar,
+.picture-field .avatar {
+  width: 56px;
+  height: 56px;
+  font-size: var(--t-22);
+}
+.profile-name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+/* The picture with its actions beside it. An error takes the full width below. */
+.picture-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+}
+.picture-field .error-note {
+  grid-column: 1 / -1;
+}
+
+/* Own statistics per calendar */
+.stat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.stat-table th {
+  padding: 0 0 8px;
+  color: var(--ink-2);
+  font-size: var(--t-13);
+  font-weight: 700;
+}
+.stat-table td {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.stat-table .num {
+  padding-left: 16px;
+  text-align: right;
+  white-space: nowrap;
+}
+.stat-table td.num {
+  font-weight: 700;
+}
+.stat-table a {
+  display: inline-block;
+  padding-block: 10px;
+  /* A long word in a calendar's name breaks before it pushes the table out of the card. */
+  overflow-wrap: anywhere;
+}
+.stat-table small {
+  display: block;
+  margin-top: -6px;
+  padding-bottom: 10px;
+  color: var(--ink-2);
+}
+
+/* API keys */
+.inline-form,
+.copy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+}
+.inline-form {
+  align-items: end;
+  max-width: 560px;
+}
+.copy-row .button {
+  min-width: 118px;
+}
+.new-key {
+  padding: 16px;
+  border-radius: var(--r-control);
+  background: var(--butter);
+}
+.new-key label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.new-key input {
+  background-color: var(--surface);
+}
+.key-list .error-note {
+  flex-basis: 100%;
+}
+
+/* Admin */
+.user-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.user-who > div {
+  min-width: 0;
+}
+.user-form {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+.reveal {
+  position: relative;
+}
+.reveal input {
+  padding-right: 48px;
+}
+.reveal .icon-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.file-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.file-pick > span {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.file-button {
+  position: relative;
+  cursor: pointer;
+}
+.file-button:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.file-button:has(:disabled) {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.result-note {
+  display: flex;
+  gap: 6px;
+  font-size: var(--t-14);
+  font-weight: 700;
+}
+.result-note svg {
+  margin-top: 3px;
+  color: var(--success);
+}
+.danger-zone {
+  margin-top: 16px;
+  border-color: var(--danger);
+}
+.danger-zone h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.danger-zone h3 svg {
+  color: var(--danger);
+}
+
+/* Soda options: a row per value with its name, its look and the row's actions. On phones the name and a
+   select take a line each, and the rest shares the last one. */
+.option-list {
+  display: grid;
+  gap: 12px;
+}
+.option-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.option-list > li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.option-name {
+  flex: 1 1 100%;
+}
+.option-look {
+  display: contents;
+}
+.option-look select {
+  flex: 1 1 100%;
+}
+.option-look input[type='color'] {
+  flex: none;
+  width: 56px;
+  padding: 5px;
+  cursor: pointer;
+}
+.option-look input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.option-look input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 8px;
+}
+.option-look input[type='color']::-moz-color-swatch {
+  border: 0;
+  border-radius: 8px;
+}
+.option-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.option-actions {
+  display: flex;
+  margin-left: auto;
+}
+
+/* Products: a table from tablet width. On phones each product is a card of lines, and the header keeps
+   only its two sort buttons. */
+.product-search {
+  max-width: 400px;
+}
+.product-table th.product-brand {
+  width: 28%;
+  font-weight: 700;
+}
+.product-table small {
+  display: none;
+}
+.product-figure {
+  width: 44px;
+}
+.product-figure .bottle {
+  display: block;
+}
+.product-uses span {
+  display: none;
+}
+.product-detail,
+.product-uses {
+  white-space: nowrap;
+}
+.product-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+.product-variant {
+  display: grid;
+  gap: 16px;
+}
+@media (pointer: coarse) {
+  .product-table .button.compact {
+    min-height: 44px;
+  }
+}
+@media (min-width: 600px) {
+  .product-variant {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 759px) {
+  .product-table,
+  .product-table thead,
+  .product-table tbody {
+    display: block;
+  }
+  .product-table thead tr {
+    display: flex;
+    gap: 8px;
+    padding: 4px 16px;
+    background: var(--surface-2);
+  }
+  .product-table.table.compact :is(th, td) {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border-top: 0;
+  }
+  .product-table thead th:not(.sortable) {
+    display: none;
+  }
+  .product-table thead th button {
+    min-height: 36px;
+  }
+  .product-table tbody tr {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 2px 12px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .product-table tbody tr:first-child {
+    border-top: 0;
+  }
+  .product-table .product-figure {
+    grid-row: 1 / span 2;
+    align-self: center;
+    width: auto;
+  }
+  .product-table .product-name {
+    grid-area: 2 / 2;
+  }
+  .product-table small {
+    display: block;
+    color: var(--ink-2);
+    font-size: var(--t-13);
+  }
+  .product-table .product-detail {
+    display: none;
+  }
+  .product-table .product-uses {
+    grid-area: 1 / 3;
+    color: var(--ink-2);
+    font-size: var(--t-14);
+  }
+  .product-uses span {
+    display: inline;
+  }
+  .product-table .product-actions {
+    grid-area: 3 / 2 / 4 / -1;
+    width: auto;
+    margin-top: 6px;
+    text-align: left;
+  }
+}
+
+@media (max-width: 479px) {
+  .inline-form,
+  .copy-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* On phones the role sits under the name, and "Rediger" stays on the name's line. */
+@media (max-width: 599px) {
+  .user-list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .user-list .chip {
+    grid-area: 2 / 1;
+    justify-self: start;
+    margin-left: 44px;
+  }
+}
+@media (min-width: 600px) {
+  .user-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The current password has its own line, above the new one and its repeat. */
+  .password-form > :nth-child(2) {
+    grid-column: 1;
+  }
+  .option-list {
+    gap: 8px;
+  }
+  .option-list > li + li {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .option-name {
+    flex-basis: 200px;
+    min-width: 0;
+  }
+  .option-look {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .option-look select {
+    flex: none;
+    width: 200px;
+  }
+}
