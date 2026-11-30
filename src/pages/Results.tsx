@@ -1,0 +1,361 @@
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from 'lucide-react'
+import type { Entry, Score, TasteTest } from '../../shared/types'
+import { count, criteria, dateLabel, mean, points } from '../format'
+import {
+  doorNumber,
+  links,
+  ranking,
+  scoreAverage,
+  scoresFor,
+  testStatus,
+  visibleEntries,
+} from '../model'
+import type { TestPageProps } from '../model'
+import { Bottle, Button, DoorTab, EmptyState, RankMedal, SodaMeta, SubTabs, cls } from '../ui'
+import './results.css'
+
+// The sodas results are about: those this viewer may see that have opened or already have a score,
+// in calendar order. Planned sodas stay on the calendar, also for the leader.
+export function tasted(test: TasteTest, manage: boolean, today: string) {
+  const scored = new Set(test.scores.map((score) => score.entryId))
+  return visibleEntries(test, manage, today)
+    .filter((entry) => entry.date <= today || scored.has(entry.id))
+    .sort((a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus))
+}
+
+export function Missing({ text = 'ingen poeng' }: { text?: string }) {
+  return (
+    <>
+      <span aria-hidden="true">–</span>
+      <span className="sr-only">{text}</span>
+    </>
+  )
+}
+
+// The soda as its character: portrait and name, linking to its day page. The link covers the
+// whole row. `meta` is the standings row: the larger portrait and the soda's facts.
+export function Soda({
+  test,
+  entry,
+  door,
+  meta,
+}: {
+  test: TasteTest
+  entry: Entry
+  door?: number
+  meta?: boolean
+}) {
+  return (
+    <div className="res-soda">
+      {door != null && <DoorTab n={door} />}
+      <Bottle entry={entry} testId={test.id} size={meta ? 'm' : 's'} />
+      <span className="res-soda-text">
+        <span>
+          <a className="res-name" href={links.day(test.id, entry.date)}>
+            {entry.name}
+          </a>
+          {entry.bonus && <span className="chip plain">Bonus</span>}
+        </span>
+        {meta && <SodaMeta entry={entry} />}
+      </span>
+    </div>
+  )
+}
+
+// One criterion value. The label only shows where the table folds its rows into two lines.
+export function Crit({ label, value }: { label: string; value: number | null | undefined }) {
+  return (
+    <td role="cell" className="num res-crit">
+      <span className="res-crit-label" aria-hidden="true">
+        {label}
+      </span>
+      {value == null ? <Missing /> : points(value)}
+    </td>
+  )
+}
+
+type SortKey = 'rank' | 'door' | 'name' | 'taste' | 'texture' | 'christmas' | 'count' | 'average'
+interface Sort {
+  key: SortKey
+  dir: 'asc' | 'desc'
+}
+
+// `first` is the direction of the first click: best first for values, natural order for the rest.
+const columns: { key: SortKey; label: string; first: Sort['dir']; className: string }[] = [
+  { key: 'rank', label: 'Plass', first: 'asc', className: 'col-rank' },
+  { key: 'door', label: 'Luke', first: 'asc', className: 'col-door' },
+  { key: 'name', label: 'Brus', first: 'asc', className: 'col-soda' },
+  ...criteria.map(([key, label]) => ({ key, label, first: 'desc' as const, className: 'num' })),
+  { key: 'count', label: 'Vurderinger', first: 'desc', className: 'num col-count' },
+  { key: 'average', label: 'Poeng', first: 'desc', className: 'num col-points' },
+]
+
+interface Row {
+  entry: Entry
+  // Position in the calendar.
+  order: number
+  scores: Score[]
+  rank: number | null
+  taste: number | null
+  texture: number | null
+  christmas: number | null
+  count: number | null
+  average: number | null
+}
+
+// Stable: equal rows keep their calendar order, and rows without a value come last in both
+// directions.
+function sorted(rows: Row[], { key, dir }: Sort) {
+  const pick = (row: Row) =>
+    key === 'door' ? row.order : key === 'name' ? row.entry.name : row[key]
+  return [...rows].sort((a, b) => {
+    const x = pick(a)
+    const y = pick(b)
+    if (x == null || y == null) return Number(x == null) - Number(y == null)
+    const order = typeof x === 'string' ? x.localeCompare(String(y), 'nb') : x - Number(y)
+    return dir === 'asc' ? order : -order
+  })
+}
+
+const fold = (text: string) => text.toLocaleLowerCase('nb').trim()
+
+function NoResults(p: TestPageProps) {
+  const { test } = p
+  const todays = visibleEntries(test, p.canManage, p.today).find((entry) => entry.date === p.today)
+  return (
+    <EmptyState
+      title={
+        testStatus(test, p.today) === 'planned'
+          ? 'Første luke åpner ' + dateLabel(test.startDate, { day: 'numeric', month: 'long' })
+          : 'Stillingen kommer med første poeng'
+      }
+      color={todays?.color}
+      action={
+        todays ? (
+          <a className="button" href={links.day(test.id, p.today)}>
+            Åpne dagens luke
+          </a>
+        ) : p.canManage && !test.entries.length ? (
+          <a className="button" href={links.setup(test.id)}>
+            Legg inn brus
+          </a>
+        ) : (
+          <a className="button secondary" href={links.test(test.id)}>
+            Åpne kalenderen
+          </a>
+        )
+      }
+    >
+      Når noen ved bordet har gitt poeng, rangeres brusene her etter snittet av smak, konsistens
+      og julescore.
+    </EmptyState>
+  )
+}
+
+export default function Results(p: TestPageProps) {
+  const { test } = p
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<Sort>({ key: 'rank', dir: 'asc' })
+
+  const standing = new Map(ranking(test, p.canManage, p.today).map((s) => [s.entryId, s]))
+  if (!standing.size) return <NoResults {...p} />
+
+  const rows: Row[] = tasted(test, p.canManage, p.today).map((entry, order) => {
+    const scores = scoresFor(test, entry.id)
+    const place = standing.get(entry.id)
+    return {
+      entry,
+      order,
+      scores,
+      rank: place?.rank ?? null,
+      taste: mean(scores, 'taste'),
+      texture: mean(scores, 'texture'),
+      christmas: mean(scores, 'christmas'),
+      count: scores.length || null,
+      average: place?.average ?? null,
+    }
+  })
+  const all = rows.flatMap((row) => row.scores)
+  const needle = fold(query)
+  const matrix = p.route.query.visning === 'deltakere'
+  const shown = sorted(
+    rows.filter((row) => fold(row.entry.name).includes(needle)),
+    matrix ? { key: 'rank', dir: 'asc' } : sort,
+  )
+
+  return (
+    <div className="stack">
+      <section className="card res-summary" aria-labelledby="res-summary">
+        <div>
+          <h2 id="res-summary">Snitt for hele kalenderen</h2>
+          <p className="muted small">
+            {count(all.length, 'vurdering', 'vurderinger')} av{' '}
+            {count(standing.size, 'brus', 'bruser')}
+          </p>
+        </div>
+        <ul>
+          {criteria.map(([key, label]) => {
+            const value = mean(all, key) ?? 0
+            return (
+              <li key={key}>
+                <span>{label}</span>
+                <span className="res-meter" aria-hidden="true">
+                  <span style={{ width: value * 10 + '%' }} />
+                </span>
+                <b className="num">{points(value)}</b>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      <div className="res-bar">
+        <h2 className="sr-only">{matrix ? 'Poeng per deltaker' : 'Stillingen'}</h2>
+        <SubTabs
+          label="Visning"
+          current={matrix ? 'deltakere' : 'stilling'}
+          items={[
+            { key: 'stilling', label: 'Stilling', href: links.results(test.id) },
+            {
+              key: 'deltakere',
+              label: 'Per deltaker',
+              href: links.results(test.id) + '?visning=deltakere',
+            },
+          ]}
+        />
+        <div className="search-field">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Søk etter brus i resultatene"
+            placeholder="Søk etter brus"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+      </div>
+
+      <p className="muted small res-status" role="status">
+        {needle &&
+          (shown.length
+            ? `Viser ${shown.length} av ${count(rows.length, 'brus', 'bruser')}.`
+            : `Ingen bruser passer «${query.trim()}».`)}
+        {needle && !shown.length && (
+          <Button variant="secondary" onClick={() => setQuery('')}>
+            Vis alle bruser
+          </Button>
+        )}
+      </p>
+
+      {!shown.length ? null : matrix ? (
+        <div className="table-wrap res-matrix-wrap">
+          <table className="table res-matrix">
+            <caption className="sr-only">
+              Poengene hver deltaker har gitt hver brus. Beste brus først.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" className="col-soda">
+                  Brus
+                </th>
+                {test.participants.map((person) => (
+                  <th scope="col" className="num" key={person.id}>
+                    <a href={links.people(test.id, person.id)}>{person.name}</a>
+                  </th>
+                ))}
+                <th scope="col" className="num col-points">
+                  Snitt
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((row) => (
+                <tr key={row.entry.id}>
+                  <th scope="row" className="col-soda">
+                    <Soda test={test} entry={row.entry} door={doorNumber(test, row.entry.date)} />
+                  </th>
+                  {test.participants.map((person) => {
+                    const score = row.scores.find((s) => s.participantId === person.id)
+                    return (
+                      <td className="num" key={person.id}>
+                        {score ? points(scoreAverage(score)) : <Missing />}
+                      </td>
+                    )
+                  })}
+                  <td className="num col-points">
+                    {row.average == null ? <Missing /> : points(row.average)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="table-wrap res-wrap">
+          <table className="table res-table res-standings" role="table">
+            <caption className="sr-only">
+              Stillingen: poeng er snittet av smak, konsistens og julescore.
+            </caption>
+            <thead role="rowgroup">
+              <tr role="row" data-label="Sorter etter">
+                {columns.map((column) => {
+                  const active = sort.key === column.key
+                  const Icon = !active ? ChevronsUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
+                  return (
+                    <th
+                      key={column.key}
+                      role="columnheader"
+                      scope="col"
+                      className={column.className}
+                      aria-sort={
+                        active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSort({
+                            key: column.key,
+                            dir: !active ? column.first : sort.dir === 'asc' ? 'desc' : 'asc',
+                          })
+                        }
+                      >
+                        {column.label}
+                        <Icon size={14} aria-hidden="true" />
+                      </button>
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {shown.map((row) => (
+                <tr role="row" key={row.entry.id} className={cls(row.rank === 1 && 'res-first')}>
+                  <td role="cell" className="col-rank">
+                    <RankMedal rank={row.rank ?? undefined} />
+                  </td>
+                  <td role="cell" className="col-door">
+                    <DoorTab n={doorNumber(test, row.entry.date)} />
+                  </td>
+                  <th role="rowheader" scope="row" className="col-soda">
+                    <Soda test={test} entry={row.entry} meta />
+                  </th>
+                  {criteria.map(([key, label]) => (
+                    <Crit key={key} label={label} value={row[key]} />
+                  ))}
+                  <td role="cell" className="num col-count">
+                    {row.count ?? <Missing text="ingen vurderinger" />}
+                  </td>
+                  <td role="cell" className="num col-points">
+                    {row.average == null ? <Missing /> : points(row.average)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}

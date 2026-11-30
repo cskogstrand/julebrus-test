@@ -1,0 +1,628 @@
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronRight, Circle, CircleCheck, Eye, Pencil, Plus } from 'lucide-react'
+import type { Entry } from '../../shared/types'
+import { count, dateLabel, longDate, points } from '../format'
+import {
+  days,
+  isVisible,
+  links,
+  pastel,
+  ranking,
+  ribbon,
+  roundTable,
+  scoreAverage,
+  splitName,
+  testStatus,
+} from '../model'
+import type { Day, TestPageProps } from '../model'
+import { Bottle, DoorTab, NamePlate, PersonChip, RankMedal, ScoreBadge, SodaMeta, cls } from '../ui'
+import './calendar.css'
+
+const noPeeks: ReadonlySet<string> = new Set()
+
+const previewNotes = {
+  hidden: 'Slik ser deltakerne kalenderen: kommende luker er hemmelige til dagen.',
+  peek: 'Slik ser deltakerne kalenderen: kommende luker er lukket, men de kan tjuvtitte.',
+  open: 'Deltakerne ser hele kalenderen, akkurat som deg.',
+}
+
+export default function Calendar(p: TestPageProps) {
+  const { test, today, me } = p
+  const [preview, setPreview] = useState(false)
+  // Date of the closed door that is asking "Tjuvtitte?", and of the door a peek just opened.
+  const [asking, setAsking] = useState<string | null>(null)
+  const [opened, setOpened] = useState<string | null>(null)
+  const grid = useRef<HTMLOListElement>(null)
+  // The peek question swaps the door's element; focus follows to whatever the door is after the render.
+  const focusDate = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focusDate.current) return
+    grid.current
+      ?.querySelector<HTMLElement>(`[data-date="${focusDate.current}"] :is(a[href], button)`)
+      ?.focus()
+    focusDate.current = null
+  })
+
+  const manage = p.canManage && !preview
+  const seen = (entry: Entry) =>
+    isVisible(test, entry, manage, today, preview ? noPeeks : undefined)
+  const status = testStatus(test, today)
+  const list = days(test)
+  const standings = ranking(test, manage, today)
+  const standing = (entry: Entry) => standings.find((row) => row.entryId === entry.id)
+  const scored = (entryId: string, participantId: string) =>
+    test.scores.some((s) => s.entryId === entryId && s.participantId === participantId)
+  const sheet = (entry: Entry, participantId: string) =>
+    links.day(test.id, entry.date, { participantId, entryId: entry.id })
+
+  // The door number is the date inside one month; otherwise the door needs the month as well.
+  const oneMonth = test.startDate.slice(0, 7) === test.endDate.slice(0, 7)
+  const doorDate = (date: string) =>
+    dateLabel(date, oneMonth ? { weekday: 'short' } : { day: 'numeric', month: 'numeric' })
+
+  function ask(date: string) {
+    focusDate.current = date
+    setAsking(date)
+  }
+  function answer(day: Day, yes: boolean) {
+    focusDate.current = day.date
+    setAsking(null)
+    if (!yes) return
+    setOpened(day.date)
+    for (const entry of day.entries) p.peek(entry.id)
+  }
+
+  // What the viewer can do with a soda's score sheet from here, most wanted first.
+  function scoreLinks(entry: Entry) {
+    const table = roundTable(test, entry.id)
+    const mine = table.find((row) => row.participant.id === me?.id)
+    const waiting = p.canScoreAll ? table.find((row) => !row.score && row !== mine) : undefined
+    const actions: { href: string; label: string; primary: boolean }[] = []
+    if (mine && !mine.score)
+      actions.push({ href: sheet(entry, mine.participant.id), label: 'Gi poeng', primary: true })
+    else if (waiting)
+      actions.push({
+        href: sheet(entry, waiting.participant.id),
+        label: 'Gi poeng for ' + waiting.participant.name,
+        primary: true,
+      })
+    if (mine?.score)
+      actions.push({ href: sheet(entry, mine.participant.id), label: 'Endre poeng', primary: false })
+    return actions
+  }
+
+  function door(day: Day, index: number) {
+    const main = day.entries[0]
+    const isToday = day.date === today
+    const numeral = (
+      <span className="door-numeral">
+        <span className="sr-only">Luke </span>
+        {day.door}
+      </span>
+    )
+    const date = <span className="door-date">{doorDate(day.date)}</span>
+
+    if (!main) {
+      const flag = isToday && <span className="door-flag">I dag</span>
+      return manage ? (
+        <a className="door blank" href={links.setup(test.id, 'bruser', day.date)}>
+          {numeral}
+          {date}
+          {flag}
+          <span className="door-add">
+            <Plus size={16} aria-hidden="true" />
+            <span>Legg inn brus</span>
+          </span>
+        </a>
+      ) : (
+        <div className="door blank">
+          {numeral}
+          {date}
+          {flag}
+          <span className="sr-only">Ingen brus</span>
+        </div>
+      )
+    }
+
+    if (!seen(main)) {
+      const opens = 'Åpner ' + longDate(day.date)
+      if (asking === day.date)
+        return (
+          <div
+            className="cell door asking"
+            role="group"
+            aria-label={`Tjuvtitte på luke ${day.door}?`}
+            onKeyDown={(event) => event.key === 'Escape' && answer(day, false)}
+          >
+            <span className="door-ask" aria-hidden="true">
+              Tjuvtitte?
+            </span>
+            <button type="button" className="button compact" onClick={() => answer(day, true)}>
+              Ja, vis
+            </button>
+            <button
+              type="button"
+              className="button secondary compact"
+              onClick={() => answer(day, false)}
+            >
+              Nei
+            </button>
+          </div>
+        )
+      return !preview && test.reveal === 'peek' && !main.hidden ? (
+        <button
+          type="button"
+          className="cell door closed"
+          title={opens + '. Trykk for å tjuvtitte.'}
+          onClick={() => ask(day.date)}
+        >
+          {numeral}
+          {date}
+          <Eye className="door-eye" size={14} aria-hidden="true" />
+          <span className="sr-only">Lukket. {opens}. Tjuvtitte?</span>
+        </button>
+      ) : (
+        <a className="cell door closed" role="link" aria-disabled="true" title={opens}>
+          {numeral}
+          {date}
+          <span className="sr-only">Lukket. {opens}.</span>
+        </a>
+      )
+    }
+
+    const extra = day.entries.length - 1
+    // `waiting`: the viewer has a bonus soda behind this door left to score.
+    const bonus = (waiting = false) =>
+      extra > 0 && (
+        <span
+          className={cls('door-bonus', waiting && 'waiting')}
+          title={waiting ? 'Bonusbrus mangler poeng fra deg' : undefined}
+        >
+          +{extra}
+          {waiting ? (
+            <>
+              <Pencil size={12} strokeWidth={2.5} aria-hidden="true" />
+              <span className="sr-only"> bonus, mangler poeng fra deg</span>
+            </>
+          ) : (
+            <span className="door-bonus-word"> bonus</span>
+          )}
+        </span>
+      )
+
+    if (day.date > today) {
+      const peeked = !manage && test.reveal === 'peek'
+      return (
+        <a
+          className={cls('cell door planned', peeked && 'peeked', opened === day.date && 'settle')}
+          href={links.day(test.id, day.date)}
+          title={main.name}
+        >
+          {numeral}
+          {date}
+          <span className="door-plan">
+            <span>
+              <Bottle entry={main} testId={test.id} size="s" />
+              <span className="door-plan-name">{main.name}</span>
+            </span>
+            {bonus()}
+          </span>
+          {peeked && (
+            <span className="door-peeked">
+              <Eye size={14} aria-hidden="true" />
+              <span className="sr-only">Tjuvtittet</span>
+            </span>
+          )}
+        </a>
+      )
+    }
+
+    const row = standing(main)
+    // The sodas behind the door the viewer has not scored yet, ordinary soda first.
+    const missing = me ? day.entries.filter((entry) => seen(entry) && !scored(entry.id, me.id)) : []
+    const href = missing[0] && me ? sheet(missing[0], me.id) : links.day(test.id, day.date)
+    const mainMissing = missing.includes(main)
+    const value = (
+      <span className="door-value">
+        {mainMissing ? (
+          <span className="door-cue">Mangler deg</span>
+        ) : (
+          <>
+            <span className="sr-only">Snitt </span>
+            <ScoreBadge value={row?.average} color={main.color} />
+          </>
+        )}
+        {bonus(missing.some((entry) => entry !== main))}
+      </span>
+    )
+    const first = row?.rank === 1 && <RankMedal rank={1} />
+    const [shortName, restName] = splitName(main)
+
+    if (isToday)
+      return (
+        <a
+          className="cell door today"
+          data-ribbon={ribbon(main.color)}
+          href={href}
+          title={main.name}
+          aria-current="date"
+        >
+          <span className="door-top">
+            {numeral}
+            <span className="door-flag">I dag</span>
+          </span>
+          <span className="door-mid">
+            {!mainMissing && first}
+            {value}
+          </span>
+          <span className="door-today-name">
+            {shortName} {restName && <span>{restName}</span>}
+          </span>
+        </a>
+      )
+
+    const table = roundTable(test, main.id)
+    const done = table.filter((r) => r.score).length
+    return (
+      <a className="cell door opened" data-pastel={pastel(index)} href={href} title={main.name}>
+        <span className="door-top">
+          <DoorTab n={day.door} />
+          {date}
+          {table.length > 0 &&
+            (done === table.length ? (
+              <span className="door-state all">
+                <Check size={14} strokeWidth={3} aria-hidden="true" />
+                <span className="sr-only">Alle har gitt poeng</span>
+              </span>
+            ) : (
+              <span className="door-state">
+                {done}/{table.length}
+                <span className="sr-only"> har gitt poeng</span>
+              </span>
+            ))}
+        </span>
+        <span className="door-mid">
+          <span className="door-portrait">
+            <Bottle entry={main} testId={test.id} />
+            {first}
+          </span>
+          {value}
+        </span>
+        <NamePlate name={main} />
+      </a>
+    )
+  }
+
+  function people(entry: Entry) {
+    const table = roundTable(test, entry.id)
+    if (!table.length) return null
+    const done = table.filter((row) => row.score).length
+    const mineFirst = [...table].sort(
+      (a, b) => Number(b.participant.id === me?.id) - Number(a.participant.id === me?.id),
+    )
+    return (
+      <div className="today-table">
+        <div className="row spread">
+          <h3>Rundt bordet</h3>
+          <span className="muted small">
+            {done} av {table.length} har gitt poeng
+          </span>
+        </div>
+        <ul className="today-people">
+          {mineFirst.map(({ participant, score }) => {
+            const chip = (
+              <PersonChip
+                name={participant.name}
+                userId={participant.userId}
+                value={score && points(scoreAverage(score))}
+              />
+            )
+            return (
+              <li key={participant.id}>
+                {p.canScoreAll || participant.id === me?.id ? (
+                  <a href={sheet(entry, participant.id)}>
+                    {chip}
+                    <span className="sr-only">, {score ? 'endre poeng' : 'gi poeng'}</span>
+                  </a>
+                ) : (
+                  chip
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    )
+  }
+
+  function todayPanel() {
+    if (status === 'ended') {
+      const winner = standings[0]
+      const entry = winner && test.entries.find((e) => e.id === winner.entryId)
+      if (!entry)
+        return (
+          <div className="empty">
+            <Bottle entry={{ color: '' }} size="l" />
+            <h2 id="today-title">Kalenderen er avsluttet</h2>
+            <p className="empty-text">Ingen av brusene fikk poeng, så det ble ingen vinner.</p>
+          </div>
+        )
+      return (
+        <>
+          <div className="today-head">
+            <span className="cell today-portrait" data-pastel="butter">
+              <Bottle entry={entry} testId={test.id} size="l" />
+            </span>
+            <div className="today-title">
+              <h2 id="today-title">
+                <a href={links.day(test.id, entry.date)}>{entry.name}</a>
+              </h2>
+              <p className="today-when">
+                <RankMedal rank={1} />
+                Vinner av kalenderen
+              </p>
+              <SodaMeta entry={entry} />
+            </div>
+          </div>
+          <p className="today-score">
+            <ScoreBadge value={winner.average} color={entry.color} />
+            <span>
+              poeng i snitt fra {count(winner.count, 'vurdering', 'vurderinger')}
+            </span>
+          </p>
+          <a className="button secondary wide" href={links.results(test.id)}>
+            Se alle resultatene
+          </a>
+        </>
+      )
+    }
+
+    if (status === 'planned') {
+      const first = list.find((day) => day.entries.length)?.date ?? test.startDate
+      const wait = Math.round((Date.parse(first) - Date.parse(today)) / 86_400_000)
+      const planned = list.filter((day) => day.entries.length).length
+      const steps = [
+        {
+          href: links.setup(test.id),
+          title: 'Bruser',
+          text: `${planned} av ${list.length} luker har brus`,
+          done: planned === list.length,
+        },
+        {
+          href: links.setup(test.id, 'deltakere'),
+          title: 'Deltakere',
+          text: count(test.participants.length, 'deltaker', 'deltakere') + ' rundt bordet',
+          done: test.participants.length > 1,
+        },
+      ]
+      return (
+        <>
+          <div className="empty">
+            <Bottle entry={{ color: 'Rød' }} size="l" />
+            <h2 id="today-title">Første luke åpner {longDate(first)}</h2>
+            <p className="empty-text">
+              {wait === 1 ? 'Det er i morgen. ' : `Det er om ${wait} dager. `}
+              {manage
+                ? 'Gjør kalenderen klar før bordet samles.'
+                : 'Da åpner én luke hver dag, og alle rundt bordet gir poeng til brusen bak den.'}
+              {!manage && test.reveal === 'peek' && ' Trykk på en lukket luke hvis du vil tjuvtitte.'}
+            </p>
+          </div>
+          {manage && (
+            <ul className="checklist">
+              {steps.map((step) => (
+                <li key={step.title}>
+                  <a href={step.href}>
+                    {step.done ? (
+                      <CircleCheck className="check-done" size={22} aria-hidden="true" />
+                    ) : (
+                      <Circle className="check-open" size={22} aria-hidden="true" />
+                    )}
+                    <span>
+                      <b>{step.title}</b>
+                      <small>
+                        {step.text}
+                        <span className="sr-only">{step.done ? ', klart' : ', gjenstår'}</span>
+                      </small>
+                    </span>
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )
+    }
+
+    const index = list.findIndex((day) => day.date === today)
+    const day = list[index]
+    const [main, ...extras] = day.entries
+    if (!main) {
+      const next = list.find((d) => d.date > today && d.entries.length)
+      const none = !test.entries.length
+      return (
+        <div className="empty">
+          <Bottle entry={{ color: '' }} size="l" />
+          <h2 id="today-title">{none ? 'Ingen bruser ennå' : 'Ingen brus i dag'}</h2>
+          <p className="empty-text">
+            {none
+              ? manage
+                ? 'Legg inn én brus per luke. Du kan lime inn en hel liste på én gang.'
+                : 'Testlederen har ikke lagt inn bruser ennå. Lukene fylles når kalenderen er klar.'
+              : next
+                ? `Neste luke åpner ${longDate(next.date)}.`
+                : 'Det er ikke flere bruser i kalenderen.'}
+          </p>
+          {manage && (
+            <a className="button" href={links.setup(test.id, 'bruser', today)}>
+              <Plus size={18} aria-hidden="true" />
+              Legg inn brus
+            </a>
+          )}
+        </div>
+      )
+    }
+
+    const row = standing(main)
+    const actions = scoreLinks(main)
+    const table = roundTable(test, main.id)
+    const mine = table.find((r) => r.participant.id === me?.id)
+    return (
+      <>
+        <div className="today-head">
+          <span className="cell today-portrait" data-pastel={pastel(index)}>
+            <Bottle entry={main} testId={test.id} size="l" />
+          </span>
+          <div className="today-title">
+            <h2 id="today-title">
+              <a href={links.day(test.id, today)}>{main.name}</a>
+            </h2>
+            <p className="today-when">
+              <DoorTab n={day.door} /> I dag,{' '}
+              {dateLabel(today, { day: 'numeric', month: 'long' }).replace(' ', ' ')}
+            </p>
+            <SodaMeta entry={main} />
+          </div>
+        </div>
+        {row && (!mine || mine.score) && (
+          <p className="today-score">
+            <ScoreBadge value={row.average} color={main.color} />
+            <span>
+              {table.every((r) => r.score) ? 'i snitt' : 'i snitt så langt'}
+              {mine?.score && ` · du ga ${points(scoreAverage(mine.score))}`}
+            </span>
+          </p>
+        )}
+        {actions.length > 0 ? (
+          <div className="today-actions">
+            {actions.map((action) => (
+              <a
+                key={action.label}
+                className={cls('button', !action.primary && 'secondary')}
+                href={action.href}
+              >
+                {action.label}
+              </a>
+            ))}
+          </div>
+        ) : (
+          <a className="button secondary wide" href={links.day(test.id, today)}>
+            Åpne luken
+          </a>
+        )}
+        {people(main)}
+        {extras.length > 0 && (
+          <ul className="today-bonus">
+            {extras.map((entry) => {
+              const [action] = scoreLinks(entry)
+              return (
+                <li key={entry.id}>
+                  <Bottle entry={entry} testId={test.id} size="s" />
+                  <a className="today-bonus-name" href={links.day(test.id, today)}>
+                    <b>{entry.name}</b>
+                    <small>Bonusbrus</small>
+                  </a>
+                  {action ? (
+                    <a
+                      className={cls('button compact', !action.primary && 'secondary')}
+                      href={action.href}
+                    >
+                      {action.label}
+                      <span className="sr-only"> til {entry.name}</span>
+                    </a>
+                  ) : (
+                    <ScoreBadge value={standing(entry)?.average} color={entry.color} small />
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <div className="cal">
+      <section className="card cal-today" aria-labelledby="today-title">
+        {todayPanel()}
+      </section>
+
+      <section className="cal-doors" aria-labelledby="doors-title">
+        <h2 className="sr-only" id="doors-title">
+          Luker
+        </h2>
+        {p.canManage && (
+          <div className="doors-bar">
+            <button
+              type="button"
+              className="button secondary compact preview-toggle"
+              aria-pressed={preview}
+              onClick={() => {
+                setPreview(!preview)
+                setAsking(null)
+              }}
+            >
+              <Eye size={16} aria-hidden="true" />
+              Vis som deltaker
+            </button>
+            <p className="muted small" role="status">
+              {preview && previewNotes[test.reveal]}
+            </p>
+          </div>
+        )}
+        {!test.participants.length && (
+          <p className="banner">
+            <span>
+              Ingen deltakere ennå.{' '}
+              {manage
+                ? 'Legg til dem som skal smake, med konto eller bare navn, så kan bordet gi poeng.'
+                : 'Når testlederen har lagt til dem som skal smake, kan bordet gi poeng.'}
+            </span>
+            {manage && (
+              <a className="link" href={links.setup(test.id, 'deltakere')}>
+                Legg til deltakere
+              </a>
+            )}
+          </p>
+        )}
+        <ol className="doors" ref={grid}>
+          {list.map((day, index) => (
+            <li key={day.date} data-date={day.date}>
+              {door(day, index)}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="card cal-standings" aria-labelledby="standings-title">
+        <h2 id="standings-title">{status === 'ended' ? 'Sluttstillingen' : 'Stillingen'}</h2>
+        {standings.length ? (
+          <>
+            <ol className="standing">
+              {standings.slice(0, 3).map((row) => {
+                const entry = test.entries.find((e) => e.id === row.entryId)!
+                return (
+                  <li key={row.entryId}>
+                    <RankMedal rank={row.rank} />
+                    <Bottle entry={entry} testId={test.id} />
+                    <a href={links.day(test.id, entry.date)}>{row.name}</a>
+                    <b className="num">{points(row.average)}</b>
+                  </li>
+                )
+              })}
+            </ol>
+            <a className="link" href={links.results(test.id)}>
+              Alle resultater
+            </a>
+          </>
+        ) : (
+          <p className="muted">
+            Stillingen kommer når den første brusen har fått poeng. Da ser du de tre beste her.
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}

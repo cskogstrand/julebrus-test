@@ -1,0 +1,820 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  Eye,
+  Minus,
+  Pencil,
+  Plus,
+  X,
+} from 'lucide-react'
+import type { Entry, Participant, Score } from '../../shared/types'
+import { count, criteria, longDate, points } from '../format'
+import {
+  avatarSrc,
+  days,
+  isVisible,
+  links,
+  pastel,
+  ranking,
+  roundTable,
+  scoreAverage,
+} from '../model'
+import type { Day as Door, Standing, TestPageProps } from '../model'
+import {
+  Avatar,
+  Bottle,
+  Button,
+  DoorTab,
+  ErrorNote,
+  Field,
+  ScoreBadge,
+  SodaMeta,
+  cls,
+  useRequest,
+} from '../ui'
+import './day.css'
+
+type Criterion = (typeof criteria)[number][0]
+
+// What a person has entered on their sheet. Kept per person while the scoring view is open,
+// so switching scorer and coming back loses nothing.
+interface Draft {
+  values: Record<Criterion, number | null>
+  positive: string
+  negative: string
+}
+
+const decimal = (n: number) => n.toLocaleString('nb-NO', { maximumFractionDigits: 2 })
+const mineFirst = (test: TestPageProps['test'], entryId: string, meId?: string) =>
+  roundTable(test, entryId).sort(
+    (a, b) => Number(b.participant.id === meId) - Number(a.participant.id === meId),
+  )
+
+function Sheet({
+  p,
+  person,
+  existing,
+  next,
+  scorers,
+  draft,
+  onDraft,
+  onClose,
+  onSave,
+}: {
+  p: TestPageProps
+  person: Participant
+  existing?: Score
+  // The next person still waiting, when the viewer may score for them.
+  next?: Participant
+  scorers?: ReactNode
+  draft?: Draft
+  // Called with every change, and with null once the sheet is saved.
+  onDraft: (draft: Draft | null) => void
+  onClose: () => void
+  onSave: (score: Omit<Score, 'entryId' | 'participantId'>, next?: Participant) => Promise<void>
+}) {
+  const [state, setState] = useState<Draft>(
+    () =>
+      draft ?? {
+        values: {
+          taste: existing?.taste ?? null,
+          texture: existing?.texture ?? null,
+          christmas: existing?.christmas ?? null,
+        },
+        positive: existing?.positive ?? '',
+        negative: existing?.negative ?? '',
+      },
+  )
+  const [hadNotes] = useState(() => !!(state.positive || state.negative))
+  const [checked, setChecked] = useState(false)
+  const [plain, setPlain] = useState(false)
+  const { busy, error, run } = useRequest()
+  const id = useId()
+
+  function change(patch: Partial<Draft>) {
+    const draft = { ...state, ...patch }
+    setState(draft)
+    onDraft(draft)
+  }
+  const set = (key: Criterion, value: number) =>
+    change({ values: { ...state.values, [key]: value } })
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const stay = (event.nativeEvent as SubmitEvent).submitter?.dataset.stay === 'true'
+    const { taste, texture, christmas } = state.values
+    if (taste == null || texture == null || christmas == null) {
+      setChecked(true)
+      const missing = criteria.find(([key]) => state.values[key] == null)!
+      event.currentTarget.querySelector<HTMLElement>(`input[name="${id + missing[0]}"]`)?.focus()
+      return
+    }
+    setPlain(stay)
+    void run(async () => {
+      await onSave(
+        {
+          taste,
+          texture,
+          christmas,
+          positive: state.positive.trim(),
+          negative: state.negative.trim(),
+        },
+        stay ? undefined : next,
+      )
+    })
+  }
+
+  return (
+    <form className="card sheet" noValidate onSubmit={submit}>
+      <div className="sheet-head">
+        <h2 className="sheet-title" tabIndex={-1}>
+          {person.name} gir poeng
+        </h2>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Lukk uten å lagre"
+          disabled={busy}
+          onClick={onClose}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+      {scorers}
+      {criteria.map(([key, label]) => {
+        const value = state.values[key]
+        const whole = value == null ? null : Math.floor(value)
+        const half = value != null && value - Math.floor(value) === 0.5
+        const missing = checked && value == null
+        return (
+          <div className="criterion" key={key}>
+            <div className="criterion-head">
+              <span id={id + key}>{label}</span>
+              <b className="criterion-value">{value == null ? '–' : decimal(value)}</b>
+            </div>
+            <div className="pad">
+              <div
+                className="pad-numbers"
+                role="radiogroup"
+                aria-labelledby={id + key}
+                aria-describedby={missing ? id + key + 'error' : undefined}
+              >
+                {Array.from({ length: 11 }, (_, n) => (
+                  <label key={n}>
+                    {/* A tap on the chosen number clears a half point; arrow keys arrive as change. */}
+                    <input
+                      type="radio"
+                      name={id + key}
+                      checked={whole === n}
+                      onChange={() => set(key, n)}
+                      onClick={() => value !== n && set(key, n)}
+                    />
+                    {n}
+                  </label>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="pad-half"
+                aria-pressed={half}
+                aria-label={'½ poeng, ' + label}
+                disabled={whole == null || whole === 10}
+                onClick={() => whole != null && set(key, half ? whole : whole + 0.5)}
+              >
+                ½
+              </button>
+            </div>
+            {missing && (
+              <p className="field-error" id={id + key + 'error'}>
+                <CircleAlert size={14} aria-hidden="true" />
+                Velg et tall fra 0 til 10.
+              </p>
+            )}
+          </div>
+        )
+      })}
+      <details className="sheet-notes" open={hadNotes || undefined}>
+        <summary>
+          {hadNotes ? 'Notat' : 'Legg til notat'}
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        <div className="stack">
+          <Field label="Hva likte du?">
+            <textarea
+              rows={2}
+              maxLength={1500}
+              value={state.positive}
+              onChange={(event) => change({ positive: event.currentTarget.value })}
+            />
+          </Field>
+          <Field label="Hva trakk ned?">
+            <textarea
+              rows={2}
+              maxLength={1500}
+              value={state.negative}
+              onChange={(event) => change({ negative: event.currentTarget.value })}
+            />
+          </Field>
+        </div>
+      </details>
+      <div className="sheet-actions">
+        <ErrorNote>{error && error + ' Poengene står her fortsatt.'}</ErrorNote>
+        <Button type="submit" className="wide" busy={busy && !plain && 'Lagrer …'} disabled={busy}>
+          {next ? 'Lagre og neste: ' + next.name : 'Lagre'}
+        </Button>
+      </div>
+      {next && (
+        <Button
+          type="submit"
+          variant="quiet"
+          className="wide"
+          data-stay="true"
+          busy={busy && plain && 'Lagrer …'}
+          disabled={busy}
+        >
+          Lagre uten å gå videre
+        </Button>
+      )}
+    </form>
+  )
+}
+
+// The page while a score sheet is open: the soda, who is scoring, the three pads and the save button.
+function Scoring({
+  p,
+  door,
+  entry,
+  person,
+  draftOf,
+  onDraft,
+  onShow,
+  onClose,
+  onSaved,
+}: {
+  p: TestPageProps
+  door: Door
+  entry: Entry
+  person: Participant
+  draftOf: (personId: string) => Draft | undefined
+  onDraft: (personId: string, draft: Draft | null) => void
+  onShow: (person: Participant) => void
+  onClose: () => void
+  onSaved: (person: Participant, next?: Participant) => void
+}) {
+  const { test, me } = p
+  const table = mineFirst(test, entry.id, me?.id)
+  const at = table.findIndex((row) => row.participant.id === person.id)
+  // Pass the phone on: the next person down the list who is still waiting, wrapping round.
+  const next = p.canScoreAll
+    ? [...table.slice(at + 1), ...table.slice(0, at)].find((row) => !row.score)?.participant
+    : undefined
+  const value = (score?: Score) => (score ? points(scoreAverage(score)) : undefined)
+
+  return (
+    <div className="scoring">
+      <div className="scoring-top">
+        <div className="scoring-head">
+          <Bottle entry={entry} testId={test.id} />
+          <div>
+            <h1>{entry.name}</h1>
+            <p className="scoring-facts">
+              <span>Luke {door.door}</span>
+              {entry.date === p.today && <span>I dag</span>}
+              {entry.bonus && <span>Bonusbrus</span>}
+              <SodaMeta entry={entry} />
+            </p>
+          </div>
+        </div>
+        <Sheet
+          key={person.id}
+          p={p}
+          person={person}
+          existing={table[at]?.score}
+          next={next}
+          draft={draftOf(person.id)}
+          onDraft={(draft) => onDraft(person.id, draft)}
+          onClose={onClose}
+          onSave={async (score, to) => {
+            await p.saveScore({ ...score, entryId: entry.id, participantId: person.id })
+            onDraft(person.id, null)
+            onSaved(person, to)
+          }}
+          scorers={
+            p.canScoreAll &&
+            table.length > 1 && (
+              <div className="scorers" role="group" aria-label="Hvem gir poeng?">
+                {[...table.filter((row) => !row.score), ...table.filter((row) => row.score)].map(
+                  ({ participant, score }) => (
+                    <button
+                      key={participant.id}
+                      type="button"
+                      className={cls('scorer', score && 'done')}
+                      aria-pressed={participant.id === person.id}
+                      onClick={() => onShow(participant)}
+                    >
+                      {avatarSrc(participant.userId) && (
+                        <Avatar name={participant.name} userId={participant.userId} />
+                      )}
+                      {participant.name}
+                      {score ? (
+                        <>
+                          <span className="num">{value(score)}</span>
+                          <Check size={14} strokeWidth={3} aria-hidden="true" />
+                        </>
+                      ) : (
+                        <span className="sr-only">, venter</span>
+                      )}
+                    </button>
+                  ),
+                )}
+              </div>
+            )
+          }
+        />
+      </div>
+
+      <section className="table-now" aria-labelledby="table-now">
+        <h2 id="table-now">Rundt bordet</h2>
+        <ul>
+          {table.map(({ participant, score }) => {
+            const line = (
+              <>
+                <span>{participant.name}</span>
+                <span className={score ? 'num' : 'muted'}>{value(score) ?? 'venter'}</span>
+              </>
+            )
+            const current = participant.id === person.id
+            return (
+              <li key={participant.id}>
+                {p.canScoreAll && !current ? (
+                  <button type="button" onClick={() => onShow(participant)}>
+                    {line}
+                    <span className="sr-only">, gi poeng for {participant.name}</span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <div aria-current={current || undefined}>{line}</div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </div>
+  )
+}
+
+function Soda({
+  p,
+  door,
+  index,
+  entry,
+  first,
+  standing,
+  ranked,
+  finished,
+  onShow,
+}: {
+  p: TestPageProps
+  door: Door
+  index: number
+  entry: Entry
+  // The first soda on the page carries the h1, the door and the date.
+  first: boolean
+  standing?: Standing & { shared: boolean }
+  // How many sodas have a place in the standings.
+  ranked: number
+  finished: boolean
+  onShow: (person: Participant) => void
+}) {
+  const { test, me, today } = p
+  const id = useId()
+  const Name = first ? 'h1' : 'h2'
+  const Sub = first ? 'h2' : 'h3'
+  const future = entry.date > today
+  const mayScore = !future || p.canManage
+  const table = mineFirst(test, entry.id, me?.id)
+  const done = table.filter((row) => row.score).length
+  const complete = table.length > 0 && done === table.length
+
+  return (
+    <section className="soda" aria-labelledby={id}>
+      <div className="soda-head">
+        <span className="cell soda-portrait" data-pastel={pastel(index)}>
+          <Bottle entry={entry} testId={test.id} size="l" />
+        </span>
+        <div className="soda-title">
+          <Name id={id}>{entry.name}</Name>
+          {(first || entry.bonus) && (
+            <p className="soda-when">
+              {first && (
+                <>
+                  <DoorTab n={door.door} />
+                  <span className="cap">{longDate(entry.date)}</span>
+                  {entry.date === today && <span className="chip solid">I dag</span>}
+                </>
+              )}
+              {entry.bonus && <span className="chip plain">Bonusbrus</span>}
+            </p>
+          )}
+          <SodaMeta entry={entry} />
+          {p.canManage && (
+            <a
+              className="button secondary compact"
+              href={links.setup(test.id, 'bruser', entry.date)}
+            >
+              <Pencil size={14} aria-hidden="true" />
+              Rediger brus
+            </a>
+          )}
+        </div>
+        {standing && (
+          <div
+            className={cls('soda-result', complete && 'complete', finished && 'settle')}
+            id={'resultat-' + entry.id}
+            tabIndex={-1}
+          >
+            <span className="sr-only">Snitt </span>
+            <ScoreBadge value={standing.average} color={entry.color} />
+            <p>
+              <b>
+                {standing.shared && 'Delt '}
+                {standing.rank}. plass
+              </b>{' '}
+              av {count(ranked, 'brus', 'bruser')}
+              <span className="soda-result-state">
+                {complete ? (
+                  <>
+                    <Check size={16} strokeWidth={3} aria-hidden="true" />
+                    Alle har gitt poeng
+                  </>
+                ) : (
+                  `${done} av ${table.length} har gitt poeng`
+                )}
+              </span>
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="round">
+        <Sub>Rundt bordet</Sub>
+        {table.length ? (
+          <div className="round-list">
+            <div className="round-cols" aria-hidden="true">
+              <span>Deltaker</span>
+              {criteria.map(([key, label]) => (
+                <span key={key}>{label}</span>
+              ))}
+              <span>Poeng</span>
+            </div>
+            <ul>
+              {table.map(({ participant, score }) => {
+                const mine = participant.id === me?.id
+                return (
+                  <li key={participant.id} className="who" data-person={participant.id}>
+                    <div className="who-line">
+                      <span className="who-id">
+                        <Avatar name={participant.name} userId={participant.userId} />
+                        <b>{participant.name}</b>
+                        {mine && <span className="chip plain">deg</span>}
+                      </span>
+                      {score ? (
+                        <>
+                          <span className="who-crits">
+                            {criteria.map(([key, label]) => (
+                              <span className="crit" key={key}>
+                                <span className="crit-label">{label} </span>
+                                <b>{decimal(score[key])}</b>
+                              </span>
+                            ))}
+                          </span>
+                          <span className="who-avg">
+                            <span className="sr-only">Poeng </span>
+                            <ScoreBadge value={scoreAverage(score)} color={entry.color} small />
+                          </span>
+                        </>
+                      ) : (
+                        !(mayScore && (p.canScoreAll || mine)) && (
+                          <span className="who-wait">Venter</span>
+                        )
+                      )}
+                      {mayScore && (p.canScoreAll || mine) && (
+                        <Button
+                          variant={score || !mine ? 'secondary' : undefined}
+                          compact
+                          className="who-act"
+                          onClick={() => onShow(participant)}
+                        >
+                          {score ? 'Endre' : 'Gi poeng'}
+                          <span className="sr-only"> for {participant.name}</span>
+                        </Button>
+                      )}
+                    </div>
+                    {score && (score.positive || score.negative) && (
+                      <ul className="notes">
+                        {score.positive && (
+                          <li className="note plus">
+                            <Plus size={14} strokeWidth={3} aria-hidden="true" />
+                            <span>
+                              <span className="sr-only">Likte: </span>
+                              {score.positive}
+                            </span>
+                          </li>
+                        )}
+                        {score.negative && (
+                          <li className="note minus">
+                            <Minus size={14} strokeWidth={3} aria-hidden="true" />
+                            <span>
+                              <span className="sr-only">Trakk ned: </span>
+                              {score.negative}
+                            </span>
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ) : (
+          <p className="banner">
+            <span>
+              Ingen rundt bordet ennå.{' '}
+              {p.canManage
+                ? 'Legg til dem som skal smake, med konto eller bare navn, så kan dere gi poeng.'
+                : 'Når testlederen har lagt til dem som skal smake, kan dere gi poeng her.'}
+            </span>
+            {p.canManage && (
+              <a className="link" href={links.setup(test.id, 'deltakere')}>
+                Legg til deltakere
+              </a>
+            )}
+          </p>
+        )}
+        {mayScore && !me && !p.canScoreAll && table.length > 0 && (
+          <p className="muted small">
+            Du er ikke deltaker i denne kalenderen. Be testlederen legge deg til, så kan du gi poeng.
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export default function Day(p: TestPageProps) {
+  const { test, today, me, guardLeave } = p
+  const date = p.route.date ?? ''
+  const query = p.route.query
+  const list = days(test)
+  const index = list.findIndex((day) => day.date === date)
+  const door = list[index] as Door | undefined
+  const seen = (entry: Entry) => isVisible(test, entry, p.canManage, today)
+  const visible = door ? door.entries.filter(seen) : []
+  const closed = door ? door.entries.length - visible.length : 0
+  const standings = ranking(test, p.canManage, today)
+  const [finished, setFinished] = useState<string | null>(null)
+  const page = useRef<HTMLDivElement>(null)
+  // Unsaved sheets, by "entry/participant".
+  const drafts = useRef(new Map<string, Draft>())
+
+  // The open score sheet lives in the query: ?poeng= is the viewer's own, ?poeng=<participant>&brus=<entry> a named one.
+  let open: { entry: Entry; person: Participant } | undefined
+  if ('poeng' in query) {
+    const scorable = visible.filter((entry) => entry.date <= today || p.canManage)
+    const who = (entry: Entry) =>
+      query.poeng
+        ? test.participants.find((person) => person.id === query.poeng)
+        : (me ??
+          (p.canScoreAll ? roundTable(test, entry.id).find((row) => !row.score) : undefined)
+            ?.participant)
+    const unscored = (entry: Entry) => {
+      const person = who(entry)
+      return !!person && !test.scores.some((s) => s.entryId === entry.id && s.participantId === person.id)
+    }
+    const entry =
+      scorable.find((e) => e.id === query.brus) ?? scorable.find(unscored) ?? scorable[0]
+    const person = entry && who(entry)
+    if (entry && person && (p.canScoreAll || person.id === me?.id)) open = { entry, person }
+  }
+  const openKey = open ? open.entry.id + '/' + open.person.id : ''
+  const lastKey = useRef('')
+
+  useEffect(() => {
+    const root = page.current
+    if (openKey) {
+      root?.querySelector<HTMLElement>('.sheet-title')?.focus({ preventScroll: true })
+      root?.querySelector('.scoring-top')?.scrollIntoView({ block: 'nearest' })
+    } else if (lastKey.current) {
+      // The sheet closed: back to the row it was opened from.
+      const [entryId, personId] = lastKey.current.split('/')
+      const row = root?.querySelector(`[data-entry="${entryId}"] [data-person="${personId}"]`)
+      row?.querySelector<HTMLElement>('.who-act')?.focus({ preventScroll: true })
+      row?.scrollIntoView({ block: 'center' })
+    }
+    lastKey.current = openKey
+  }, [openKey])
+
+  useEffect(() => {
+    if (!finished) return
+    const result = document.getElementById('resultat-' + finished)
+    result?.focus({ preventScroll: true })
+    result?.scrollIntoView({ block: 'center' })
+  }, [finished])
+
+  useEffect(() => () => guardLeave(null), [guardLeave])
+
+  function show(entry?: Entry, person?: Participant) {
+    setFinished(null)
+    p.go(
+      links.day(test.id, date, entry && person && { entryId: entry.id, participantId: person.id }),
+      true,
+    )
+  }
+  function saved(entry: Entry, person: Participant, next?: Participant) {
+    const others = roundTable(test, entry.id).filter((row) => row.participant.id !== person.id)
+    const last = !next && others.every((row) => row.score)
+    p.notify(`Poengene fra ${person.name} er lagret.` + (last ? ' Alle har gitt poeng.' : ''))
+    show(entry, next)
+    if (last) setFinished(entry.id)
+  }
+
+  if (!door)
+    return (
+      <div className="day">
+        <a className="back-link" href={links.test(test.id)}>
+          <ArrowLeft size={18} aria-hidden="true" />
+          Kalender
+        </a>
+        <div className="empty">
+          <Bottle entry={{ color: '' }} size="l" />
+          <h1>Fant ikke luken</h1>
+          <p className="empty-text">
+            Datoen ligger utenfor kalenderen. Velg en luke fra kalenderen i stedet.
+          </p>
+          <a className="button" href={links.test(test.id)}>
+            Til kalenderen
+          </a>
+        </div>
+      </div>
+    )
+
+  if (open) {
+    const { entry, person } = open
+    const prefix = entry.id + '/'
+    return (
+      <div ref={page}>
+        <Scoring
+          p={p}
+          door={door}
+          entry={entry}
+          person={person}
+          draftOf={(personId) => drafts.current.get(prefix + personId)}
+          onDraft={(personId, draft) => {
+            if (draft) drafts.current.set(prefix + personId, draft)
+            else drafts.current.delete(prefix + personId)
+            guardLeave(drafts.current.size ? 'Poengene er ikke lagret ennå.' : null)
+          }}
+          onShow={(to) => show(entry, to)}
+          onClose={() => {
+            drafts.current.clear()
+            guardLeave(null)
+            show()
+          }}
+          onSaved={(from, next) => saved(entry, from, next)}
+        />
+      </div>
+    )
+  }
+
+  const neighbour = (step: 1 | -1) => {
+    for (let i = index + step; list[i]; i += step) if (list[i].entries.some(seen)) return list[i]
+  }
+  const previous = neighbour(-1)
+  const following = neighbour(1)
+  const peekable = test.reveal === 'peek' && door.entries.some((entry) => !entry.hidden && !seen(entry))
+
+  return (
+    <div className="day" ref={page}>
+      <a className="back-link" href={links.test(test.id)}>
+        <ArrowLeft size={18} aria-hidden="true" />
+        Kalender
+      </a>
+
+      {date > today && visible.length > 0 && (
+        <p className="banner">
+          <span>
+            Luken åpner {longDate(date)}.{' '}
+            {p.canManage && test.reveal === 'hidden'
+              ? 'Deltakerne ser ikke hva som ligger bak den før da.'
+              : 'Da gir bordet poeng.'}
+          </span>
+        </p>
+      )}
+
+      {visible.map((entry, i) => {
+        const row = standings.find((s) => s.entryId === entry.id)
+        return (
+          <div key={entry.id} data-entry={entry.id}>
+            <Soda
+              p={p}
+              door={door}
+              index={index}
+              entry={entry}
+              first={i === 0}
+              standing={
+                row && { ...row, shared: standings.filter((s) => s.rank === row.rank).length > 1 }
+              }
+              ranked={standings.length}
+              finished={finished === entry.id}
+              onShow={(person) => show(entry, person)}
+            />
+          </div>
+        )
+      })}
+
+      {!door.entries.length && (
+        <div className="empty">
+          <span className="closed-door blank">{door.door}</span>
+          <h1>Ingen brus i luke {door.door}</h1>
+          <p className="empty-text">
+            <span className="cap">{longDate(date)}</span> står tom.{' '}
+            {p.canManage
+              ? 'Legg inn en brus, så dukker den opp her.'
+              : 'Testlederen har ikke lagt inn noen brus denne dagen.'}
+          </p>
+          {p.canManage && (
+            <a className="button" href={links.setup(test.id, 'bruser', date)}>
+              <Plus size={18} aria-hidden="true" />
+              Legg inn brus
+            </a>
+          )}
+        </div>
+      )}
+
+      {closed > 0 &&
+        (visible.length ? (
+          <p className="banner">
+            <span>
+              {closed === 1 ? 'Én bonusbrus' : closed + ' bonusbruser'} i luken er fortsatt lukket.
+            </span>
+            {peekable && (
+              <Button
+                variant="secondary"
+                compact
+                onClick={() => door.entries.forEach((entry) => p.peek(entry.id))}
+              >
+                Tjuvtitt
+              </Button>
+            )}
+          </p>
+        ) : (
+          <div className="empty">
+            <span className="closed-door">{door.door}</span>
+            <h1>Luken åpner {longDate(date)}</h1>
+            <p className="empty-text">
+              {peekable
+                ? 'Luken er lukket til dagen kommer, men du kan tjuvtitte hvis du ikke klarer å vente.'
+                : 'Hva som ligger bak luke ' +
+                  door.door +
+                  ', er hemmelig til dagen kommer. Da kan bordet smake og gi poeng.'}
+            </p>
+            {peekable && (
+              <Button onClick={() => door.entries.forEach((entry) => p.peek(entry.id))}>
+                <Eye size={18} aria-hidden="true" />
+                Tjuvtitt på luken
+              </Button>
+            )}
+          </div>
+        ))}
+
+      {(previous || following) && (
+        <nav className="day-nav" aria-label="Andre luker">
+          {previous && (
+            <a href={links.day(test.id, previous.date)}>
+              <ArrowLeft size={18} aria-hidden="true" />
+              <span className="sr-only">Forrige luke: </span>
+              <DoorTab n={previous.door} />
+              <span>{previous.entries.find(seen)!.name}</span>
+            </a>
+          )}
+          {following && (
+            <a className="day-next" href={links.day(test.id, following.date)}>
+              <span className="sr-only">Neste luke: </span>
+              <DoorTab n={following.door} />
+              <span>{following.entries.find(seen)!.name}</span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </a>
+          )}
+        </nav>
+      )}
+    </div>
+  )
+}

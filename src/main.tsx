@@ -1,174 +1,403 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  Activity,
   CalendarDays,
-  Check,
   ChevronDown,
-  ChevronRight,
   CircleAlert,
-  FlaskConical,
-  FolderClosed,
-  KeyRound,
-  LayoutDashboard,
-  ListOrdered,
-  LogIn,
-  LogOut,
-  Menu,
-  Plus,
-  Search,
-  Settings,
-  Shield,
+  CircleCheck,
+  CupSoda,
+  Search as SearchIcon,
+  Settings2,
+  SunMoon,
+  Trophy,
+  UserRound,
   Users,
   X,
 } from 'lucide-react'
-import type { AppState, Entry, Score, TasteTest } from '../shared/types'
-import { Forms, type FormAction } from './Forms'
-import { Dashboard, EntryDetails, ProfileChart, ResultTable } from './Dashboard'
-import { Explore } from './Explore'
-import { Admin } from './Admin'
-import { exampleTest } from './example'
-import { dateLabel, osloToday } from './format'
-import '@fontsource-variable/dm-sans/wght.css'
-import '@fontsource-variable/bricolage-grotesque/wght.css'
+import type { Activity, AppState, Score, SodaOptions, TasteTest, User } from '../shared/types'
+import { post } from './api'
+import { exampleProducts, exampleTest } from './example'
+import { count, dateLabel, osloToday, periodLabel } from './format'
+import {
+  canManage,
+  defaultSodaOptions,
+  doorNumber,
+  isVisible,
+  legacyHash,
+  links,
+  parseRoute,
+  peek,
+  progress,
+  ribbonCss,
+  setAvatars,
+  setSodaOptions,
+  testStatus,
+  viewerParticipant,
+} from './model'
+import type { PageProps, Route } from './model'
+import { Avatar, Button, Dialog } from './ui'
+import Auth from './pages/Auth'
+import Home from './pages/Home'
+import '@fontsource/m-plus-rounded-1c/latin-400.css'
+import '@fontsource/m-plus-rounded-1c/latin-500.css'
+import '@fontsource/m-plus-rounded-1c/latin-700.css'
+import '@fontsource/m-plus-rounded-1c/latin-800.css'
 import './style.css'
 
-const pages = {
-  Oversikt: { icon: LayoutDashboard, slug: 'oversikt', title: 'Testoversikt' },
-  Kalender: { icon: CalendarDays, slug: 'kalender', title: 'Smakskalender' },
-  Resultater: { icon: ListOrdered, slug: 'resultater', title: 'Resultater' },
-  Deltakere: { icon: Users, slug: 'deltakere', title: 'Deltakere' },
-  Aktivitetslogg: { icon: Activity, slug: 'logg', title: 'Aktivitetslogg' },
-  Tester: { icon: FolderClosed, slug: 'tester', title: 'Alle tester' },
-  Innstillinger: { icon: Settings, slug: 'innstillinger', title: 'Innstillinger' },
-  Administrasjon: { icon: Shield, slug: 'administrasjon', title: 'Administrasjon' },
-} as const
-type Page = keyof typeof pages
-const allPages = Object.keys(pages) as Page[]
+// Loaded on demand, so a page that fails to load never takes the rest of the app with it.
+const Calendar = lazy(() => import('./pages/Calendar'))
+const Day = lazy(() => import('./pages/Day'))
+const Results = lazy(() => import('./pages/Results'))
+const People = lazy(() => import('./pages/People'))
+const Setup = lazy(() => import('./pages/Setup'))
+const Account = lazy(() => import('./pages/Account'))
+const Admin = lazy(() => import('./pages/Admin'))
+const Sodas = lazy(() => import('./pages/Sodas'))
+
 const initialState: AppState = {
   user: null,
   tests: [],
   users: [],
   tokens: [],
   setupRequired: false,
+  options: defaultSodaOptions,
+  products: [],
+}
+
+// Makes the lists current for every lookup in model.ts and writes one ribbon rule per listed colour.
+function applySodaOptions(options: SodaOptions) {
+  setSodaOptions(options)
+  let style = document.getElementById('soda-ribbons')
+  if (!style) {
+    style = document.createElement('style')
+    style.id = 'soda-ribbons'
+    document.head.append(style)
+  }
+  const css = ribbonCss(options)
+  if (style.textContent !== css) style.textContent = css
+}
+
+const titles: Record<Route['page'], string> = {
+  entry: '',
+  home: 'Kalendere',
+  new: 'Ny kalender',
+  login: 'Logg inn',
+  account: 'Konto',
+  admin: 'Admin',
+  sodas: 'Bruser',
+  calendar: 'Kalender',
+  day: 'Luke',
+  results: 'Resultater',
+  people: 'Deltakere',
+  setup: 'Oppsett',
 }
 
 function readRoute() {
-  const [, slug, id] = location.hash.slice(1).split('/')
-  return { page: allPages.find((p) => pages[p].slug === slug) ?? ('Oversikt' as Page), id }
+  const current = legacyHash(location.hash)
+  if (current) history.replaceState(history.state, '', current)
+  return parseRoute(location.hash)
 }
-function nav(page: Page, id?: string) {
-  location.hash = '/' + pages[page].slug + (id ? '/' + encodeURIComponent(id) : '')
+
+// ---- Theme ----
+
+type Theme = 'auto' | 'light' | 'dark'
+const themeLabels: Record<Theme, string> = { auto: 'Auto', light: 'Lys', dark: 'Mørk' }
+
+function currentTheme(): Theme {
+  const theme = document.documentElement.dataset.theme
+  return theme === 'light' || theme === 'dark' ? theme : 'auto'
 }
-function Dialog({
-  title,
-  onClose,
-  children,
-  wide = false,
-}: {
-  title: string
-  onClose: () => void
-  children: ReactNode
-  wide?: boolean
-}) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current!
-    d.showModal()
-    return () => d.close()
-  }, [])
+
+function syncThemeColor() {
+  const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', surface)
+}
+
+function applyTheme(theme: Theme) {
+  if (theme === 'auto') delete document.documentElement.dataset.theme
+  else document.documentElement.dataset.theme = theme
+  try {
+    if (theme === 'auto') localStorage.removeItem('brusklubben.theme')
+    else localStorage.setItem('brusklubben.theme', theme)
+  } catch {
+    /* Without storage the choice lasts until the page is closed. */
+  }
+  syncThemeColor()
+}
+
+function ThemeSwitch() {
+  const [theme, setTheme] = useState(currentTheme)
   return (
-    <dialog
-      className={'dialog ' + (wide ? 'wide' : '')}
-      ref={ref}
-      aria-label={title}
-      onCancel={onClose}
-      onClick={(e) => {
-        if (e.target === ref.current) onClose()
-      }}
-    >
-      <div className="dialog-inside">
-        <div className="dialog-heading">
-          <strong>{title}</strong>
-          <button className="icon-button" aria-label="Lukk" onClick={onClose}>
-            <X />
-          </button>
-        </div>
-        {children}
+    <fieldset className="menu-group">
+      <legend>Utseende</legend>
+      <div className="segmented">
+        {(Object.keys(themeLabels) as Theme[]).map((value) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name="theme"
+              checked={theme === value}
+              onChange={() => {
+                applyTheme(value)
+                setTheme(value)
+              }}
+            />
+            {themeLabels[value]}
+          </label>
+        ))}
       </div>
-    </dialog>
+    </fieldset>
   )
 }
 
-function SearchBox({
+// ---- Shell parts ----
+
+function Menu({
+  label,
+  trigger,
+  children,
+}: {
+  label: string
+  trigger: ReactNode
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const close = () => setOpen(false)
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      root.current?.querySelector('button')?.focus()
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    window.addEventListener('hashchange', close)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+      window.removeEventListener('hashchange', close)
+    }
+  }, [open])
+  return (
+    <div className="menu" ref={root}>
+      <button
+        type="button"
+        className="menu-trigger"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {trigger}
+      </button>
+      {open && <div className="menu-panel">{children}</div>}
+    </div>
+  )
+}
+
+function TestHeader({
+  test,
+  route,
+  manage,
+  demo,
+  today,
+}: {
+  test: TasteTest
+  route: Route
+  manage: boolean
+  demo: boolean
+  today: string
+}) {
+  const { opened, total } = progress(test, today)
+  const tabs = [
+    { page: 'calendar', href: links.test(test.id), label: 'Kalender', icon: CalendarDays },
+    { page: 'results', href: links.results(test.id), label: 'Resultater', icon: Trophy },
+    { page: 'people', href: links.people(test.id), label: 'Deltakere', icon: Users },
+    ...(manage
+      ? [{ page: 'setup', href: links.setup(test.id), label: 'Oppsett', icon: Settings2 }]
+      : []),
+  ]
+  // The day page has its own h1 (the soda) and belongs to the calendar tab.
+  const onDay = route.page === 'day'
+  const Name = onDay ? 'p' : 'h1'
+  return (
+    <div className={onDay ? 'band on-day' : 'band'}>
+      <div className="container">
+        <div className="band-title">
+          <Name className="test-name">{test.name}</Name>
+          {demo && <span className="chip solid">Eksempel</span>}
+        </div>
+        <p className="band-meta">
+          <span>{periodLabel(test)}</span>
+          <span>{count(test.participants.length, 'deltaker', 'deltakere')}</span>
+          <span>
+            {opened} av {total} luker åpnet
+          </span>
+        </p>
+        <nav className="tabs" aria-label="Sider i kalenderen">
+          {tabs.map((tab) => (
+            <a
+              key={tab.page}
+              href={tab.href}
+              aria-current={
+                tab.page === route.page ? 'page' : onDay && tab.page === 'calendar' ? 'true' : undefined
+              }
+            >
+              <tab.icon aria-hidden="true" />
+              {tab.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+    </div>
+  )
+}
+
+const fold = (text: string) => text.toLocaleLowerCase('nb').trim()
+
+function Search({
   tests,
-  onOpen,
-  onTest,
-  onPeople,
+  user,
+  today,
   onClose,
 }: {
   tests: TasteTest[]
-  onOpen: (testId: string, e: Entry) => void
-  onTest: (id: string) => void
-  onPeople: (id: string, personId: string) => void
+  user: User | null
+  today: string
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
-  const normalize = (s: string) => s.toLocaleLowerCase('nb').trim()
-  const needle = normalize(query)
-  const items = tests
-    .flatMap((t) => [
-      { key: 't' + t.id, name: t.name, sub: 'Test', icon: FolderClosed, go: () => onTest(t.id) },
-      ...t.entries.map((e) => ({
-        key: t.id + e.id,
-        name: e.name,
-        sub: t.name + ' · ' + dateLabel(e.date),
-        icon: FlaskConical,
-        go: () => onOpen(t.id, e),
-      })),
-      ...t.participants.map((p) => ({
-        key: t.id + p.id,
-        name: p.name,
-        sub: 'Deltaker · ' + t.name,
-        icon: Users,
-        go: () => onPeople(t.id, p.id),
-      })),
-    ])
-    .filter((item) => normalize(item.name).includes(needle))
+  const needle = fold(query)
+  const hits = tests
+    .flatMap((test) => {
+      const manage = canManage(test, user)
+      return [
+        {
+          key: test.id,
+          calendar: true,
+          name: test.name,
+          sub: 'Kalender · ' + periodLabel(test, true),
+          href: links.test(test.id),
+          icon: CalendarDays,
+        },
+        ...test.entries
+          .filter((entry) => isVisible(test, entry, manage, today))
+          .map((entry) => ({
+            key: test.id + entry.id,
+            calendar: false,
+            name: entry.name,
+            sub: `Luke ${doorNumber(test, entry.date)} · ${dateLabel(entry.date)} · ${test.name}`,
+            href: links.day(test.id, entry.date),
+            icon: CupSoda,
+          })),
+        ...test.participants.map((person) => ({
+          key: test.id + person.id,
+          calendar: false,
+          name: person.name,
+          sub: 'Deltaker · ' + test.name,
+          href: links.people(test.id, person.id),
+          icon: UserRound,
+        })),
+      ]
+    })
+    .filter((hit) => (needle ? fold(hit.name).includes(needle) : hit.calendar))
+    .slice(0, 40)
+
+  function arrows(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('input, a')]
+    const next =
+      stops[stops.indexOf(document.activeElement as HTMLElement) + (event.key === 'ArrowDown' ? 1 : -1)]
+    if (!next) return
+    event.preventDefault()
+    next.focus()
+  }
+
   return (
-    <Dialog title="Søk" onClose={onClose}>
-      <label className="search-control">
-        <Search />
-        <input
-          aria-label="Søk på tvers av tester"
-          placeholder="Søk etter brus, tester og deltakere"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          autoFocus
-        />
-      </label>
-      <div className="search-results">
-        {items.map((i) => (
-          <button key={i.key} onClick={i.go}>
-            <i.icon size={18} />
-            <span>
-              <strong>{i.name}</strong>
-              <small>{i.sub}</small>
-            </span>
-            <ChevronRight size={16} />
-          </button>
-        ))}
-        {!items.length && <p className="empty">Ingen treff. Prøv et annet navn.</p>}
+    <Dialog title="Søk" onClose={onClose} className="search">
+      <div className="stack tight" onKeyDown={arrows}>
+        <form
+          className="search-field"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!hits[0]) return
+            onClose()
+            location.hash = hits[0].href
+          }}
+        >
+          <SearchIcon size={18} aria-hidden="true" />
+          <input
+            data-autofocus
+            type="search"
+            aria-label="Søk etter brus, kalendere og deltakere"
+            placeholder="Søk etter brus, kalendere og deltakere"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </form>
+        <ul className="search-results">
+          {hits.map((hit) => (
+            <li key={hit.key}>
+              <a href={hit.href} onClick={onClose}>
+                <hit.icon size={20} aria-hidden="true" />
+                <span>
+                  <b>{hit.name}</b>
+                  <small>{hit.sub}</small>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="muted small" role="status">
+          {needle && !hits.length && `Ingen treff på «${query.trim()}». Prøv et annet navn.`}
+        </p>
       </div>
     </Dialog>
   )
 }
 
-const demoStorageKey = 'brusklubben.demo.' + osloToday()
-function readDemo(): Score[] {
+function Loading() {
+  return (
+    <div className="stack" role="status">
+      <span className="sr-only">Henter kalenderen …</span>
+      <div className="skeleton title" />
+      <div className="skeleton block" />
+    </div>
+  )
+}
+
+class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="banner error" role="alert">
+        <CircleAlert size={18} aria-hidden="true" />
+        <span>Siden kunne ikke vises. Last den inn på nytt.</span>
+        <Button variant="secondary" compact onClick={() => location.reload()}>
+          Last inn på nytt
+        </Button>
+      </div>
+    )
+  }
+}
+
+// ---- Example mode: scores given while logged out stay in this browser for the day ----
+
+const demoKey = 'brusklubben.demo.' + osloToday()
+
+function readDemoScores(): Score[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(demoStorageKey) ?? '[]')
+    const saved: unknown = JSON.parse(localStorage.getItem(demoKey) ?? '[]')
     return Array.isArray(saved)
       ? saved.filter(
           (s) =>
@@ -186,6 +415,7 @@ function readDemo(): Score[] {
     return []
   }
 }
+
 function mergeScores(base: Score[], extra: Score[]) {
   return [
     ...base.filter(
@@ -194,71 +424,169 @@ function mergeScores(base: Score[], extra: Score[]) {
     ...extra,
   ]
 }
+
+// ---- App ----
+
 function App() {
   const [state, setState] = useState<AppState>(initialState)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [route, setRoute] = useState(readRoute)
-  const [action, setAction] = useState<FormAction | null>(null)
-  const [detail, setDetail] = useState<{ testId: string; entryId: string } | null>(null)
-  const [formEntry, setFormEntry] = useState<Entry>()
+  const [toast, setToast] = useState<{ id: number; text: string; error: boolean } | null>(null)
   const [search, setSearch] = useState(false)
-  const [selectedPersonId, setSelectedPersonId] = useState<string>()
-  const [drawer, setDrawer] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [pending, setPending] = useState(false)
-  const [localScores, setLocalScores] = useState<Score[]>(readDemo)
-  const [exampleActivity, setExampleActivity] = useState<TasteTest['activity']>([])
+  const [demoScores, setDemoScores] = useState(readDemoScores)
+  const [demoActivity, setDemoActivity] = useState<Activity[]>([])
+  const [leave, setLeave] = useState<{ to: string; message: string } | null>(null)
+  const [, setPeeks] = useState(0)
+
   const generation = useRef(0)
   const identity = useRef<string | null>(null)
+  // What the stable callbacks below need from the latest render.
+  const live = useRef({ route, user: state.user, demoScores })
+  live.current = { route, user: state.user, demoScores }
+  const guard = useRef<string | null>(null)
+  // Our own numbering of history entries, to tell back from forward when a navigation is called off.
+  const position = useRef(0)
+  const reverting = useRef(false)
+
   const reload = useCallback(async () => {
     const v = ++generation.current
     try {
-      const res = await fetch('/api/state', { cache: 'no-store' })
-      if (!res.ok) throw new Error('state')
-      const json: AppState = await res.json()
-      if (v === generation.current) {
-        const userId = json.user?.id ?? null
-        if (identity.current !== userId) {
-          setAction(null)
-          setDetail(null)
-          setSearch(false)
-          setFormEntry(undefined)
-        }
-        identity.current = userId
-        setState(json)
-        setReady(true)
-        setError('')
-      }
+      const response = await fetch('/api/state', { cache: 'no-store' })
+      if (!response.ok) throw new Error('state')
+      const json: AppState = await response.json()
+      if (v !== generation.current) return
+      const userId = json.user?.id ?? null
+      if (identity.current !== userId) setSearch(false)
+      identity.current = userId
+      applySodaOptions(json.options)
+      setAvatars(json.users)
+      setState(json)
+      setReady(true)
+      setError('')
     } catch {
       if (v === generation.current)
         setError('Fikk ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.')
     }
   }, [])
+
+  const notify = useCallback((text: string, error = false) => {
+    setToast({ id: Date.now(), text, error })
+  }, [])
+
+  const show = useCallback((next: Route) => {
+    const from = live.current.route
+    live.current.route = next
+    setRoute(next)
+    setSearch(false)
+    setLeave(null)
+    if (next.page !== from.page || next.testId !== from.testId) guard.current = null
+    if (next.path !== from.path) {
+      window.scrollTo(0, 0)
+      document.getElementById('main')?.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const go = useCallback(
+    (hash: string, replace = false) => {
+      if (!replace) {
+        location.hash = hash
+        return
+      }
+      history.replaceState(history.state, '', hash)
+      show(readRoute())
+    },
+    [show],
+  )
+
+  const guardLeave = useCallback((message: string | null) => {
+    guard.current = message
+  }, [])
+
+  const peekAt = useCallback((entryId: string) => {
+    const { testId } = live.current.route
+    if (!testId) return
+    peek(testId, entryId)
+    setPeeks((n) => n + 1)
+  }, [])
+
+  const saveScore = useCallback(
+    async (score: Score) => {
+      const { route, user, demoScores } = live.current
+      if (!route.testId) throw new Error('Åpne en kalender for å gi poeng.')
+      if (user) {
+        await post('tests/' + encodeURIComponent(route.testId) + '/scores', score)
+        await reload()
+        return
+      }
+      const before = mergeScores(exampleTest.scores, demoScores)
+      const merged = mergeScores(demoScores, [score])
+      live.current.demoScores = merged
+      setDemoScores(merged)
+      try {
+        localStorage.setItem(demoKey, JSON.stringify(merged))
+      } catch {
+        /* Private browsing can disable local storage. */
+      }
+      const [me, ...others] = exampleTest.participants
+      const person = others.find((p) => p.id === score.participantId)
+      const soda = exampleTest.entries.find((e) => e.id === score.entryId)?.name
+      const changed = before.some(
+        (s) => s.entryId === score.entryId && s.participantId === score.participantId,
+      )
+      setDemoActivity((log) => [
+        {
+          id: String(Date.now()),
+          at: new Date().toISOString(),
+          text: `${me.name} ${changed ? 'oppdaterte' : 'registrerte'} poeng for ${soda}${person ? ' på vegne av ' + person.name : ''}.`,
+        },
+        ...log,
+      ])
+    },
+    [reload],
+  )
+
   useEffect(() => {
     void reload()
-    const focus = () => {
+    const refresh = () => {
       if (!document.hidden) void reload()
     }
-    document.addEventListener('visibilitychange', focus)
-    const timer = window.setInterval(focus, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    const timer = window.setInterval(refresh, 60000)
     return () => {
-      document.removeEventListener('visibilitychange', focus)
+      document.removeEventListener('visibilitychange', refresh)
       clearInterval(timer)
     }
   }, [reload])
+
   useEffect(() => {
+    if (typeof history.state?.i !== 'number') history.replaceState({ i: 0 }, '')
+    position.current = history.state.i
     const change = () => {
-      setRoute(readRoute())
-      setDrawer(false)
-      setAction(null)
-      window.scrollTo(0, 0)
+      const next = readRoute()
+      const stored: unknown = history.state?.i
+      const i = typeof stored === 'number' ? stored : position.current + 1
+      if (stored !== i) history.replaceState({ i }, '')
+      const steps = position.current - i
+      if (reverting.current) {
+        reverting.current = false
+        return
+      }
+      const from = live.current.route
+      if (guard.current && steps && (next.page !== from.page || next.testId !== from.testId)) {
+        // Step back to the page with unsaved work and ask before leaving it.
+        reverting.current = true
+        setLeave({ to: location.hash, message: guard.current })
+        history.go(steps)
+        return
+      }
+      position.current = i
+      show(next)
     }
-    window.addEventListener('hashchange', change)
-    return () => window.removeEventListener('hashchange', change)
-  }, [])
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
+    const unload = (event: BeforeUnloadEvent) => {
+      if (guard.current) event.preventDefault()
+    }
+    const shortcut = (event: KeyboardEvent) => {
       if (
         (event.metaKey || event.ctrlKey) &&
         event.key.toLowerCase() === 'k' &&
@@ -268,452 +596,285 @@ function App() {
         setSearch(true)
       }
     }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [])
+    const scheme = matchMedia('(prefers-color-scheme: dark)')
+    syncThemeColor()
+    window.addEventListener('hashchange', change)
+    window.addEventListener('beforeunload', unload)
+    window.addEventListener('keydown', shortcut)
+    scheme.addEventListener('change', syncThemeColor)
+    return () => {
+      window.removeEventListener('hashchange', change)
+      window.removeEventListener('beforeunload', unload)
+      window.removeEventListener('keydown', shortcut)
+      scheme.removeEventListener('change', syncThemeColor)
+    }
+  }, [show])
+
   useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => setNotice(''), 4500)
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), toast.error ? 8000 : 4500)
     return () => clearTimeout(timer)
-  }, [notice])
-  const demo: TasteTest = {
-    ...exampleTest,
-    scores: mergeScores(exampleTest.scores, localScores),
-    activity: [...exampleActivity, ...exampleTest.activity],
-  }
-  const tests = state.user ? state.tests : [demo]
+  }, [toast])
+
   const today = osloToday()
-  const test =
-    tests.find((t) => t.id === route.id) ??
-    tests.find((t) => t.startDate <= today && t.endDate >= today) ??
-    tests[0]
-  const isAdmin = state.user?.role === 'admin'
-  const page = route.page === 'Administrasjon' && !isAdmin ? 'Innstillinger' : route.page
-  const canEdit =
-    !!state.user && !!test && (test.ownerId === state.user.id || state.user.role === 'admin')
-  const demoUser = {
-    id: exampleTest.ownerId,
-    name: exampleTest.participants[0].name,
-    username: 'demo',
-    role: 'user' as const,
-  }
-  const activeDetailTest = tests.find((t) => t.id === detail?.testId)
-  const activeEntry = activeDetailTest?.entries.find((e) => e.id === detail?.entryId)
-  function go(p: Page, id = test?.id) {
-    nav(p, id)
-    setDrawer(false)
-    setSearch(false)
-    setDetail(null)
-    setSelectedPersonId(undefined)
-  }
-  function openForm(a: FormAction, entry?: Entry) {
-    setDrawer(false)
-    setDetail(null)
-    setSearch(false)
-    setFormEntry(entry)
-    if (!state.user && a !== 'score' && a !== 'login' && a !== 'setup')
-      setAction(state.setupRequired ? 'setup' : 'login')
-    else setAction(a)
-  }
-  function openEntry(e: Entry, id = test?.id) {
-    if (id) {
-      setSearch(false)
-      setDetail({ testId: id, entryId: e.id })
-    }
-  }
-  async function saved(message: string, id?: string) {
-    if (state.user || action !== 'score') await reload()
-    if (id) go('Oversikt', id)
-    setNotice(message)
-  }
-  async function mutate(path: string, done: (data: { id?: string }) => void) {
-    if (pending) return
-    setPending(true)
-    try {
-      const r = await fetch('/api/' + path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.error || 'Handlingen mislyktes.')
-      await reload()
-      done(data)
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'Handlingen mislyktes.')
-    } finally {
-      setPending(false)
-    }
-  }
-  function importArchive() {
-    void mutate('tests/import-2025', (r) => {
-      go('Oversikt', r.id)
-      setNotice('2025-arkivet er importert.')
-    })
-  }
-  function saveDemo(score: Score) {
-    const merged = mergeScores(localScores, [score])
-    setLocalScores(merged)
-    try {
-      localStorage.setItem(demoStorageKey, JSON.stringify(merged))
-    } catch {
-      /* Private browsing can disable local storage. */
-    }
-    const person = exampleTest.participants.find((p) => p.id === score.participantId)?.name
-    const soda = exampleTest.entries.find((e) => e.id === score.entryId)?.name
-    setExampleActivity((prev) => [
+  const user = state.user
+  const demo = ready && !user
+  const example = useMemo<TasteTest[]>(
+    () => [
       {
-        id: String(Date.now()),
-        at: new Date().toISOString(),
-        text: person + ' ga poeng til ' + soda + '.',
+        ...exampleTest,
+        scores: mergeScores(exampleTest.scores, demoScores),
+        activity: [...demoActivity, ...exampleTest.activity],
       },
-      ...prev,
-    ])
+    ],
+    [demoScores, demoActivity],
+  )
+  const tests = user ? state.tests : ready ? example : []
+  const test = tests.find((t) => t.id === route.testId)
+  const manage = !!test && canManage(test, user)
+  const isAdmin = user?.role === 'admin'
+
+  // Where this route may not stay: the entry rule, unknown calendars and pages the viewer has no access to.
+  let redirect: string | null = null
+  if (ready) {
+    if (route.page === 'entry') {
+      const running = tests.find((t) => testStatus(t, today) === 'running')
+      redirect = running ? links.test(running.id) : links.home
+    } else if (route.testId && !test) redirect = links.home
+    else if (route.page === 'setup' && !manage) redirect = links.test(route.testId!)
+    else if (route.page === 'admin' && !isAdmin) redirect = links.account
+    else if (route.page === 'login' && user) redirect = '#/'
+    else if (route.page === 'new' && !user) redirect = links.login
   }
-  const pageLink = (p: Page) => {
-    const Icon = pages[p].icon
-    return (
-      <a
-        key={p}
-        href={'#/' + pages[p].slug + (test ? '/' + test.id : '')}
-        className={'nav-link ' + (p === page ? 'active' : '')}
-        aria-current={p === page ? 'page' : undefined}
-        onClick={() => setDrawer(false)}
-      >
-        <Icon />
-        {p === 'Kalender' ? 'Smakskalender' : p === 'Tester' ? 'Alle tester' : p}
-      </a>
-    )
+  const lostCalendar = !!user && !!route.testId && !test
+  useEffect(() => {
+    if (!redirect) return
+    if (lostCalendar) notify('Fant ikke kalenderen. Her er de du har tilgang til.', true)
+    go(redirect, true)
+  }, [redirect, lostCalendar, go, notify])
+
+  const door = test && route.date ? ' ' + doorNumber(test, route.date) : ''
+  const title = [titles[route.page] + door, test?.name, 'Brusklubben'].filter(Boolean).join(' · ')
+  useEffect(() => {
+    document.title = title
+  }, [title])
+
+  async function logOut() {
+    try {
+      await post('logout')
+      go(links.home)
+      await reload()
+      notify('Du er logget ut.')
+    } catch (cause) {
+      notify(cause instanceof Error ? cause.message : 'Kunne ikke logge ut. Prøv igjen.', true)
+    }
   }
-  function sidebar() {
-    return (
-      <>
-        <a className="brand" href="#/oversikt" onClick={() => setDrawer(false)}>
-          <img src="/kork.svg" alt="" width="38" height="38" />
-          Brusklubben
-        </a>
-        <nav aria-label="Hovedmeny">
-          <div className="nav-group">{allPages.slice(0, 5).map(pageLink)}</div>
-          <div className="nav-group secondary-nav">
-            {allPages
-              .slice(5)
-              .filter((item) => item !== 'Administrasjon' || isAdmin)
-              .map(pageLink)}
-          </div>
-        </nav>
-        <div className="side-bottom">
-          {state.user ? (
-            <>
-              <span className="avatar">{state.user.name.slice(0, 1).toUpperCase()}</span>
-              <div>
-                <strong>{state.user.name}</strong>
-                <small>{state.user.role === 'admin' ? 'Administrator' : 'Bruker'}</small>
-              </div>
-              <button
-                className="icon-button"
-                aria-label="Logg ut"
-                onClick={() =>
-                  void mutate('logout', () => {
-                    go('Oversikt')
-                    setNotice('Du er logget ut.')
-                  })
-                }
-              >
-                <LogOut size={16} />
-              </button>
-            </>
-          ) : (
-            <>
-              <span className="avatar">
-                <FlaskConical size={18} />
-              </span>
-              <div>
-                <strong>Eksempelvisning</strong>
-                <small>Lokale prøvepoeng</small>
-              </div>
-            </>
-          )}
-        </div>
-      </>
-    )
+
+  const props: PageProps = {
+    state: demo ? { ...state, products: exampleProducts } : state,
+    tests,
+    me: test && (demo ? test.participants[0] : viewerParticipant(test, user)),
+    canManage: manage,
+    canScoreAll: manage || (demo && !!test),
+    demo,
+    today,
+    route,
+    go,
+    reload,
+    notify,
+    saveScore,
+    peek: peekAt,
+    guardLeave,
   }
+
+  function page() {
+    if (redirect) return <Loading />
+    switch (route.page) {
+      case 'home':
+      case 'new':
+        return <Home {...props} />
+      case 'login':
+        return <Auth {...props} />
+      case 'account':
+        return <Account {...props} />
+      case 'admin':
+        return <Admin {...props} />
+      case 'sodas':
+        return <Sodas {...props} />
+    }
+    if (!test) return <Loading />
+    const inTest = { ...props, test }
+    switch (route.page) {
+      case 'day':
+        return <Day key={route.date} {...inTest} />
+      case 'results':
+        return <Results {...inTest} />
+      case 'people':
+        return <People {...inTest} />
+      case 'setup':
+        return <Setup {...inTest} />
+    }
+    return <Calendar {...inTest} />
+  }
+
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   return (
-    <div className="shell">
+    <div className={test ? 'in-test' : undefined}>
       <a
         className="skip"
         href="#main"
-        onClick={(e) => {
-          e.preventDefault()
+        onClick={(event) => {
+          event.preventDefault()
           document.getElementById('main')?.focus()
         }}
       >
         Hopp til innhold
       </a>
-      <aside className="sidebar">{sidebar()}</aside>
-      <div className="body">
-        <header className="topbar">
-          <a className="mobile-brand" href="#/oversikt">
-            <img src="/kork.svg" width="29" height="29" alt="" />
-            Brusklubben
+      <header className="bar">
+        <div className="container bar-inner">
+          <a className="brand" href={links.home}>
+            <img src="/kork.svg" alt="" width="30" height="30" />
+            <span>Brusklubben</span>
           </a>
-          <div className="test-picker">
-            {test ? (
-              <>
-                <FolderClosed size={16} />
-                <select
-                  aria-label="Velg aktiv test"
-                  value={test.id}
-                  onChange={(e) => go(page, e.target.value)}
-                >
-                  {tests.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="picker-chevron" size={14} />
-                {ready && !state.user && <span className="sample-label">Eksempeltest</span>}
-              </>
-            ) : (
-              <span>Smakerommet</span>
-            )}
-          </div>
-          <div className="bar-actions">
-            <button
-              className="global-search"
-              onClick={() => setSearch(true)}
-              aria-label="Søk i appen"
+          <a
+            className="bar-link"
+            href={links.home}
+            aria-current={route.page === 'home' ? 'page' : undefined}
+          >
+            Kalendere
+          </a>
+          <a
+            className="bar-link"
+            href={links.sodas()}
+            aria-current={route.page === 'sodas' ? 'page' : undefined}
+          >
+            Bruser
+          </a>
+          <button
+            type="button"
+            className="search-trigger"
+            aria-label="Søk"
+            onClick={() => setSearch(true)}
+          >
+            <SearchIcon size={18} aria-hidden="true" />
+            <span>Søk</span>
+            <kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
+          {user ? (
+            <Menu
+              label={'Konto: ' + user.name}
+              trigger={
+                <>
+                  <Avatar name={user.name} userId={user.id} />
+                  <span>{user.name}</span>
+                  <ChevronDown className="chevron" size={16} aria-hidden="true" />
+                </>
+              }
             >
-              <Search size={16} />
-              <span>Søk</span>
-              <kbd>⌘ K</kbd>
-            </button>
-            {ready && !state.user && (
-              <button
-                className="signin"
-                onClick={() => openForm(state.setupRequired ? 'setup' : 'login')}
-              >
-                <LogIn size={15} />
-                {state.setupRequired ? 'Sett opp appen' : 'Logg inn'}
+              <a className="menu-item mobile-only" href={links.home}>
+                Kalendere
+              </a>
+              <a className="menu-item mobile-only" href={links.sodas()}>
+                Bruser
+              </a>
+              <a className="menu-item" href={links.account}>
+                Konto <small>@{user.username}</small>
+              </a>
+              {isAdmin && (
+                <a className="menu-item" href={links.admin}>
+                  Admin
+                </a>
+              )}
+              <ThemeSwitch />
+              <button type="button" className="menu-item" onClick={() => void logOut()}>
+                Logg ut
               </button>
-            )}
-          </div>
-        </header>
-        <main id="main" tabIndex={-1}>
+            </Menu>
+          ) : (
+            ready && (
+              <>
+                <Menu label="Utseende" trigger={<SunMoon size={20} aria-hidden="true" />}>
+                  <a className="menu-item mobile-only" href={links.home}>
+                    Kalendere
+                  </a>
+                  <a className="menu-item mobile-only" href={links.sodas()}>
+                    Bruser
+                  </a>
+                  <ThemeSwitch />
+                </Menu>
+                {route.page !== 'login' && (
+                  <a className="button" href={links.login}>
+                    {state.setupRequired ? 'Sett opp appen' : 'Logg inn'}
+                  </a>
+                )}
+              </>
+            )
+          )}
+        </div>
+      </header>
+      <main id="main" tabIndex={-1}>
+        {test && (
+          <TestHeader test={test} route={route} manage={manage} demo={demo} today={today} />
+        )}
+        <div className="container page">
           {error && (
-            <div className="error-banner" role="alert">
-              <CircleAlert size={17} />
-              {error}
-              <button onClick={() => void reload()}>Prøv igjen</button>
+            <div className="banner error" role="alert">
+              <CircleAlert size={18} aria-hidden="true" />
+              <span>{error}</span>
+              <Button variant="secondary" compact onClick={() => void reload()}>
+                Prøv igjen
+              </Button>
             </div>
           )}
-          {!ready ? (
-            <p className="empty" role="status">
-              {error ? 'Venter på kontakt med serveren.' : 'Henter smakingene …'}
-            </p>
+          {ready && route.page !== 'entry' ? (
+            <PageBoundary key={route.page + (route.testId ?? '')}>
+              <Suspense fallback={<Loading />}>{page()}</Suspense>
+            </PageBoundary>
           ) : (
-            <>
-              <div className="page-head">
-                <div>
-                  <h1>{pages[page].title}</h1>
-                  <p>
-                    {page === 'Oversikt'
-                      ? dateLabel(today, {
-                          weekday: 'long',
-                          day: 'numeric',
-                          month: 'long',
-                          year: 'numeric',
-                        })
-                      : page === 'Tester'
-                        ? 'Testene du har tilgang til'
-                        : page === 'Innstillinger'
-                          ? 'Konto og integrasjoner'
-                          : page === 'Administrasjon'
-                            ? 'Brukere og database'
-                            : test?.name}
-                  </p>
-                </div>
-                {(canEdit || !state.user) && page === 'Oversikt' && (
-                  <button className="button secondary" onClick={() => openForm('entry')}>
-                    <Plus size={17} />
-                    Legg til brus
-                  </button>
-                )}
-              </div>
-              {page === 'Administrasjon' && isAdmin ? (
-                <Admin
-                  onUsers={() => openForm('users')}
-                  onRefresh={async (message) => {
-                    await reload()
-                    if (message) setNotice(message)
-                  }}
-                />
-              ) : page === 'Innstillinger' ? (
-                <div className="panel settings">
-                  <div className="panel-head">
-                    <h2>
-                      <Settings />
-                      Konto og tilgang
-                    </h2>
-                  </div>
-                  {!state.user ? (
-                    <>
-                      <p>Logg inn for å administrere egne tester og API-nøkler.</p>
-                      <button
-                        className="button"
-                        onClick={() => openForm(state.setupRequired ? 'setup' : 'login')}
-                      >
-                        {state.setupRequired ? 'Opprett administrator' : 'Logg inn'}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <div className="settings-row">
-                        <div>
-                          <strong>{state.user.name}</strong>
-                          <small>
-                            @{state.user.username} ·{' '}
-                            {state.user.role === 'admin' ? 'Administrator' : 'Bruker'}
-                          </small>
-                        </div>
-                        <button
-                          className="button secondary"
-                          onClick={() => void mutate('logout', () => go('Oversikt'))}
-                        >
-                          Logg ut
-                        </button>
-                      </div>
-                      <div className="settings-row">
-                        <div>
-                          <strong>Home Assistant og API</strong>
-                          <small>Lesenøkler til tester, kalender og resultatliste.</small>
-                        </div>
-                        <button className="button secondary" onClick={() => openForm('tokens')}>
-                          <KeyRound size={16} />
-                          API-nøkler
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ) : page === 'Tester' ||
-                (test && ['Kalender', 'Deltakere', 'Aktivitetslogg'].includes(page)) ? (
-                <Explore
-                  page={page as 'Tester' | 'Kalender' | 'Deltakere' | 'Aktivitetslogg'}
-                  state={state}
-                  tests={tests}
-                  test={test}
-                  onAction={openForm}
-                  onTest={(id) => go('Oversikt', id)}
-                  onEntry={openEntry}
-                  onImport={importArchive}
-                  selectedPersonId={selectedPersonId}
-                />
-              ) : !test ? (
-                <section className="panel empty-welcome">
-                  <img src="/kork.svg" width="50" height="50" alt="" />
-                  <h2>Klar for første smaking?</h2>
-                  <p>Opprett en test, velg datoene og legg til første brus.</p>
-                  <button className="button" onClick={() => openForm('test')}>
-                    <Plus size={16} />
-                    Opprett test
-                  </button>
-                  {state.user?.role === 'admin' && (
-                    <button className="text-action" disabled={pending} onClick={importArchive}>
-                      Importer testen fra 2025
-                    </button>
-                  )}
-                </section>
-              ) : page === 'Resultater' ? (
-                <div className="result-view">
-                  <ResultTable full test={test} onEntry={openEntry} />
-                  <ProfileChart test={test} />
-                </div>
-              ) : (
-                <Dashboard
-                  test={test}
-                  canEdit={canEdit}
-                  onEntry={openEntry}
-                  onScore={(e) => openForm('score', e)}
-                  onNav={go}
-                  onAdd={() => openForm('entry')}
-                />
-              )}
-            </>
+            <Loading />
           )}
-        </main>
-      </div>
-      <nav className="mobile-nav" aria-label="Mobilmeny">
-        {(['Oversikt', 'Kalender', 'Resultater'] as const).map((p) => {
-          const Icon = pages[p].icon
-          return (
-            <button key={p} className={page === p ? 'selected' : ''} onClick={() => go(p)}>
-              <Icon />
-              {p}
-            </button>
-          )
-        })}
-        <button
-          aria-expanded={drawer}
-          className={!['Oversikt', 'Kalender', 'Resultater'].includes(page) ? 'selected' : ''}
-          onClick={() => setDrawer(true)}
-        >
-          <Menu />
-          Mer
-        </button>
-      </nav>
-      {drawer && (
-        <Dialog title="Meny" onClose={() => setDrawer(false)}>
-          <div className="drawer">{sidebar()}</div>
-        </Dialog>
-      )}
-      {search && (
-        <SearchBox
-          tests={tests}
-          onOpen={(id, e) => {
-            go('Kalender', id)
-            openEntry(e, id)
-          }}
-          onTest={(id) => go('Oversikt', id)}
-          onPeople={(id, personId) => {
-            go('Deltakere', id)
-            setSelectedPersonId(personId)
-          }}
-          onClose={() => setSearch(false)}
-        />
-      )}
-      {activeEntry && activeDetailTest && (
-        <Dialog title="Smaking" onClose={() => setDetail(null)} wide>
-          <EntryDetails
-            entry={activeEntry}
-            test={activeDetailTest}
-            state={state}
-            onScore={() => openForm('score', activeEntry)}
-            onEdit={() => openForm('edit-entry', activeEntry)}
-          />
-        </Dialog>
-      )}
-      {action && (
-        <Forms
-          action={action}
-          state={!state.user && action === 'score' ? { ...state, user: demoUser } : state}
-          test={test}
-          entry={formEntry}
-          onClose={() => setAction(null)}
-          onSaved={saved}
-          onDemoScore={!state.user && action === 'score' ? saveDemo : undefined}
-        />
-      )}
-      {notice && (
-        <div className="toast" role="status">
-          <Check size={16} />
-          {notice}
-          <button aria-label="Lukk melding" onClick={() => setNotice('')}>
-            <X size={15} />
-          </button>
         </div>
+      </main>
+      <div className="toast-region" role="status">
+        {toast && (
+          <div className="toast" key={toast.id}>
+            {toast.error ? (
+              <CircleAlert size={18} aria-hidden="true" />
+            ) : (
+              <CircleCheck size={18} aria-hidden="true" />
+            )}
+            <span>{toast.text}</span>
+            <button type="button" aria-label="Lukk melding" onClick={() => setToast(null)}>
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+      {search && (
+        <Search tests={tests} user={user} today={today} onClose={() => setSearch(false)} />
+      )}
+      {leave && (
+        <Dialog title="Forlate siden?" onClose={() => setLeave(null)}>
+          <p>{leave.message}</p>
+          <div className="row end">
+            <Button variant="secondary" data-autofocus onClick={() => setLeave(null)}>
+              Bli her
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                guard.current = null
+                setLeave(null)
+                location.hash = leave.to
+              }}
+            >
+              Forlat uten å lagre
+            </Button>
+          </div>
+        </Dialog>
       )}
     </div>
   )
 }
+
 createRoot(document.getElementById('root')!).render(<App />)
