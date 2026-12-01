@@ -67,6 +67,13 @@
   --gutter: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
   /* Height of the fixed mobile tab bar; 0 where there is none. Offset fixed and sticky bottoms by it. */
   --tabbar: 0px;
+  /* Compact controls: 36px under a mouse, 44px on touch screens. */
+  --compact: 36px;
+}
+@media (pointer: coarse) {
+  :root {
+    --compact: 44px;
+  }
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -251,6 +258,9 @@ ul,
 ol {
   padding: 0;
   list-style: none;
+}
+p {
+  text-wrap: pretty;
 }
 fieldset {
   min-width: 0;
@@ -771,7 +781,7 @@ kbd {
   color: var(--on-primary);
 }
 .button.compact {
-  min-height: 36px;
+  min-height: var(--compact);
   padding: 4px 14px;
   font-size: var(--t-14);
 }
@@ -918,6 +928,8 @@ input[type='date'] {
 /* Segmented pills: sub-tabs, view switches, the theme switch */
 .segmented {
   display: inline-flex;
+  /* Wraps instead of pushing the page wide at large text sizes. */
+  flex-wrap: wrap;
   justify-self: start;
   max-width: 100%;
   padding: 4px;
@@ -931,7 +943,7 @@ input[type='date'] {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: var(--compact);
   padding: 0 16px;
   border: 1px solid transparent;
   border-radius: var(--r-pill);
@@ -959,13 +971,6 @@ input[type='date'] {
   position: absolute;
   opacity: 0;
   pointer-events: none;
-}
-@media (pointer: coarse) {
-  .segmented > a,
-  .segmented > button,
-  .segmented > label {
-    min-height: 44px;
-  }
 }
 
 /* Chips and the cast vocabulary */
@@ -1394,8 +1399,8 @@ img.bottle-l {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--compact);
+  height: var(--compact);
   border-radius: 50%;
 }
 .toast button:focus-visible {

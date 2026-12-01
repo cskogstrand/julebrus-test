@@ -428,7 +428,7 @@
   .sd-table > thead th button,
   .sd-table > thead th.num button {
     flex-direction: row;
-    min-height: 36px;
+    min-height: var(--compact);
     margin: 0;
     padding: 0 10px;
     border: 1px solid transparent;
@@ -453,11 +453,6 @@
   }
   .sd-table.table tbody .col-soda {
     min-height: 48px;
-  }
-}
-@media (pointer: coarse) {
-  .sd-table thead th button {
-    min-height: 44px;
   }
 }
 
@@ -492,20 +487,14 @@
 .sd-legend-remove {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--compact);
+  height: var(--compact);
   border-radius: var(--r-pill);
   color: var(--ink-2);
 }
 .sd-legend-remove:hover {
   background: var(--surface-2);
   color: var(--ink);
-}
-@media (pointer: coarse) {
-  .sd-legend-remove {
-    width: 44px;
-    height: 44px;
-  }
 }
 .sd-chart-frame {
   min-height: 240px;
