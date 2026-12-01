@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.6
+
+<!-- release-source: 7e03a4c32ad6d474bac468f6b08aaa5f9ce2c2a0 -->
+
+- feat: make the app installable on the homescreen
+
 ## 0.2.5
 
 <!-- release-source: 0e164d11f47e9a8923f7c5068a45de04723e4604 -->
