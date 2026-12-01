@@ -320,7 +320,7 @@ export default function Calendar(p: TestPageProps) {
             )
             return (
               <li key={participant.id}>
-                {p.canScoreAll || participant.id === me?.id ? (
+                {p.canManage || participant.id === me?.id ? (
                   <a href={sheet(entry, participant.id)}>
                     {chip}
                     <span className="sr-only">, {score ? 'endre poeng' : 'gi poeng'}</span>

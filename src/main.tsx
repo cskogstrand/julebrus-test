@@ -15,9 +15,8 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import type { Activity, AppState, Score, SodaOptions, TasteTest, User } from '../shared/types'
+import type { AppState, Score, SodaOptions, TasteTest, User } from '../shared/types'
 import { post } from './api'
-import { exampleProducts, exampleTest } from './example'
 import { count, dateLabel, osloToday, periodLabel } from './format'
 import {
   canManage,
@@ -204,13 +203,11 @@ function TestHeader({
   test,
   route,
   manage,
-  demo,
   today,
 }: {
   test: TasteTest
   route: Route
   manage: boolean
-  demo: boolean
   today: string
 }) {
   const { opened, total } = progress(test, today)
@@ -230,7 +227,6 @@ function TestHeader({
       <div className="container">
         <div className="band-title">
           <Name className="test-name">{test.name}</Name>
-          {demo && <span className="chip solid">Eksempel</span>}
         </div>
         <p className="band-meta">
           <span>{periodLabel(test)}</span>
@@ -391,40 +387,6 @@ class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 }
 
-// ---- Example mode: scores given while logged out stay in this browser for the day ----
-
-const demoKey = 'brusklubben.demo.' + osloToday()
-
-function readDemoScores(): Score[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(demoKey) ?? '[]')
-    return Array.isArray(saved)
-      ? saved.filter(
-          (s) =>
-            s &&
-            exampleTest.entries.some((e) => e.id === s.entryId) &&
-            exampleTest.participants.some((p) => p.id === s.participantId) &&
-            [s.taste, s.texture, s.christmas].every(
-              (n) => Number.isFinite(n) && n >= 0 && n <= 10,
-            ) &&
-            typeof s.positive === 'string' &&
-            typeof s.negative === 'string',
-        )
-      : []
-  } catch {
-    return []
-  }
-}
-
-function mergeScores(base: Score[], extra: Score[]) {
-  return [
-    ...base.filter(
-      (b) => !extra.some((s) => s.entryId === b.entryId && s.participantId === b.participantId),
-    ),
-    ...extra,
-  ]
-}
-
 // ---- App ----
 
 function App() {
@@ -434,16 +396,14 @@ function App() {
   const [route, setRoute] = useState(readRoute)
   const [toast, setToast] = useState<{ id: number; text: string; error: boolean } | null>(null)
   const [search, setSearch] = useState(false)
-  const [demoScores, setDemoScores] = useState(readDemoScores)
-  const [demoActivity, setDemoActivity] = useState<Activity[]>([])
   const [leave, setLeave] = useState<{ to: string; message: string } | null>(null)
   const [, setPeeks] = useState(0)
 
   const generation = useRef(0)
   const identity = useRef<string | null>(null)
   // What the stable callbacks below need from the latest render.
-  const live = useRef({ route, user: state.user, demoScores })
-  live.current = { route, user: state.user, demoScores }
+  const live = useRef({ route })
+  live.current = { route }
   const guard = useRef<string | null>(null)
   // Our own numbering of history entries, to tell back from forward when a navigation is called off.
   const position = useRef(0)
@@ -512,36 +472,10 @@ function App() {
 
   const saveScore = useCallback(
     async (score: Score) => {
-      const { route, user, demoScores } = live.current
+      const { route } = live.current
       if (!route.testId) throw new Error('Åpne en kalender for å gi poeng.')
-      if (user) {
-        await post('tests/' + encodeURIComponent(route.testId) + '/scores', score)
-        await reload()
-        return
-      }
-      const before = mergeScores(exampleTest.scores, demoScores)
-      const merged = mergeScores(demoScores, [score])
-      live.current.demoScores = merged
-      setDemoScores(merged)
-      try {
-        localStorage.setItem(demoKey, JSON.stringify(merged))
-      } catch {
-        /* Private browsing can disable local storage. */
-      }
-      const [me, ...others] = exampleTest.participants
-      const person = others.find((p) => p.id === score.participantId)
-      const soda = exampleTest.entries.find((e) => e.id === score.entryId)?.name
-      const changed = before.some(
-        (s) => s.entryId === score.entryId && s.participantId === score.participantId,
-      )
-      setDemoActivity((log) => [
-        {
-          id: String(Date.now()),
-          at: new Date().toISOString(),
-          text: `${me.name} ${changed ? 'oppdaterte' : 'registrerte'} poeng for ${soda}${person ? ' på vegne av ' + person.name : ''}.`,
-        },
-        ...log,
-      ])
+      await post('tests/' + encodeURIComponent(route.testId) + '/scores', score)
+      await reload()
     },
     [reload],
   )
@@ -618,18 +552,7 @@ function App() {
 
   const today = osloToday()
   const user = state.user
-  const demo = ready && !user
-  const example = useMemo<TasteTest[]>(
-    () => [
-      {
-        ...exampleTest,
-        scores: mergeScores(exampleTest.scores, demoScores),
-        activity: [...demoActivity, ...exampleTest.activity],
-      },
-    ],
-    [demoScores, demoActivity],
-  )
-  const tests = user ? state.tests : ready ? example : []
+  const tests = user ? state.tests : []
   const test = tests.find((t) => t.id === route.testId)
   const manage = !!test && canManage(test, user)
   const isAdmin = user?.role === 'admin'
@@ -637,7 +560,8 @@ function App() {
   // Where this route may not stay: the entry rule, unknown calendars and pages the viewer has no access to.
   let redirect: string | null = null
   if (ready) {
-    if (route.page === 'entry') {
+    if (!user && route.page !== 'login') redirect = links.login
+    else if (route.page === 'entry') {
       const running = tests.find((t) => testStatus(t, today) === 'running')
       redirect = running ? links.test(running.id) : links.home
     } else if (route.testId && !test) redirect = links.home
@@ -671,12 +595,10 @@ function App() {
   }
 
   const props: PageProps = {
-    state: demo ? { ...state, products: exampleProducts } : state,
+    state,
     tests,
-    me: test && (demo ? test.participants[0] : viewerParticipant(test, user)),
+    me: test && viewerParticipant(test, user),
     canManage: manage,
-    canScoreAll: manage || (demo && !!test),
-    demo,
     today,
     route,
     go,
@@ -814,7 +736,7 @@ function App() {
       </header>
       <main id="main" tabIndex={-1}>
         {test && (
-          <TestHeader test={test} route={route} manage={manage} demo={demo} today={today} />
+          <TestHeader test={test} route={route} manage={manage} today={today} />
         )}
         <div className="container page">
           {error && (

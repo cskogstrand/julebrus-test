@@ -276,7 +276,7 @@ function Scoring({
   const table = mineFirst(test, entry.id, me?.id)
   const at = table.findIndex((row) => row.participant.id === person.id)
   // Pass the phone on: the next person down the list who is still waiting, wrapping round.
-  const next = p.canScoreAll
+  const next = p.canManage
     ? [...table.slice(at + 1), ...table.slice(0, at)].find((row) => !row.score)?.participant
     : undefined
   const value = (score?: Score) => (score ? points(scoreAverage(score)) : undefined)
@@ -311,7 +311,7 @@ function Scoring({
             onSaved(person, to)
           }}
           scorers={
-            p.canScoreAll &&
+            p.canManage &&
             table.length > 1 && (
               <div className="scorers" role="group" aria-label="Hvem gir poeng?">
                 {[...table.filter((row) => !row.score), ...table.filter((row) => row.score)].map(
@@ -357,7 +357,7 @@ function Scoring({
             const current = participant.id === person.id
             return (
               <li key={participant.id}>
-                {p.canScoreAll && !current ? (
+                {p.canManage && !current ? (
                   <button type="button" onClick={() => onShow(participant)}>
                     {line}
                     <span className="sr-only">, gi poeng for {participant.name}</span>
@@ -506,11 +506,11 @@ function Soda({
                           </span>
                         </>
                       ) : (
-                        !(mayScore && (p.canScoreAll || mine)) && (
+                        !(mayScore && (p.canManage || mine)) && (
                           <span className="who-wait">Venter</span>
                         )
                       )}
-                      {mayScore && (p.canScoreAll || mine) && (
+                      {mayScore && (p.canManage || mine) && (
                         <Button
                           variant={score || !mine ? 'secondary' : undefined}
                           compact
@@ -564,7 +564,7 @@ function Soda({
             )}
           </p>
         )}
-        {mayScore && !me && !p.canScoreAll && table.length > 0 && (
+        {mayScore && !me && !p.canManage && table.length > 0 && (
           <p className="muted small">
             Du er ikke deltaker i denne kalenderen. Be testlederen legge deg til, så kan du gi poeng.
           </p>
@@ -598,7 +598,7 @@ export default function Day(p: TestPageProps) {
       query.poeng
         ? test.participants.find((person) => person.id === query.poeng)
         : (me ??
-          (p.canScoreAll ? roundTable(test, entry.id).find((row) => !row.score) : undefined)
+          (p.canManage ? roundTable(test, entry.id).find((row) => !row.score) : undefined)
             ?.participant)
     const unscored = (entry: Entry) => {
       const person = who(entry)
@@ -607,7 +607,7 @@ export default function Day(p: TestPageProps) {
     const entry =
       scorable.find((e) => e.id === query.brus) ?? scorable.find(unscored) ?? scorable[0]
     const person = entry && who(entry)
-    if (entry && person && (p.canScoreAll || person.id === me?.id)) open = { entry, person }
+    if (entry && person && (p.canManage || person.id === me?.id)) open = { entry, person }
   }
   const openKey = open ? open.entry.id + '/' + open.person.id : ''
   const lastKey = useRef('')
