@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.8
+
+<!-- release-source: ee85599131c93c438d931e9928bfcabc6bd23ec8 -->
+
+- feat: let a participant sit a soda out
+
 ## 0.2.7
 
 <!-- release-source: 172e24bcaca0de89efdffcbef9768ed24db3cdff -->
