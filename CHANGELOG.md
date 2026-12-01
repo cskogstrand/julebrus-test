@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7
+
+<!-- release-source: 172e24bcaca0de89efdffcbef9768ed24db3cdff -->
+
+- feat: show a refresh notice when a new version is installed
+
 ## 0.2.6
 
 <!-- release-source: 7e03a4c32ad6d474bac468f6b08aaa5f9ce2c2a0 -->
