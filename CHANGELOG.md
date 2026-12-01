@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3
+
+<!-- release-source: 8ed18cff7f3038869d92d7fcb4cf52f8852676f4 -->
+
+- feat: add today's soda and photo to the read API
+- fix: copy buttons work over plain HTTP
+
 ## 0.2.2
 
 <!-- release-source: 136550a30fa5b83157df725c236617d5a9115c3c -->
