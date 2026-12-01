@@ -188,7 +188,7 @@
 }
 .doors {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 /* Each door adapts to its own width: below 100px a thumb-sized cell, from 124px the full portrait cell. */
@@ -687,6 +687,7 @@ a.door.today:hover {
 }
 @media (min-width: 480px) {
   .doors {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
   }
 }
