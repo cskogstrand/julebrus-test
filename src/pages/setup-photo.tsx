@@ -3,7 +3,10 @@ import { Camera, ImagePlus, Trash2 } from 'lucide-react'
 import { makePhoto, readPhoto } from '../photo'
 import { Bottle, Button, ErrorNote } from '../ui'
 
-const touch = () => window.matchMedia('(pointer: coarse)').matches
+// Phones offer the camera in the file picker itself, so only a mouse-driven screen gets the webcam button.
+const webcam = () =>
+  !window.matchMedia('(pointer: coarse)').matches &&
+  typeof navigator.mediaDevices?.getUserMedia === 'function'
 
 // The soda's portrait with its photo actions. `photo` is the unsaved choice: a new JPEG, or null to remove.
 export function PhotoCell({
@@ -25,11 +28,10 @@ export function PhotoCell({
   // What the photo belongs to, for the button labels: "luke 5, Coop Julebrus".
   about: string
   onPhoto: (photo: string | null) => void
-  // Opens the webcam preview. Phones use their own camera app instead.
+  // Opens the webcam preview. Phones pick "Ta bilde" in the file picker instead.
   onCamera: () => void
   onError: (message: string) => void
 }) {
-  const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState(false)
   const has = photo === undefined ? !!photoId : photo !== null
@@ -59,51 +61,45 @@ export function PhotoCell({
           testId={testId}
         />
       )}
-      <button
-        type="button"
-        className="row-action"
-        aria-label={`${choose} for ${about}`}
-        title={choose}
-        disabled={reading}
-        onClick={() => gallery.current?.click()}
-      >
-        <ImagePlus size={16} aria-hidden="true" />
-        <span>{choose}</span>
-      </button>
-      {(touch() || typeof navigator.mediaDevices?.getUserMedia === 'function') && (
+      <div className="photo-actions">
         <button
           type="button"
           className="row-action"
-          aria-label={`Ta bilde av ${about}`}
-          title="Ta bilde"
+          aria-label={`${choose} for ${about}`}
+          title={choose}
           disabled={reading}
-          onClick={() => (touch() ? camera.current?.click() : onCamera())}
+          onClick={() => gallery.current?.click()}
         >
-          <Camera size={16} aria-hidden="true" />
-          <span>Ta bilde</span>
+          <ImagePlus size={16} aria-hidden="true" />
+          <span>{choose}</span>
         </button>
-      )}
-      {has && (
-        <button
-          type="button"
-          className="row-action"
-          aria-label={`Fjern bildet av ${about}`}
-          title="Fjern bilde"
-          disabled={reading}
-          onClick={() => onPhoto(null)}
-        >
-          <Trash2 size={16} aria-hidden="true" />
-          <span>Fjern bilde</span>
-        </button>
-      )}
-      <input
-        type="file"
-        hidden
-        ref={camera}
-        accept="image/*"
-        capture="environment"
-        onChange={(event) => void pick(event.currentTarget)}
-      />
+        {webcam() && (
+          <button
+            type="button"
+            className="row-action"
+            aria-label={`Ta bilde av ${about}`}
+            title="Ta bilde"
+            disabled={reading}
+            onClick={onCamera}
+          >
+            <Camera size={16} aria-hidden="true" />
+            <span>Ta bilde</span>
+          </button>
+        )}
+        {has && (
+          <button
+            type="button"
+            className="row-action quiet"
+            aria-label={`Fjern bildet av ${about}`}
+            title="Fjern bilde"
+            disabled={reading}
+            onClick={() => onPhoto(null)}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+            <span>Fjern bilde</span>
+          </button>
+        )}
+      </div>
       <input
         type="file"
         hidden
