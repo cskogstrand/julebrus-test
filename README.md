@@ -128,6 +128,8 @@ I en test med skjulte luker (`reveal` er `hidden`, eller `peek` for nøkler med 
 | `/api/v1/tests/{id}/calendar` | `calendar` med `id`, `date`, `name`, `bonus`, `color`, `sugar` og `container` per brus, og `productId`, `brand` og `productName` for bruser som er koblet til et produkt. Datoer følger `YYYY-MM-DD`. Skjulte kommende bruser har også `hidden: true`. |
 | `/api/v1/tests/{id}/leaderboard` | `leaderboard` og `winners`. Begge er lister med `entryId`, `name`, `rank`, `average` og `count` (antall vurderinger). Alle på delt førsteplass er med i `winners`. Begge lister er tomme før første vurdering. |
 | `/api/v1/tests/{id}/calendar.ics` | Ikke JSON, men en iCalendar-feed (`text/calendar`). Hver brus er en heldagshendelse med brusens `id` som `UID`. Bonusbruser har «(bonus)» etter navnet, og skjulte kommende bruser heter «Skjult brus». Bruser med vurderinger har snitt, antall vurderinger og plassering i beskrivelsen. |
+| `/api/v1/tests/{id}/today` | `date` (i dag, norsk tid), `photo` (om dagens brus har bilde) og `entries` med dagens bruser, hovedbrusen først og bonusbruser etter. Hver brus har feltene fra `calendar`, pluss `average`, `count` og `rank` fra resultatlisten. `average` og `rank` er `null` før første vurdering. |
+| `/api/v1/tests/{id}/today.jpg` | Ikke JSON, men bildet av dagens brus (`image/jpeg`). Hovedbrusens bilde brukes først, ellers bildet til første bonusbrus som har et. Svarer 404 når ingen av dagens bruser har bilde. |
 
 For å finne test-ID-en kan du sette nøkkelen i skallvariabelen `JULEBRUS_TOKEN` og hente listen.
 
@@ -191,5 +193,65 @@ automation:
 ```
 
 Stillingen passer best i REST-sensorene ovenfor, som oppdateres hvert minutt. Kalenderens beskrivelse viser bare snittet for brusen hendelsen gjelder.
+
+### Dagens brus med bilde
+
+`/today` gir navn, detaljer og poeng for dagens brus, og `/today.jpg` gir bildet. Navnet er synlig på dagen for alle nøkler, så en nøkkel med **Deltakervisning** holder.
+
+Legg til en ressurs til i `rest:`-listen i `configuration.yaml`, og legg adressen i `secrets.yaml`. Sensoren «Dagens julebrus» viser navnet og har hele dagens liste som attributt. Sensoren «Dagens julebrus snitt» viser snittet med én desimal.
+
+```yaml
+# secrets.yaml
+julebrus_today_url: "https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/today"
+```
+
+```yaml
+# configuration.yaml, under rest:
+  - resource: !secret julebrus_today_url
+    headers:
+      Authorization: !secret julebrus_authorization
+    scan_interval: 300
+    sensor:
+      - name: "Dagens julebrus"
+        unique_id: julebrus_dagens
+        icon: mdi:bottle-soda
+        value_template: >-
+          {{ value_json.entries[0].name if value_json.entries else 'Ingen brus i dag' }}
+        json_attributes: [date, photo, entries]
+      - name: "Dagens julebrus snitt"
+        unique_id: julebrus_dagens_snitt
+        icon: mdi:star
+        value_template: >-
+          {% set brus = value_json.entries | first | default({}) %}
+          {{ ('%.1f' | format(brus.average)) | replace('.', ',') if brus.average is number else 'Ingen poeng ennå' }}
+```
+
+REST-integrasjonen kan ikke lage bilder. Bildet hentes derfor med [Generic Camera](https://www.home-assistant.io/integrations/generic/), som støtter Basic auth.
+
+1. Gå til **Innstillinger → Enheter og tjenester → Legg til integrasjon → Generic Camera**.
+2. Sett **Still image URL** til `https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/today.jpg`. La **Stream source** stå tom.
+3. Velg autentisering `basic`, et vilkårlig brukernavn og API-nøkkelen som passord.
+4. Gi kameraet entitets-ID-en `camera.dagens_julebrus`.
+
+Generic Camera prøver å hente bildet under oppsettet. Sett det opp på en dag der dagens brus har bilde, ellers stopper oppsettet med en feil om at bildet ikke kunne lastes. Dager uten bilde gir deretter et tomt kamerabilde, mens sensorene fungerer som vanlig.
+
+Kortet nedenfor viser bildet med navn, detaljer og poeng under.
+
+```yaml
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: camera.dagens_julebrus
+    name: Dagens julebrus
+    show_state: false
+  - type: markdown
+    content: >-
+      {% for brus in state_attr('sensor.dagens_julebrus', 'entries') or [] %}
+      **{{ brus.name }}**{{ ' (bonus)' if brus.bonus }}
+      {{ [brus.color, brus.sugar and 'Sukker: ' ~ brus.sugar, brus.container] | select | join(' · ') }}
+      {% if brus.average is number %}Snitt {{ ('%.1f' | format(brus.average)) | replace('.', ',') }} fra {{ brus.count }} · plass {{ brus.rank }}{% else %}Ingen poeng ennå{% endif %}
+
+      {% else %}Ingen brus i dag.{% endfor %}
+```
 
 API-svarene og ICS-feeden inngår i de automatiske testene. YAML-oppsettet og Remote Calendar-oppsettet er kontrollert mot dokumentasjonen og gjenstår å prøve i en kjørende Home Assistant-instans.
