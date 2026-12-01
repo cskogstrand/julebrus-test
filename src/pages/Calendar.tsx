@@ -12,6 +12,7 @@ import {
   roundTable,
   scoreAverage,
   testStatus,
+  partial,
 } from '../model'
 import type { Day, TestPageProps } from '../model'
 import {
@@ -25,6 +26,7 @@ import {
   SodaTitle,
   cls,
 } from '../ui'
+import { Finale } from './Finale'
 import './calendar.css'
 
 const noPeeks: ReadonlySet<string> = new Set()
@@ -350,48 +352,15 @@ export default function Calendar(p: TestPageProps) {
   }
 
   function todayPanel() {
-    if (status === 'ended') {
-      const winner = standings[0]
-      const entry = winner && test.entries.find((e) => e.id === winner.entryId)
-      if (!entry)
-        return (
-          <div className="empty">
-            <Bottle entry={{ color: '' }} size="l" />
-            <h2 id="today-title">Kalenderen er avsluttet</h2>
-            <p className="empty-text">Ingen av brusene fikk poeng, så det ble ingen vinner.</p>
-          </div>
-        )
+    // Ended with a winner shows the finale instead of this panel.
+    if (status === 'ended')
       return (
-        <>
-          <div className="today-head">
-            <span className="cell today-portrait" data-pastel="butter">
-              <Bottle entry={entry} testId={test.id} size="l" zoom />
-            </span>
-            <div className="today-title">
-              <h2 id="today-title">
-                <a href={links.day(test.id, entry.date)}>
-                  <SodaTitle soda={entry} stack />
-                </a>
-              </h2>
-              <p className="today-when">
-                <RankMedal rank={1} />
-                Vinner av kalenderen
-              </p>
-              <SodaMeta entry={entry} />
-            </div>
-          </div>
-          <p className="today-score">
-            <ScoreBadge value={winner.average} color={entry.color} />
-            <span>
-              poeng i snitt fra {count(winner.count, 'vurdering', 'vurderinger')}
-            </span>
-          </p>
-          <a className="button secondary wide" href={links.results(test.id)}>
-            Se alle resultatene
-          </a>
-        </>
+        <div className="empty">
+          <Bottle entry={{ color: '' }} size="l" />
+          <h2 id="today-title">Kalenderen er avsluttet</h2>
+          <p className="empty-text">Ingen av brusene fikk poeng, så det ble ingen vinner.</p>
+        </div>
       )
-    }
 
     if (status === 'planned') {
       const first = list.find((day) => day.entries.length)?.date ?? test.startDate
@@ -563,11 +532,17 @@ export default function Calendar(p: TestPageProps) {
     )
   }
 
+  // Once the last door is behind us and a soda has won, the podium takes over today's panel and the standings.
+  const over = status === 'ended' && standings.length > 0
   return (
-    <div className="cal">
-      <section className="card cal-today" aria-labelledby="today-title">
-        {todayPanel()}
-      </section>
+    <div className={cls('cal', over && 'over')}>
+      {over ? (
+        <Finale test={test} standings={standings} />
+      ) : (
+        <section className="card cal-today" aria-labelledby="today-title">
+          {todayPanel()}
+        </section>
+      )}
 
       <section className="cal-doors" aria-labelledby="doors-title">
         <h2 className="sr-only" id="doors-title">
@@ -616,6 +591,7 @@ export default function Calendar(p: TestPageProps) {
         </ol>
       </section>
 
+      {!over && (
       <section className="card cal-standings" aria-labelledby="standings-title">
         <h2 id="standings-title">{status === 'ended' ? 'Sluttstillingen' : 'Stillingen'}</h2>
         {standings.length ? (
@@ -631,6 +607,12 @@ export default function Calendar(p: TestPageProps) {
                       <SodaTitle soda={entry} stack />
                     </a>
                     <b className="num">{points(row.average)}</b>
+                    {status !== 'ended' && partial(test, row) && (
+                      <span className="standing-note">
+                        {partial(test, row)}
+                        <span className="sr-only"> har gitt poeng, foreløpig</span>
+                      </span>
+                    )}
                   </li>
                 )
               })}
@@ -645,6 +627,7 @@ export default function Calendar(p: TestPageProps) {
           </p>
         )}
       </section>
+      )}
     </div>
   )
 }

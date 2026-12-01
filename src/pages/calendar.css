@@ -155,6 +155,15 @@
   font-size: var(--t-22);
   font-weight: 800;
 }
+.standing-note {
+  flex: none;
+  padding: 0 8px;
+  border: 1px dashed var(--numeral);
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  font-size: var(--t-13);
+  font-weight: 700;
+}
 .cal-standings .link {
   display: inline-flex;
   align-items: center;
@@ -732,6 +741,15 @@ a.door.today:hover {
   }
   .cal-standings {
     grid-area: 2 / 2;
+  }
+}
+@media (min-width: 1000px) {
+  /* The finale spans the page; the doors stay below it as the year's record. */
+  .cal.over {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cal.over > * {
+    grid-area: auto;
   }
 }
 @media (min-width: 1360px) {

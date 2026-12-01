@@ -512,6 +512,12 @@ export function roundTable(
 
 export type Standing = ReturnType<typeof standings>[number];
 
+// While not everyone at the table has scored a soda, its average is provisional: "2 av 4".
+export function partial(test: TasteTest, standing: Standing) {
+  const seated = roundTable(test, standing.entryId).length;
+  return standing.count < seated ? `${standing.count} av ${seated}` : undefined;
+}
+
 // Shared ranks over the sodas this viewer may see, best first. Unscored sodas are not in the list.
 export function ranking(
   test: TasteTest,

@@ -1491,6 +1491,102 @@ body:has(dialog[open]) {
   color: var(--ink-2);
 }
 
+/* The finale: the top three on a podium, second and third either side of the winner. */
+.finale {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.finale h2 {
+  font-size: var(--t-28);
+  font-weight: 800;
+  line-height: 1.15;
+}
+.podium {
+  display: grid;
+  grid-template-areas: 'second first third';
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+}
+.podium > li {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 6px;
+  min-width: 0;
+}
+.podium-1 {
+  grid-area: first;
+}
+.podium-2 {
+  grid-area: second;
+}
+.podium-3 {
+  grid-area: third;
+}
+.podium-cell {
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: 112px;
+  padding-bottom: 12px;
+  border-radius: var(--r-card);
+}
+.podium-cell .bottle {
+  --bottle: 64px;
+}
+.podium-1 .podium-cell {
+  height: 160px;
+}
+.podium-1 .podium-cell .bottle {
+  --bottle: 112px;
+}
+.podium a {
+  max-width: 100%;
+  font-size: var(--t-14);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.podium-1 a {
+  font-size: var(--t-16);
+}
+.podium a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.finale-tally {
+  color: var(--ink-2);
+  font-size: var(--t-14);
+}
+@media (min-width: 760px) {
+  .finale h2 {
+    font-size: var(--t-36);
+  }
+  .podium {
+    gap: 16px;
+  }
+  .podium-cell {
+    height: 140px;
+  }
+  .podium-cell .bottle {
+    --bottle: 88px;
+  }
+  .podium-1 a {
+    font-size: var(--t-18);
+  }
+  .podium-1 .podium-cell {
+    height: 200px;
+  }
+  .podium-1 .podium-cell .bottle {
+    --bottle: 136px;
+  }
+}
+
 /* The one settle: a door that opens or takes focus. */
 @media (prefers-reduced-motion: no-preference) {
   .settle,
