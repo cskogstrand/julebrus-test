@@ -188,7 +188,13 @@ export default function Home(p: PageProps) {
       p.go(links.test(id))
     })
   const ended = p.tests.filter((test) => testStatus(test, p.today) === 'ended')
-  const current = p.tests.filter((test) => !ended.includes(test))
+  // The running calendar first, then the planned ones.
+  const current = p.tests
+    .filter((test) => !ended.includes(test))
+    .sort(
+      (a, b) =>
+        Number(testStatus(b, p.today) === 'running') - Number(testStatus(a, p.today) === 'running'),
+    )
   const create = (
     <a className="button" href={links.create}>
       <Plus size={18} aria-hidden="true" />
@@ -214,7 +220,7 @@ export default function Home(p: PageProps) {
           )}
           {ended.length > 0 && (
             <section className="stack" aria-labelledby="home-ended">
-              <h2 id="home-ended">Avsluttede tester</h2>
+              <h2 id="home-ended">Avsluttede kalendere</h2>
               <ul className="stack">
                 {ended.map((test, index) => (
                   <CalendarCard

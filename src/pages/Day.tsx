@@ -908,7 +908,10 @@ export default function Day(p: TestPageProps) {
                   ', er hemmelig til dagen kommer. Da kan bordet smake og gi poeng.'}
             </p>
             {peekable && (
-              <Button onClick={() => door.entries.forEach((entry) => p.peek(entry.id))}>
+              <Button
+                variant="secondary"
+                onClick={() => door.entries.forEach((entry) => p.peek(entry.id))}
+              >
                 <Eye size={18} aria-hidden="true" />
                 Tjuvtitt på luken
               </Button>

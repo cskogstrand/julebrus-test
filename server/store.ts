@@ -339,7 +339,7 @@ export function visibleTests(db: DatabaseSync, user: User): TasteTest[] {
 export function readTest(db: DatabaseSync, user: User, id: string): TasteTest {
   const row = db.prepare('SELECT document FROM tests WHERE id=?').get(id)
   const test = row && storedTest(row.document, catalog(db))
-  requireValue(test && canRead(user, test), 404, 'Fant ikke testen.')
+  requireValue(test && canRead(user, test), 404, 'Fant ikke kalenderen.')
   return test
 }
 
@@ -390,7 +390,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
     requireValue(
       manager || action === 'scores',
       403,
-      'Bare testlederen eller en administrator kan endre testen.',
+      'Bare testlederen eller en administrator kan endre kalenderen.',
     )
     let resultId = id
     let ids: string[] | undefined
@@ -417,7 +417,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           }
           if (old && old !== test.photoId) dropPhoto(db, test, old)
         }
-        record(test, `${user.name} endret testoppsettet.`)
+        record(test, `${user.name} endret oppsettet.`)
         break
       }
       case 'entries': {
@@ -578,7 +578,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
       case 'scores': {
         const participant = test.participants.find((p) => p.id === data.participantId)
         const entry = test.entries.find((e) => e.id === data.entryId)
-        requireValue(participant && entry, 404, 'Fant ikke brusen eller deltakeren i denne testen.')
+        requireValue(participant && entry, 404, 'Fant ikke brusen eller deltakeren i denne kalenderen.')
         requireValue(
           manager || participant.userId === user.id,
           403,
