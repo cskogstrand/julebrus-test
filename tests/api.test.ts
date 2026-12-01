@@ -151,6 +151,19 @@ test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
     assert.equal((await owner.photo(id, photoId)).status, 404)
     assert.equal((await owner.photo(id, replacementId)).status, 200)
 
+    // The header picture takes a photo of the largest allowed size, and goes with the export.
+    const large = Buffer.concat([
+      bytes.subarray(0, -2),
+      Buffer.alloc(maxPhotoBytes - bytes.length),
+      bytes.subarray(-2),
+    ])
+    await owner.ok('/tests/' + id, { ...testData, photo: jpegPrefix + large.toString('base64') })
+    const headerId = (await owner.state()).tests[0].photoId!
+    assert.equal((await owner.photo(id, headerId)).status, 200)
+    assert.ok((await owner.ok('/admin/export')).tests[0].photos[headerId])
+    await owner.ok('/tests/' + id, { ...testData, photo: null })
+    assert.equal((await owner.photo(id, headerId)).status, 404)
+
     await owner.ok('/admin/clear', { confirmation: 'TØM DATABASE' })
     await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
     await owner.ok('/admin/import', backup)

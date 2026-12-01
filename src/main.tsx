@@ -39,6 +39,7 @@ import type { PageProps, Route } from './model'
 import { Avatar, Button, Dialog } from './ui'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
+import { photoUrl } from '../shared/photo'
 import '@fontsource/m-plus-rounded-1c/latin-400.css'
 import '@fontsource/m-plus-rounded-1c/latin-500.css'
 import '@fontsource/m-plus-rounded-1c/latin-700.css'
@@ -225,6 +226,7 @@ function TestHeader({
   const Name = onDay ? 'p' : 'h1'
   return (
     <div className={onDay ? 'band on-day' : 'band'}>
+      {test.photoId && <img className="band-photo" src={photoUrl(test.id, test.photoId)} alt="" />}
       <div className="container">
         <div className="band-title">
           <Name className="test-name">{test.name}</Name>

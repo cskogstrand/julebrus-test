@@ -406,6 +406,16 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           'Perioden må dekke alle planlagte bruser.',
         )
         Object.assign(test, { name, startDate, endDate, reveal })
+        if (data.photo !== undefined) {
+          const old = test.photoId
+          if (data.photo === null) delete test.photoId
+          else {
+            const photo = decodePhoto(data.photo)
+            storePhoto(db, id, photo.id, photo.bytes)
+            test.photoId = photo.id
+          }
+          if (old && old !== test.photoId) dropPhoto(db, test, old)
+        }
         record(test, `${user.name} endret testoppsettet.`)
         break
       }
@@ -439,9 +449,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
             storePhoto(db, id, photo.id, photo.bytes)
             saved.photoId = photo.id
           }
-          if (oldPhoto && !test.entries.some((e) => e.photoId === oldPhoto)) {
-            db.prepare('DELETE FROM photos WHERE testId=? AND id=?').run(id, oldPhoto)
-          }
+          if (oldPhoto) dropPhoto(db, test, oldPhoto)
         }
         test.entries.sort(byDate)
         record(
@@ -508,12 +516,8 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           [removed.length, 'fjernet'],
         ].flatMap(([count, word]) => (count ? [`${count} ${word}`] : []))
         if (!parts.length) return { id, ids }
-        for (const { photoId } of removed) {
-          if (photoId && !entries.some((e) => e.photoId === photoId)) {
-            db.prepare('DELETE FROM photos WHERE testId=? AND id=?').run(id, photoId)
-          }
-        }
         test.entries = entries.sort(byDate)
+        for (const { photoId } of removed) if (photoId) dropPhoto(db, test, photoId)
         record(test, `${user.name} oppdaterte kalenderen: ${parts.join(', ')}.`)
         break
       }
@@ -609,6 +613,12 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
     db.prepare('UPDATE tests SET document = ? WHERE id = ?').run(JSON.stringify(test), id)
     return { id: resultId, ids }
   })
+}
+
+// Deletes the photo once neither the test nor any of its sodas uses it.
+function dropPhoto(db: DatabaseSync, test: TasteTest, photoId: string) {
+  if (test.photoId === photoId || test.entries.some((e) => e.photoId === photoId)) return
+  db.prepare('DELETE FROM photos WHERE testId=? AND id=?').run(test.id, photoId)
 }
 
 const byDate = (a: Entry, b: Entry) =>

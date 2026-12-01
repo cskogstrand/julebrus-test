@@ -99,7 +99,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       'activity',
     ],
     'test',
-    ['reveal'],
+    ['reveal', 'photoId'],
   )
   const ownerId = t.ownerId === null ? null : id(t.ownerId)
   checked(
@@ -202,6 +202,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
     startDate,
     endDate,
     reveal: revealField(t.reveal),
+    ...(t.photoId === undefined ? {} : { photoId: id(t.photoId) }),
     participants,
     entries,
     scores,
@@ -251,7 +252,9 @@ function parseTests(value: unknown, userIds: Set<string>) {
     const source = item.source
     checked(source === null || source === 'workbook-2025', 'Ukjent testkilde.')
     const test = parseTest(item.test, userIds, source)
-    const ids = new Set(test.entries.flatMap((e) => (e.photoId ? [e.photoId] : [])))
+    const ids = new Set(
+      [test, ...test.entries].flatMap((item) => (item.photoId ? [item.photoId] : [])),
+    )
     const photos = object(item.photos === undefined ? {} : item.photos, [...ids], 'brusbilder')
     const decoded = [...ids].map((id) => {
       const photo = decodePhoto(photos[id])
