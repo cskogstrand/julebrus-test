@@ -40,8 +40,10 @@ function CopyField({
       await navigator.clipboard.writeText(value)
       setState('copied')
     } catch {
+      // navigator.clipboard only exists in secure contexts, not on http://<home-assistant>:3000.
+      // ponytail: execCommand is deprecated, but it is the only copy that works over plain HTTP.
       input.current?.select()
-      setState('manual')
+      setState(document.execCommand('copy') ? 'copied' : 'manual')
     }
   }
   return (
