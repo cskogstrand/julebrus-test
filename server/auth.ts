@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
-import type { User } from '../shared/types.ts'
+import type { TokenAccess, User } from '../shared/types.ts'
 import { decodePhoto, field, renameParticipants, requireValue, transaction } from './store.ts'
 import type { Body } from './store.ts'
 
@@ -206,15 +206,26 @@ export function sessionUser(db: DatabaseSync, request: IncomingMessage): User | 
   return row as unknown as User | undefined
 }
 
-export function tokenUser(db: DatabaseSync, request: IncomingMessage): User {
-  const token = /^Bearer (jb_[a-f0-9]{64})$/i.exec(request.headers.authorization ?? '')?.[1]
+// Accepts `Bearer <key>`, or Basic auth with the key as password for clients that only do Basic.
+export function tokenUser(
+  db: DatabaseSync,
+  request: IncomingMessage,
+): { user: User; access: TokenAccess } {
+  const [scheme, value = ''] = (request.headers.authorization ?? '').split(' ')
+  const secret = /^basic$/i.test(scheme)
+    ? Buffer.from(value, 'base64').toString().split(':').slice(1).join(':')
+    : /^bearer$/i.test(scheme) && value
+  const token = /^jb_[a-f0-9]{64}$/i.exec(secret || '')?.[0]
   const row =
     token &&
     db
-      .prepare(`SELECT ${publicColumns} FROM users u JOIN tokens t ON t.userId=u.id WHERE t.hash=?`)
+      .prepare(
+        `SELECT ${publicColumns}, t.access FROM users u JOIN tokens t ON t.userId=u.id WHERE t.hash=?`,
+      )
       .get(digest(token))
   requireValue(row, 401, 'En gyldig API-nøkkel kreves.')
-  return row as unknown as User
+  const { access, ...user } = row as unknown as User & { access: TokenAccess }
+  return { user, access }
 }
 
 export function setSession(

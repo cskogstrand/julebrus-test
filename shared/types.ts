@@ -61,6 +61,8 @@ export interface Activity {
 // peek: everything is sent, and the client keeps future doors closed until asked.
 // open: everything is visible.
 export type Reveal = 'hidden' | 'peek' | 'open'
+// An API key sees what its account sees ('full') or what a participant sees ('participant').
+export type TokenAccess = 'full' | 'participant'
 
 export interface TasteTest {
   id: string
@@ -91,5 +93,5 @@ export interface AppState {
   products: Product[]
   tests: TasteTest[]
   users: (Pick<User, 'id' | 'name'> & Partial<Pick<User, 'username' | 'role' | 'avatar'>>)[]
-  tokens: { id: string; name: string; createdAt: string }[]
+  tokens: { id: string; name: string; access: TokenAccess; createdAt: string }[]
 }

@@ -125,6 +125,12 @@ export function openStore(path: string): DatabaseSync {
       color TEXT NOT NULL, sugar TEXT NOT NULL, container TEXT NOT NULL
     );
   `)
+  // Keys from before access levels read as much as their account.
+  if (!db.prepare('PRAGMA table_info(tokens)').all().some((column) => column.name === 'access')) {
+    db.exec(
+      "ALTER TABLE tokens ADD COLUMN access TEXT NOT NULL DEFAULT 'full' CHECK(access IN ('full','participant'))",
+    )
+  }
   return db
 }
 
@@ -264,8 +270,14 @@ export function storedTest(document: unknown, products: Map<string, Product>): T
 }
 
 // What the user may see: future sodas stay secret to participants while the test is hidden.
-export function forViewer(test: TasteTest, user: User, today = osloToday()): TasteTest {
-  if (canManage(user, test) || test.reveal !== 'hidden') return test
+// `manager` false gives a test leader or administrator the participants' view.
+export function forViewer(
+  test: TasteTest,
+  user: User,
+  today = osloToday(),
+  manager = canManage(user, test),
+): TasteTest {
+  if (manager || test.reveal !== 'hidden') return test
   const secret = test.entries.filter((e) => e.date > today)
   const ids = new Set(secret.map((e) => e.id))
   return {

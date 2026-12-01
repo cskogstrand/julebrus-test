@@ -39,7 +39,7 @@ function sourceFixture() {
       admin.id,
       Date.now() + 3000,
     )
-    db.prepare('INSERT INTO tokens VALUES (?,?,?,?,?)').run(
+    db.prepare('INSERT INTO tokens (id,userId,name,hash,createdAt) VALUES (?,?,?,?,?)').run(
       's',
       admin.id,
       'private-token-fixture',
