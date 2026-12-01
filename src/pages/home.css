@@ -6,7 +6,7 @@
 .calendar-card:hover {
   border-color: var(--ink-3);
 }
-.calendar-card:has(h2 a:focus-visible) {
+.calendar-card:has(:is(h2, h3) a:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

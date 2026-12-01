@@ -11,6 +11,8 @@
   --surface: #ffffff;
   --surface-2: #f4f1f8;
   --line: #e7e3ee;
+  /* Edges that identify a control (inputs, the selected segment): at least 3:1 on --surface and --surface-2. */
+  --edge: #8f88a6;
   --ink: #2b2a33;
   --ink-2: #5b5868;
   --ink-3: #747087;
@@ -72,6 +74,7 @@
   --surface: #252230;
   --surface-2: #2f2b3c;
   --line: #3d384c;
+  --edge: #7a7391;
   --ink: #f4f1f8;
   --ink-2: #c5bfd4;
   --ink-3: #9a93ad;
@@ -109,6 +112,7 @@
     --surface: #252230;
     --surface-2: #2f2b3c;
     --line: #3d384c;
+    --edge: #7a7391;
     --ink: #f4f1f8;
     --ink-2: #c5bfd4;
     --ink-3: #9a93ad;
@@ -710,6 +714,10 @@ kbd {
   .in-test {
     --tabbar: calc(61px + env(safe-area-inset-bottom));
   }
+  /* Keep keyboard focus clear of the fixed tab bar. */
+  :root:has(.in-test) {
+    scroll-padding-bottom: calc(73px + env(safe-area-inset-bottom));
+  }
 }
 
 /* Buttons */
@@ -778,7 +786,7 @@ textarea {
   width: 100%;
   min-height: 44px;
   padding: 9px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: var(--r-control);
   background-color: var(--surface-2);
   color: var(--ink);
@@ -939,7 +947,7 @@ input[type='date'] {
 .segmented > [aria-current],
 .segmented > [aria-pressed='true'],
 .segmented > label:has(:checked) {
-  border-color: var(--line);
+  border-color: var(--edge);
   background: var(--surface);
   color: var(--ink);
 }
@@ -1151,6 +1159,9 @@ img.bottle {
   object-fit: cover;
 }
 .bottle-zoom {
+  /* Above the stretched row links on Results, People and Bruser. */
+  position: relative;
+  z-index: 2;
   flex: none;
   display: inline-flex;
   padding: 0;
