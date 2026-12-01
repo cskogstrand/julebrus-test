@@ -49,7 +49,7 @@ export function Soda({
   return (
     <div className="res-soda">
       {door != null && <DoorTab n={door} />}
-      <Bottle entry={entry} testId={test.id} size={meta ? 'm' : 's'} />
+      <Bottle entry={entry} testId={test.id} size={meta ? 'm' : 's'} zoom />
       <span className="res-soda-text">
         <span>
           <a className="res-name" href={links.day(test.id, entry.date)}>

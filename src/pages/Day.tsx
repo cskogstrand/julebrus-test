@@ -330,7 +330,7 @@ function Scoring({
     <div className="scoring">
       <div className="scoring-top">
         <div className="scoring-head">
-          <Bottle entry={entry} testId={test.id} />
+          <Bottle entry={entry} testId={test.id} zoom />
           <div>
             <h1>
               <SodaTitle soda={entry} stack />
@@ -476,7 +476,7 @@ function Soda({
     <section className="soda" aria-labelledby={id}>
       <div className="soda-head">
         <span className="cell soda-portrait" data-pastel={pastel(index)}>
-          <Bottle entry={entry} testId={test.id} size="l" />
+          <Bottle entry={entry} testId={test.id} size="l" zoom />
         </span>
         <div className="soda-title">
           <Name id={id}>

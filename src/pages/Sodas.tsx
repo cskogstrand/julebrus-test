@@ -818,7 +818,7 @@ export default function Sodas(p: PageProps) {
                     </td>
                     <th role="rowheader" scope="row" className="col-soda">
                       <div className="sd-soda">
-                        <Bottle entry={row.latest.entry} testId={row.latest.test.id} />
+                        <Bottle entry={row.latest.entry} testId={row.latest.test.id} zoom />
                         <span className="sd-soda-text">
                           <button
                             type="button"
