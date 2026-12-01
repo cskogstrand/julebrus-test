@@ -125,7 +125,7 @@
   gap: 10px;
   min-height: 44px;
   padding: 0 10px;
-  border-radius: 12px;
+  border-radius: var(--r-control);
   cursor: pointer;
 }
 .sd-check:hover {
