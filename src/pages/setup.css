@@ -166,7 +166,7 @@
 }
 .vacant .sum-text > b {
   color: var(--ink-2);
-  font-weight: 400;
+  font-weight: 500;
 }
 .sum > svg:not(.bonus-mark) {
   flex: none;
