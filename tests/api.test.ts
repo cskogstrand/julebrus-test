@@ -1138,3 +1138,60 @@ test('administrator endrer brukere, og minst én administrator består', async (
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('dagens brus kan hentes som JSON og bilde med en API-nøkkel', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-i-dag-'))
+  const { server, base } = await start(join(dir, 'i-dag.sqlite'))
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'I dag', startDate: day(-1), endDate: day(1) })
+    const path = '/tests/' + id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const add = async (name: string, offset: number, extra = {}): Promise<string> =>
+      (await owner.ok(path + '/entries', { name, date: day(offset), ...extra })).id
+    await add('Gårsdagens brus', -1, { photo })
+    const bonus = await add('Dagens bonus', 0, { bonus: true, photo })
+    const main = await add('Dagens brus', 0)
+    await add('Hemmelig brus', 1, { photo })
+    const score = { taste: 6, texture: 7, christmas: 8 }
+    await owner.ok(path + '/scores', { ...score, participantId: pid, entryId: main })
+    const { token } = await member.ok('/tokens', { name: 'Dashboard' })
+    const api = '/v1/tests/' + id + '/today'
+
+    // The main soda comes first, then bonus sodas, each with its ranking.
+    const today = await member.ok(api, undefined, token)
+    assert.deepEqual(
+      [today.date, today.photo, today.entries.map((e: { id: string }) => e.id)],
+      [day(0), true, [main, bonus]],
+    )
+    assert.deepEqual(
+      [today.entries[0].average, today.entries[0].count, today.entries[0].rank],
+      [7, 1, 1],
+    )
+    assert.deepEqual([today.entries[1].average, today.entries[1].count], [null, 0])
+    assert.ok(!('photoId' in today.entries[1]))
+    assert.ok(!JSON.stringify(today).includes('Hemmelig'))
+
+    // Without a photo on the main soda, the picture is the bonus soda's.
+    const picture = await fetch(base + '/api' + api + '.jpg', {
+      headers: { authorization: 'Basic ' + Buffer.from('ha:' + token).toString('base64') },
+    })
+    assert.equal(picture.status, 200)
+    assert.equal(picture.headers.get('content-type'), 'image/jpeg')
+    assert.deepEqual(Buffer.from(await picture.arrayBuffer()), bytes)
+    assert.equal((await fetch(base + '/api' + api + '.jpg')).status, 401)
+
+    await owner.ok(path + '/entries', {
+      id: bonus,
+      name: 'Dagens bonus',
+      date: day(0),
+      bonus: true,
+      photo: null,
+    })
+    assert.equal((await member.send(api + '.jpg', undefined, token)).status, 404)
+    assert.equal((await member.ok(api, undefined, token)).photo, false)
+  } finally {
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})

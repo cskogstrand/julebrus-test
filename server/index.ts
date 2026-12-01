@@ -179,18 +179,39 @@ function summary(test: TasteTest) {
 function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
   requireValue(request.method === 'GET', 405, 'Integrasjons-API-et støtter bare lesing.')
   const { user, access } = tokenUser(db, request)
+  const today = osloToday()
   if (path === '/api/v1/tests') {
     return { tests: visibleTests(db, user).map((test) => summary(view(test))) }
   }
-  const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|calendar\.ics|leaderboard))?$/.exec(path)
+  const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|calendar\.ics|leaderboard|today|today\.jpg))?$/.exec(
+    path,
+  )
   requireValue(match, 404, 'Ukjent API-endepunkt.')
   const test = view(readTest(db, user, match[1]))
   if (match[2] === 'calendar.ics') return icsCalendar(test)
+  // Today's sodas, the main one before any bonus sodas.
+  const todays = test.entries
+    .filter((entry) => entry.date === today)
+    .sort((a, b) => Number(a.bonus) - Number(b.bonus))
+  const photoId = todays.find((entry) => entry.photoId)?.photoId
+  if (match[2] === 'today.jpg') {
+    const row = photoId && db.prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?').get(test.id, photoId)
+    requireValue(row, 404, 'Dagens brus har ikke bilde.')
+    return row.jpeg as Uint8Array
+  }
   const calendar = test.entries.map(({ photoId, ...entry }) => entry)
   if (match[2] === 'calendar') return { calendar }
   const leaderboard = standings(test)
   const winners = leaderboard.filter((row) => row.rank === 1)
   if (match[2] === 'leaderboard') return { leaderboard, winners }
+  if (match[2] === 'today') {
+    const ranking = new Map(leaderboard.map((row) => [row.entryId, row]))
+    const entries = todays.map(({ photoId, ...entry }) => {
+      const row = ranking.get(entry.id)
+      return { ...entry, average: row?.average ?? null, count: row?.count ?? 0, rank: row?.rank ?? null }
+    })
+    return { date: today, photo: Boolean(photoId), entries }
+  }
   return {
     ...summary(test),
     calendar,
@@ -200,10 +221,10 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
   }
 
   function view(test: TasteTest) {
-    if (access === 'full') return forViewer(test, user)
+    if (access === 'full') return forViewer(test, user, today)
     // A dashboard cannot choose to peek, so peek reads as hidden.
     const strict = test.reveal === 'peek' ? { ...test, reveal: 'hidden' as const } : test
-    return forViewer(strict, user, osloToday(), false)
+    return forViewer(strict, user, today, false)
   }
 }
 
@@ -308,7 +329,8 @@ export function createApp(options: ServerOptions) {
           }
           throw error
         }
-        if (typeof result !== 'string') json(response, result)
+        if (result instanceof Uint8Array) jpeg(response, result)
+        else if (typeof result !== 'string') json(response, result)
         else {
           response.setHeader('Cache-Control', 'no-store')
           response.setHeader('Content-Type', 'text/calendar; charset=utf-8')
