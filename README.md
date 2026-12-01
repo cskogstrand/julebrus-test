@@ -57,7 +57,7 @@ Appen har to nivåer. **Kalendere** viser alle testene du har tilgang til. Konto
 
 Hver brus peker på et produkt: merke, navn, farge, sukker og emballasje. Merke og navn velges fra lister over det som er brukt før, eller med **Nytt merke …** og **Nytt navn …**. Når du velger et kjent merke og navn, fylles farge, sukker og emballasje inn fra den varianten som er brukt mest, og kan endres etterpå. Samme fem verdier gir samme produkt, uansett store og små bokstaver, så samme brus kan sammenlignes på tvers av kalendere. En annen emballasje eller farge er et eget produkt. En liste som limes inn, kan være kolonnene Merke, Navn, Farge, Sukker og Emballasje kopiert rett fra et regneark. Ellers deles hver linje i merke og navn. Ved første oppstart etter oppdateringen kobles alle lagrede bruser til produkter, og 2025-arkivet får rettede merkenavn.
 
-Under **Oppsett → Test** velger testlederen hvor mye deltakerne får se av kommende bruser. Valget heter `reveal` i API-et.
+Under **Oppsett → Innstillinger** velger testlederen hvor mye deltakerne får se av kommende bruser. Valget heter `reveal` i API-et.
 
 - `hidden` er standard. Kommende bruser er hemmelige til dagen kommer. Deltakerne ser at luken finnes, men ikke hva den inneholder, og kan først gi poeng på dagen.
 - `peek` holder lukene lukket til deltakeren selv velger å kikke.

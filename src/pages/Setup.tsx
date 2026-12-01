@@ -312,7 +312,7 @@ function TestSettings({
 
   return (
     <section className="setup-panel setup-test" hidden={!active} aria-labelledby="setup-test">
-      <h2 id="setup-test">Test</h2>
+      <h2 id="setup-test">Innstillinger</h2>
       <form className="card stack" onSubmit={submit}>
         <Field label="Navn">
           <input
@@ -381,7 +381,7 @@ export default function Setup(p: TestPageProps) {
         items={[
           { key: 'bruser', label: 'Bruser', href: links.setup(test.id) },
           { key: 'deltakere', label: 'Deltakere', href: links.setup(test.id, 'deltakere') },
-          { key: 'test', label: 'Test', href: links.setup(test.id, 'test') },
+          { key: 'test', label: 'Innstillinger', href: links.setup(test.id, 'test') },
         ]}
       />
       {tab !== 'bruser' && unsaved > 0 && (
