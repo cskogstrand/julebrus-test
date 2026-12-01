@@ -465,7 +465,7 @@
     text-align: right;
   }
   .sodas td :is(input, select) {
-    min-height: 36px;
+    min-height: var(--compact);
     padding: 5px 10px;
     font-size: var(--t-14);
   }
@@ -654,11 +654,6 @@
 .people-add form {
   display: grid;
   gap: 12px;
-}
-@media (pointer: coarse) {
-  .people-list .button.compact {
-    min-height: 44px;
-  }
 }
 @media (min-width: 600px) {
   .people-list > li {

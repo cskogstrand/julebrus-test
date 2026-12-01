@@ -303,11 +303,6 @@
   display: grid;
   gap: 16px;
 }
-@media (pointer: coarse) {
-  .product-table .button.compact {
-    min-height: 44px;
-  }
-}
 @media (min-width: 600px) {
   .product-variant {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -335,7 +330,7 @@
     display: none;
   }
   .product-table thead th button {
-    min-height: 36px;
+    min-height: var(--compact);
   }
   .product-table tbody tr {
     display: grid;

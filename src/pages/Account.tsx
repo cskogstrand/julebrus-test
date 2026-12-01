@@ -336,38 +336,40 @@ function Statistics({ p, user }: { p: PageProps; user: User }) {
         <p className="muted">{summary}</p>
       </div>
       {rows.length > 0 && (
-        <table className="stat-table">
-          <thead>
-            <tr>
-              <th scope="col">Kalender</th>
-              <th scope="col" className="num">
-                Vurderinger
-              </th>
-              <th scope="col" className="num">
-                Snitt gitt
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ test, me, scores }) => {
-              const given = average(scores)
-              return (
-                <tr key={test.id}>
-                  <td>
-                    <a className="link" href={links.people(test.id, me.id)}>
-                      {test.name}
-                    </a>
-                    <small>
-                      {periodLabel(test, true)} · {statusLabel[testStatus(test, p.today)]}
-                    </small>
-                  </td>
-                  <td className="num">{scores.length}</td>
-                  <td className="num">{given == null ? '–' : points(given)}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="stat-table">
+            <thead>
+              <tr>
+                <th scope="col">Kalender</th>
+                <th scope="col" className="num">
+                  Vurderinger
+                </th>
+                <th scope="col" className="num">
+                  Snitt gitt
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ test, me, scores }) => {
+                const given = average(scores)
+                return (
+                  <tr key={test.id}>
+                    <td>
+                      <a className="link" href={links.people(test.id, me.id)}>
+                        {test.name}
+                      </a>
+                      <small>
+                        {periodLabel(test, true)} · {statusLabel[testStatus(test, p.today)]}
+                      </small>
+                    </td>
+                    <td className="num">{scores.length}</td>
+                    <td className="num">{given == null ? '–' : points(given)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )

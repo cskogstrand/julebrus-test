@@ -338,7 +338,7 @@
   .res-standings thead th button,
   .res-standings thead th.num button {
     flex-direction: row;
-    min-height: 36px;
+    min-height: var(--compact);
     margin: 0;
     padding: 0 10px;
     border: 1px solid transparent;
@@ -372,11 +372,6 @@
   .res-standings.table tbody .col-soda {
     min-height: 58px;
     padding-left: 96px;
-  }
-}
-@media (pointer: coarse) {
-  .res-standings thead th button {
-    min-height: 44px;
   }
 }
 
