@@ -308,16 +308,22 @@ button.door.closed:hover {
   --bottle: 24px;
 }
 .door-plan-name {
-  display: -webkit-box;
   min-width: 0;
-  overflow: hidden;
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: var(--t-12);
   font-weight: 700;
   line-height: 1.25;
   text-align: left;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+}
+.door-plan-name .soda-product,
+.door-today-name .soda-product {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.door-plan-name .soda-product {
+  font-size: var(--t-12);
+  font-weight: 500;
 }
 .door .door-bonus {
   height: 18px;
@@ -467,20 +473,22 @@ a.door.today:hover {
   color: var(--ink);
 }
 .door-today-name {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: var(--t-13);
-  font-weight: 700;
+  min-width: 0;
+  font-size: var(--t-14);
+  font-weight: 800;
   line-height: 1.25;
   text-align: left;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+}
+.door-today-name .soda-product {
+  color: inherit;
+  font-size: var(--t-12);
+  font-weight: 500;
 }
 
 @container (max-width: 99.98px) {
   /* Thumb-sized: the name plate keeps one line with the short name; "Julebrus" is left to the day page. */
   .opened .plate span,
-  .door-today-name span,
+  .door-today-name .soda-product,
   .door-plan-name,
   .door-add > span {
     position: absolute;
@@ -670,8 +678,10 @@ a.door.today:hover {
     -webkit-line-clamp: 2;
   }
   .door-today-name {
-    font-size: var(--t-14);
-    -webkit-line-clamp: 3;
+    font-size: var(--t-16);
+  }
+  .door-today-name .soda-product {
+    white-space: normal;
   }
   .door-add {
     font-size: var(--t-13);

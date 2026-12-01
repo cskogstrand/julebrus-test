@@ -14,7 +14,7 @@ import { brandsOf } from '../../shared/products'
 import { count, criteria, dateLabel, mean, points } from '../format'
 import { canManage, doorNumber, links, testStatus } from '../model'
 import type { PageProps } from '../model'
-import { Bottle, Button, EmptyState, Field, RankMedal, SodaMeta, SubTabs, cls } from '../ui'
+import { Bottle, Button, EmptyState, Field, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
 import {
   activeFilters,
   calendarLabels,
@@ -516,7 +516,7 @@ function Detail({
                   </td>
                   {variants && (
                     <td className="sd-variant">
-                      {t.entry.name}
+                      <SodaTitle soda={t.entry} />
                       <SodaMeta entry={t.entry} />
                     </td>
                   )}
@@ -828,8 +828,7 @@ export default function Sodas(p: PageProps) {
                             onClick={() => setOpen(expanded ? null : row.key)}
                           >
                             <span>
-                              <b>{row.brand}</b>
-                              {row.name && ' ' + row.name}{' '}
+                              <SodaTitle soda={{ name: row.brand, brand: row.brand, productName: row.name }} />{' '}
                               <ChevronDown className="sd-chevron" size={16} aria-hidden="true" />
                             </span>
                           </button>

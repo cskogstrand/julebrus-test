@@ -12,7 +12,7 @@ import {
   visibleEntries,
 } from '../model'
 import type { TestPageProps } from '../model'
-import { Bottle, Button, DoorTab, EmptyState, RankMedal, SodaMeta, SubTabs, cls } from '../ui'
+import { Bottle, Button, DoorTab, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
 import './results.css'
 
 // The sodas results are about: those this viewer may see that have opened or already have a score,
@@ -53,7 +53,7 @@ export function Soda({
       <span className="res-soda-text">
         <span>
           <a className="res-name" href={links.day(test.id, entry.date)}>
-            {entry.name}
+            <SodaTitle soda={entry} />
           </a>
           {entry.bonus && <span className="chip plain">Bonus</span>}
         </span>

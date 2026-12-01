@@ -201,7 +201,7 @@
   text-align: left;
   outline: none;
 }
-.sd-name b {
+.sd-name .soda-brand {
   font-weight: 700;
 }
 /* The whole row opens and closes the detail. */
