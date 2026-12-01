@@ -515,6 +515,45 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
     const ownerDetail = await owner.ok(api, undefined, ownerToken)
     assert.deepEqual([ownerDetail.scoreCount, ownerDetail.leaderboard.length], [3, 3])
 
+    // A participant-level key gives the test leader and administrators the participants' view.
+    for (const leader of [owner, admin]) {
+      assert.equal((await leader.send('/tokens', { name: 'Feil', access: 'alt' })).status, 400)
+      const { token: dash } = await leader.ok('/tokens', { name: 'Kjøkken', access: 'participant' })
+      assert.deepEqual((await leader.ok(api + '/calendar', undefined, dash)).calendar, seen.entries)
+      assert.equal((await leader.ok(api, undefined, dash)).scoreCount, 2)
+    }
+    assert.deepEqual(
+      (await owner.state()).tokens.map((t) => [t.name, t.access]),
+      [
+        ['Kjøkken', 'participant'],
+        ['Testleder', 'full'],
+      ],
+    )
+    const { token: kitchen } = await owner.ok('/tokens', { name: 'HA', access: 'participant' })
+    const ics = async (key: string, password = key) => {
+      const basic = Buffer.from('ha:' + password).toString('base64')
+      return fetch(base + '/api' + api + '/calendar.ics', {
+        headers: { authorization: 'Basic ' + basic },
+      })
+    }
+    const denied = await ics(kitchen, 'jb_feil')
+    assert.equal(denied.status, 401)
+    assert.match(denied.headers.get('www-authenticate') ?? '', /^Basic realm=/)
+    const feed = await ics(kitchen)
+    assert.equal(feed.status, 200)
+    assert.match(feed.headers.get('content-type') ?? '', /^text\/calendar/)
+    const text = await feed.text()
+    assert.ok(text.startsWith('BEGIN:VCALENDAR\r\n') && text.endsWith('END:VCALENDAR\r\n'))
+    assert.ok(text.split('\r\n').every((line) => Buffer.byteLength(line) <= 75))
+    assert.ok(!text.includes('Hemmelig'))
+    const unfolded = text.replaceAll('\r\n ', '')
+    assert.ok(unfolded.includes('SUMMARY:Skjult brus (bonus)\r\n'))
+    assert.ok(unfolded.includes(`DTSTART;VALUE=DATE:${day(0).replaceAll('-', '')}\r\n`))
+    assert.ok(unfolded.includes('SUMMARY:Dagens brus\r\nDESCRIPTION:Snitt 8\\,0 av 10 fra 1'))
+    assert.equal(text.match(/BEGIN:VEVENT/g)?.length, 4)
+    const leaderFeed = await (await ics(ownerToken)).text()
+    assert.ok(leaderFeed.includes('SUMMARY:Hemmelig bonus (bonus)'))
+
     assert.equal((await member.send(path, { ...period, reveal: 'open' })).status, 403)
     assert.equal((await owner.send(path, { ...period, reveal: 'synlig' })).status, 400)
     for (const reveal of ['peek', 'open']) {
@@ -526,6 +565,11 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
       assert.equal(all.reveal, reveal)
       assert.deepEqual((await member.state()).tests[0], all)
       assert.deepEqual((await member.ok(api + '/calendar', undefined, token)).calendar, whole)
+      // A participant-level key keeps peek closed, since a dashboard cannot choose to peek.
+      assert.deepEqual(
+        (await owner.ok(api + '/calendar', undefined, kitchen)).calendar,
+        reveal === 'peek' ? [...whole.slice(0, 2), ...redacted] : whole,
+      )
     }
     const { id: openId } = await owner.ok('/tests', { ...period, reveal: 'open' })
     assert.equal((await owner.state()).tests.find((t) => t.id === openId)?.reveal, 'open')

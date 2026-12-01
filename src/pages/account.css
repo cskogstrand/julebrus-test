@@ -121,8 +121,9 @@
   gap: 8px 12px;
 }
 .inline-form {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: end;
-  max-width: 560px;
+  max-width: 760px;
 }
 .copy-row .button {
   min-width: 118px;

@@ -112,9 +112,14 @@ Den første kommandoen bruker midlertidig lagring og lokale HTTP-porter. Den and
 
 ## Lese-API
 
-Opprett en lesetilgang i appen med kontoen integrasjonen skal bruke. Kopier nøkkelen når den vises. Send `Authorization: Bearer <nøkkel>` ved hvert kall. Tilgangen følger kontoens rolle og deltakelse. En vanlig konto kan lese egne tester og tester der den er tilknyttet som deltaker. Administratorer kan lese alle tester. Eieren kan tilbakekalle nøkkelen i appen.
+Opprett en API-nøkkel under **Konto → API-nøkler**. Kopier nøkkelen når den vises. Send `Authorization: Bearer <nøkkel>` ved hvert kall. Klienter som bare støtter Basic auth, kan sende nøkkelen som passord med et vilkårlig brukernavn. Et avvist kall svarer 401 med `WWW-Authenticate: Basic`. En vanlig konto kan lese egne tester og tester der den er tilknyttet som deltaker. Administratorer kan lese alle tester. Eieren kan tilbakekalle nøkkelen i appen.
 
-I en test med skjulte luker (`reveal` er `hidden`) får bare testlederen og administratorer se kommende bruser. For andre kontoer kommer en brus med senere dato enn i dag, norsk tid, med `hidden: true`, tomme verdier i `name`, `color`, `sugar` og `container` og uten produktfeltene. Vurderingene av slike bruser holdes utenfor `scoreCount`, `leaderboard` og `winners` til dagen kommer.
+Hver nøkkel har et tilgangsnivå, som heter `access` i API-et.
+
+- `participant` (**Deltakervisning**) er forvalget i appen. Nøkkelen ser testene som en deltaker gjør, selv om kontoen er testleder eller administrator. I tester med `peek` skjuler den også kommende bruser, fordi et dashboard ikke kan velge å kikke. Bruk den på dashboards der kommende bruser ikke skal avsløres. Da trenger du ikke logge inn med en annen konto for å lage den.
+- `full` (**Full tilgang**) ser alt kontoen ser. Nøkler fra før tilgangsnivåene fantes har dette nivået, og det gjelder også når `access` ikke er med i `POST /api/tokens`.
+
+I en test med skjulte luker (`reveal` er `hidden`, eller `peek` for nøkler med deltakervisning) får bare nøkler med full tilgang fra testlederen og administratorer se kommende bruser. For andre nøkler kommer en brus med senere dato enn i dag, norsk tid, med `hidden: true`, tomme verdier i `name`, `color`, `sugar` og `container` og uten produktfeltene. Vurderingene av slike bruser holdes utenfor `scoreCount`, `leaderboard` og `winners` til dagen kommer.
 
 | GET | Innhold i JSON-svaret |
 | --- | --- |
@@ -122,6 +127,7 @@ I en test med skjulte luker (`reveal` er `hidden`) får bare testlederen og admi
 | `/api/v1/tests/{id}` | Alle oppsummeringsfeltene på toppnivå, pluss `calendar`, `leaderboard`, `winners` og `participants` med `id` og `name`. |
 | `/api/v1/tests/{id}/calendar` | `calendar` med `id`, `date`, `name`, `bonus`, `color`, `sugar` og `container` per brus, og `productId`, `brand` og `productName` for bruser som er koblet til et produkt. Datoer følger `YYYY-MM-DD`. Skjulte kommende bruser har også `hidden: true`. |
 | `/api/v1/tests/{id}/leaderboard` | `leaderboard` og `winners`. Begge er lister med `entryId`, `name`, `rank`, `average` og `count` (antall vurderinger). Alle på delt førsteplass er med i `winners`. Begge lister er tomme før første vurdering. |
+| `/api/v1/tests/{id}/calendar.ics` | Ikke JSON, men en iCalendar-feed (`text/calendar`). Hver brus er en heldagshendelse med brusens `id` som `UID`. Bonusbruser har «(bonus)» etter navnet, og skjulte kommende bruser heter «Skjult brus». Bruser med vurderinger har snitt, antall vurderinger og plassering i beskrivelsen. |
 
 For å finne test-ID-en kan du sette nøkkelen i skallvariabelen `JULEBRUS_TOKEN` og hente listen.
 
@@ -131,7 +137,7 @@ curl --fail-with-body -H "Authorization: Bearer ${JULEBRUS_TOKEN}" http://127.0.
 
 ## Home Assistant
 
-Ett REST-kall gir to sensorer. Den ene viser hvem som leder og beholder alle delte vinnere som attributt. Den andre viser antall bruser i dag og inneholder hele smaksplanen, inkludert bonusbruser. Med skjulte luker må nøkkelen tilhøre testlederen eller en administrator for at planen skal vise navnene på kommende bruser. Bruk en adresse Home Assistant kan nå, og bytt ut test-ID-en og nøkkelen i `secrets.yaml`. Eksemplet bygger på [Home Assistants REST-integrasjon](https://www.home-assistant.io/integrations/rest/).
+Ett REST-kall gir to sensorer. Den ene viser hvem som leder og beholder alle delte vinnere som attributt. Den andre viser antall bruser i dag og inneholder hele smaksplanen, inkludert bonusbruser. Med skjulte luker viser planen navnene på kommende bruser bare med en nøkkel med full tilgang fra testlederen eller en administrator. Bruk en adresse Home Assistant kan nå, og bytt ut test-ID-en og nøkkelen i `secrets.yaml`. Eksemplet bygger på [Home Assistants REST-integrasjon](https://www.home-assistant.io/integrations/rest/).
 
 ```yaml
 # secrets.yaml
@@ -162,4 +168,28 @@ rest:
         json_attributes: [calendar]
 ```
 
-Kalenderen er tilgjengelig i sensorens `calendar`-attributt som daterte oppføringer til et familiedashboard. API-svarene inngår i de automatiske testene. YAML-oppsettet er kontrollert mot dokumentasjonen og gjenstår å prøve i en kjørende Home Assistant-instans.
+### Kalender i Home Assistant
+
+Smaksplanen kan bli en ekte kalender-entitet med [Remote Calendar](https://www.home-assistant.io/integrations/remote_calendar/). Da vises den i kalendervisningen og kan starte automasjoner med triggeren for kalenderhendelser.
+
+1. Opprett en nøkkel med **Deltakervisning** i Brusklubben, så avslører ikke kalenderen kommende bruser.
+2. I Home Assistant går du til **Innstillinger → Enheter og tjenester → Legg til integrasjon → Remote Calendar**. Oppgi `https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/calendar.ics`.
+3. Home Assistant ber om brukernavn og passord. Skriv et vilkårlig brukernavn, for eksempel `ha`, og nøkkelen som passord.
+
+Remote Calendar henter feeden én gang i døgnet. Da kommer navnet på dagens brus og nye poeng sent. For hyppigere oppdatering slår du av **Aktiver polling for endringer** under integrasjonens systemvalg og legger til en automasjon. Bytt ut entitets-ID-en med den Home Assistant ga kalenderen.
+
+```yaml
+automation:
+  - alias: "Oppdater julebruskalenderen"
+    triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+    actions:
+      - action: homeassistant.update_entity
+        target:
+          entity_id: calendar.julebrus
+```
+
+Stillingen passer best i REST-sensorene ovenfor, som oppdateres hvert minutt. Kalenderens beskrivelse viser bare snittet for brusen hendelsen gjelder.
+
+API-svarene og ICS-feeden inngår i de automatiske testene. YAML-oppsettet og Remote Calendar-oppsettet er kontrollert mot dokumentasjonen og gjenstår å prøve i en kjørende Home Assistant-instans.

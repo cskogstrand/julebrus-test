@@ -8,6 +8,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AppState, TasteTest, User } from '../shared/types.ts'
 import { maxPhotoBytes } from '../shared/photo.ts'
 import { standings } from '../shared/ranking.ts'
+import { osloToday } from '../shared/date.ts'
 import {
   checkPassword,
   createAccount,
@@ -147,7 +148,7 @@ function state(db: DatabaseSync, user: User | undefined): AppState {
     .map(({ avatar, ...row }) => (avatar ? { ...row, avatar } : row)) as unknown as AppState['users']
   const avatar = users.find((account) => account.id === user.id)?.avatar
   const tokens = db
-    .prepare('SELECT id,name,createdAt FROM tokens WHERE userId=? ORDER BY createdAt DESC')
+    .prepare('SELECT id,name,access,createdAt FROM tokens WHERE userId=? ORDER BY createdAt DESC')
     .all(user.id) as unknown as AppState['tokens']
   const tests = visibleTests(db, user).map((test) => forViewer(test, user))
   const products = productsFor(db, user, tests)
@@ -176,13 +177,14 @@ function summary(test: TasteTest) {
 
 function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
   requireValue(request.method === 'GET', 405, 'Integrasjons-API-et støtter bare lesing.')
-  const user = tokenUser(db, request)
+  const { user, access } = tokenUser(db, request)
   if (path === '/api/v1/tests') {
-    return { tests: visibleTests(db, user).map((test) => summary(forViewer(test, user))) }
+    return { tests: visibleTests(db, user).map((test) => summary(view(test))) }
   }
-  const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|leaderboard))?$/.exec(path)
+  const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|calendar\.ics|leaderboard))?$/.exec(path)
   requireValue(match, 404, 'Ukjent API-endepunkt.')
-  const test = forViewer(readTest(db, user, match[1]), user)
+  const test = view(readTest(db, user, match[1]))
+  if (match[2] === 'calendar.ics') return icsCalendar(test)
   const calendar = test.entries.map(({ photoId, ...entry }) => entry)
   if (match[2] === 'calendar') return { calendar }
   const leaderboard = standings(test)
@@ -195,6 +197,68 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
     winners,
     participants: test.participants.map((p) => ({ id: p.id, name: p.name })),
   }
+
+  function view(test: TasteTest) {
+    if (access === 'full') return forViewer(test, user)
+    // A dashboard cannot choose to peek, so peek reads as hidden.
+    const strict = test.reveal === 'peek' ? { ...test, reveal: 'hidden' as const } : test
+    return forViewer(strict, user, osloToday(), false)
+  }
+}
+
+// RFC 5545 text: escaped, CRLF-terminated, folded at 75 octets.
+function icsLine(line: string) {
+  const parts = ['']
+  for (const char of line) {
+    const room = parts.length === 1 ? 75 : 74
+    if (Buffer.byteLength(parts.at(-1)! + char) > room) parts.push('')
+    parts[parts.length - 1] += char
+  }
+  return parts.join('\r\n ') + '\r\n'
+}
+
+const icsText = (text: string) => text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
+const icsDate = (date: string) => date.replaceAll('-', '')
+
+// One all-day event per soda, with its ranking in the description. Secret sodas stay unnamed.
+function icsCalendar(test: TasteTest) {
+  const ranking = new Map(standings(test).map((row) => [row.entryId, row]))
+  const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '')
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Brusklubben//Brusklubben//NO',
+    'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:' + icsText(test.name),
+    'X-PUBLISHED-TTL:PT15M',
+  ]
+  for (const entry of test.entries) {
+    const next = new Date(entry.date + 'T00:00:00Z')
+    next.setUTCDate(next.getUTCDate() + 1)
+    const name = entry.hidden ? 'Skjult brus' : entry.name
+    const row = ranking.get(entry.id)
+    const count = row && (row.count === 1 ? '1 vurdering' : row.count + ' vurderinger')
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${entry.id}@brusklubben`,
+      'DTSTAMP:' + stamp,
+      'DTSTART;VALUE=DATE:' + icsDate(entry.date),
+      'DTEND;VALUE=DATE:' + icsDate(next.toISOString().slice(0, 10)),
+      'SUMMARY:' + icsText(entry.bonus ? name + ' (bonus)' : name),
+      ...(row
+        ? [
+            'DESCRIPTION:' +
+              icsText(
+                `Snitt ${row.average.toFixed(1).replace('.', ',')} av 10 fra ${count}. ` +
+                  `Plass ${row.rank} av ${ranking.size}.`,
+              ),
+          ]
+        : []),
+      'END:VEVENT',
+    )
+  }
+  lines.push('END:VCALENDAR')
+  return lines.map(icsLine).join('')
 }
 
 interface ServerOptions {
@@ -233,7 +297,22 @@ export function createApp(options: ServerOptions) {
         return
       }
       if (path.startsWith('/api/v1/')) {
-        json(response, integration(db, request, path))
+        let result
+        try {
+          result = integration(db, request, path)
+        } catch (error) {
+          // Lets Basic-only clients such as Home Assistant's Remote Calendar ask for the key.
+          if (error instanceof HttpError && error.status === 401) {
+            response.setHeader('WWW-Authenticate', 'Basic realm="Brusklubben", charset="UTF-8"')
+          }
+          throw error
+        }
+        if (typeof result !== 'string') json(response, result)
+        else {
+          response.setHeader('Cache-Control', 'no-store')
+          response.setHeader('Content-Type', 'text/calendar; charset=utf-8')
+          response.end(result)
+        }
         return
       }
       if (request.method === 'GET' && path === '/api/state') {
@@ -362,15 +441,13 @@ export function createApp(options: ServerOptions) {
         json(response, { id: test.id }, 201)
       } else if (path === '/api/tokens') {
         const name = field(body.name, 'navn', 80)
+        const access = body.access ?? 'full'
+        requireValue(access === 'full' || access === 'participant', 400, 'Ugyldig tilgangsnivå.')
         const id = randomUUID()
         const token = 'jb_' + randomBytes(32).toString('hex')
-        db.prepare('INSERT INTO tokens (id,userId,name,hash,createdAt) VALUES (?,?,?,?,?)').run(
-          id,
-          user.id,
-          name,
-          digest(token),
-          new Date().toISOString(),
-        )
+        db.prepare(
+          'INSERT INTO tokens (id,userId,name,access,hash,createdAt) VALUES (?,?,?,?,?,?)',
+        ).run(id, user.id, name, access, digest(token), new Date().toISOString())
         json(response, { id, token }, 201)
       } else {
         const revoke = /^\/api\/tokens\/([^/]+)\/revoke$/.exec(path)

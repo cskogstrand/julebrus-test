@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Check, Copy, KeyRound, LogOut, Pencil, TriangleAlert } from 'lucide-react'
-import type { User } from '../../shared/types'
+import type { TokenAccess, User } from '../../shared/types'
 import { post } from '../api'
 import { count, dateLabel, periodLabel, points } from '../format'
 import {
@@ -362,8 +362,14 @@ function Statistics({ p, user }: { p: PageProps; user: User }) {
   )
 }
 
+const accessLabels: Record<TokenAccess, string> = {
+  participant: 'Deltakervisning',
+  full: 'Full tilgang',
+}
+
 function ApiKeys({ p }: { p: PageProps }) {
   const [name, setName] = useState('')
+  const [access, setAccess] = useState<TokenAccess>('participant')
   // The new key lives only here: it cannot be fetched again once this page is left.
   const [created, setCreated] = useState<{ id: string; name: string; token: string } | null>(null)
   const [confirmId, setConfirmId] = useState('')
@@ -375,7 +381,7 @@ function ApiKeys({ p }: { p: PageProps }) {
     event.preventDefault()
     void creating.run(async () => {
       const label = name.trim()
-      const result = await post<{ id: string; token?: string }>('tokens', { name: label })
+      const result = await post<{ id: string; token?: string }>('tokens', { name: label, access })
       if (!result.token) throw new Error('Serveren returnerte ingen API-nøkkel. Prøv igjen.')
       setCreated({ id: result.id, name: label, token: result.token })
       setName('')
@@ -399,7 +405,8 @@ function ApiKeys({ p }: { p: PageProps }) {
         <h2 id="account-keys">API-nøkler</h2>
         <p className="muted">
           En nøkkel gir lesetilgang til kalenderne du kan se. Bruk den i Home Assistant eller
-          familiedashboardet.
+          familiedashboardet. Med deltakervisning ser nøkkelen bare det deltakerne ser, selv om du
+          er testleder eller administrator.
         </p>
       </div>
       <form className="inline-form" onSubmit={create}>
@@ -412,6 +419,15 @@ function ApiKeys({ p }: { p: PageProps }) {
             value={name}
             onChange={(event) => setName(event.currentTarget.value)}
           />
+        </Field>
+        <Field label="Tilgang">
+          <select
+            value={access}
+            onChange={(event) => setAccess(event.currentTarget.value as TokenAccess)}
+          >
+            <option value="participant">{accessLabels.participant}</option>
+            <option value="full">{accessLabels.full}</option>
+          </select>
         </Field>
         <Button type="submit" busy={creating.busy && 'Oppretter …'}>
           <KeyRound size={18} aria-hidden="true" />
@@ -444,7 +460,7 @@ function ApiKeys({ p }: { p: PageProps }) {
                 <div>
                   <b>{item.name}</b>
                   <small>
-                    Opprettet{' '}
+                    {accessLabels[item.access]} · Opprettet{' '}
                     {dateLabel(item.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
                   </small>
                 </div>
@@ -542,6 +558,12 @@ function HomeAssistant({ tests, today }: Pick<PageProps, 'tests' | 'today'>) {
         label="Header"
         value="Authorization: Bearer <nøkkel>"
         hint="Bytt ut <nøkkel> med API-nøkkelen din."
+      />
+      <CopyField
+        key={address + '.ics'}
+        label="Kalenderfeed"
+        value={address + '/calendar.ics'}
+        hint="Legg den til med Remote Calendar. Skriv et vilkårlig brukernavn og API-nøkkelen som passord."
       />
     </section>
   )
