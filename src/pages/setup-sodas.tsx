@@ -17,7 +17,7 @@ import type { Entry, TasteTest } from '../../shared/types'
 import { brandsOf, sameText, splitSodaName, tidy } from '../../shared/products'
 import { post } from '../api'
 import { count, dateLabel, longDate } from '../format'
-import { addDays, doorNumber, listed, ribbon } from '../model'
+import { addDays, doorNumber, isSugarFree, listed, ribbon } from '../model'
 import type { TestPageProps } from '../model'
 import { Button, Dialog, DoorTab, Drop, Field, cls, useRequest } from '../ui'
 import { PhotoCell, Webcam } from './setup-photo'
@@ -172,6 +172,21 @@ export function Choice({
 
 const addChoice = '\u0000add'
 
+// A product variant as one select value: name, colour, sugar and container.
+const sep = '\u0001'
+type Variant = Pick<Fields, 'productName' | 'color' | 'sugar' | 'container'>
+const variantKey = (v: Variant) => [v.productName, v.color, v.sugar, v.container].join(sep)
+function variantOf(key: string): Variant {
+  const [productName = '', color = '', sugar = '', container = ''] = key.split(sep)
+  return { productName, color, sugar, container }
+}
+// "Julebrus – Rød, med sukker, Glassflaske": sodas with the same name differ only in these.
+function variantLabel(key: string) {
+  const v = variantOf(key)
+  const sugar = v.sugar && (isSugarFree(v.sugar) ? 'sukkerfri' : 'med sukker')
+  return [v.productName, [v.color || 'ukjent farge', sugar, v.container].filter(Boolean).join(', ')].join(' – ')
+}
+
 // A list to choose from, with a last choice that swaps the list for a text input. The input comes with
 // a button back to the list.
 function Pick({
@@ -186,13 +201,19 @@ function Pick({
   invalid,
   note,
   label,
+  current,
+  labelOf,
   onChange,
   onTyping,
   onKeyDown,
   onPaste,
 }: {
   id: string
+  // The text in the input.
   value: string
+  // The chosen option, when it is not the text itself.
+  current?: string
+  labelOf?: (option: string) => string
   options: string[]
   // The list's first choice, for no value.
   empty: string
@@ -211,7 +232,7 @@ function Pick({
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
   onPaste: (event: ClipboardEvent<HTMLElement>) => void
 }) {
-  const known = options.find((option) => sameText(option, value))
+  const known = options.find((option) => sameText(option, current ?? value))
   const shared = {
     id,
     disabled,
@@ -262,7 +283,9 @@ function Pick({
       >
         <option value="">{empty}</option>
         {options.map((option) => (
-          <option key={option}>{option}</option>
+          <option key={option} value={option}>
+            {labelOf ? labelOf(option) : option}
+          </option>
         ))}
         {!disabled && <option value={addChoice}>{add} …</option>}
       </select>
@@ -467,6 +490,22 @@ export function Sodas({
         .filter((item) => item.name.trim() && sameText(item.brand, brand))
         .map((item) => item.name),
     )
+
+  // Every variant of the brand's names, the row's own included, so the select can always show it.
+  function variantOptions(row: Row) {
+    const items = [
+      ...products.map((item) => ({ ...item, productName: item.name })),
+      ...others(row.key),
+      row,
+    ]
+    const seen = new Map<string, string>()
+    for (const item of items) {
+      if (!item.productName.trim() || !sameText(item.brand, row.brand)) continue
+      const key = variantKey(item)
+      seen.set(key.toLocaleLowerCase('nb'), seen.get(key.toLocaleLowerCase('nb')) ?? key)
+    }
+    return [...seen.values()].sort((a, b) => variantLabel(a).localeCompare(variantLabel(b), 'nb'))
+  }
 
   // A new brand and name start from the variant most sodas of that product have.
   function prefill<T extends Fields>(row: T): T {
@@ -863,7 +902,9 @@ export function Sodas({
               <Pick
                 id={id + 'n'}
                 value={row?.productName ?? ''}
-                options={row ? nameOptions(row.brand, row.key) : []}
+                current={row && variantKey(row)}
+                labelOf={variantLabel}
+                options={row ? variantOptions(row) : []}
                 disabled={!row?.brand.trim()}
                 empty={row?.brand.trim() ? 'Velg navn' : 'Velg merke først'}
                 add="Nytt navn"
@@ -871,11 +912,18 @@ export function Sodas({
                 invalid={half && !row.productName.trim()}
                 note={half ? id + 'e' : undefined}
                 label={`Navn på ${bonus ? 'bonusbrus' : 'brus'} i ${where}`}
-                onChange={(productName) => rename(slot.date, row, { productName })}
+                // A variant from the list, or the text typed in the input.
+                onChange={(choice) =>
+                  rename(
+                    slot.date,
+                    row,
+                    choice.includes(sep) ? variantOf(choice) : { productName: choice },
+                  )
+                }
                 onTyping={(on, known) => {
                   if (!row) return
                   type(row.key + ':name', on)
-                  if (!on) rename(slot.date, row, { productName: known ?? '' })
+                  if (!on) rename(slot.date, row, { productName: known ? variantOf(known).productName : '' })
                   focusNext.current = [`${place(slot, row, bonus)}[data-product]`]
                 }}
                 onKeyDown={(event) => nextName(event, slot.date)}
