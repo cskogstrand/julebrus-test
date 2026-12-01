@@ -1117,7 +1117,7 @@ export function Sodas({
                   {!fixed && (
                     <button
                       type="button"
-                      className="row-action"
+                      className="row-action danger"
                       aria-label={`Fjern: ${about}`}
                       title={bonus ? 'Fjern bonusbrusen' : 'Fjern brusen fra datoen'}
                       onClick={() => remove(row, slot.door)}
