@@ -255,7 +255,15 @@ function Menu({
     }
   }, [open])
   return (
-    <div className="menu" ref={root}>
+    <div
+      className="menu"
+      ref={root}
+      // Close when keyboard focus leaves the menu; a null target (Safari clicks) is handled by pointerdown.
+      onBlur={(event) => {
+        const to = event.relatedTarget as Node | null
+        if (to && !root.current?.contains(to)) setOpen(false)
+      }}
+    >
       <button
         type="button"
         className="menu-trigger"
