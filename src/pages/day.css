@@ -145,11 +145,6 @@
 .who-act {
   grid-area: 1 / 3;
 }
-.who-acts {
-  display: flex;
-  gap: 6px;
-  white-space: nowrap;
-}
 .notes {
   display: flex;
   flex-wrap: wrap;
@@ -378,8 +373,23 @@
 .sheet-actions:last-child {
   border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
 }
+.sheet-buttons {
+  display: grid;
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.sheet-buttons > .button {
+  min-width: 0;
+}
 .sheet > .button.quiet {
   margin-top: -10px;
+}
+.scorer .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .table-now {
   display: grid;
@@ -467,8 +477,6 @@
 }
 
 @media (pointer: coarse) {
-  .who-act,
-  .who-acts > button,
   .scorer {
     min-height: 44px;
   }

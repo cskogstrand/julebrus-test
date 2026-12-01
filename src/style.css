@@ -1008,6 +1008,12 @@ input[type='date'] {
 .chip.peeked {
   background: var(--lilac);
 }
+/* Waiting or missing: the dashed numeral edge. */
+.chip.waiting {
+  border: 1px dashed var(--numeral);
+  background: none;
+  color: var(--ink-2);
+}
 .person {
   position: relative;
   display: flex;
