@@ -35,7 +35,17 @@ const statusChip = {
   ended: { className: 'chip', icon: Check },
 }
 
-function CalendarCard({ test, index, p }: { test: TasteTest; index: number; p: PageProps }) {
+function CalendarCard({
+  test,
+  index,
+  p,
+  heading: Heading = 'h2',
+}: {
+  test: TasteTest
+  index: number
+  p: PageProps
+  heading?: 'h2' | 'h3'
+}) {
   const status = testStatus(test, p.today)
   const chip = statusChip[status]
   const { opened, total } = progress(test, p.today)
@@ -45,9 +55,9 @@ function CalendarCard({ test, index, p }: { test: TasteTest; index: number; p: P
     <li className="card calendar-card">
       <div className="calendar-info">
         <div className="row">
-          <h2>
+          <Heading>
             <a href={links.test(test.id)}>{test.name}</a>
-          </h2>
+          </Heading>
           <span className={chip.className}>
             <chip.icon size={14} aria-hidden="true" />
             {statusLabel[status]}
@@ -170,6 +180,8 @@ export default function Home(p: PageProps) {
       p.notify('2025-arkivet er importert.')
       p.go(links.test(id))
     })
+  const ended = p.tests.filter((test) => testStatus(test, p.today) === 'ended')
+  const current = p.tests.filter((test) => !ended.includes(test))
   const create = (
     <a className="button" href={links.create}>
       <Plus size={18} aria-hidden="true" />
@@ -185,11 +197,31 @@ export default function Home(p: PageProps) {
       </div>
       <ErrorNote>{error}</ErrorNote>
       {p.tests.length ? (
-        <ul className="stack">
-          {p.tests.map((test, index) => (
-            <CalendarCard key={test.id} test={test} index={index} p={p} />
-          ))}
-        </ul>
+        <div className="stack loose">
+          {current.length > 0 && (
+            <ul className="stack">
+              {current.map((test, index) => (
+                <CalendarCard key={test.id} test={test} index={index} p={p} />
+              ))}
+            </ul>
+          )}
+          {ended.length > 0 && (
+            <section className="stack" aria-labelledby="home-ended">
+              <h2 id="home-ended">Avsluttede tester</h2>
+              <ul className="stack">
+                {ended.map((test, index) => (
+                  <CalendarCard
+                    key={test.id}
+                    test={test}
+                    index={current.length + index}
+                    p={p}
+                    heading="h3"
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       ) : (
         <EmptyState
           title="Lag familiens første kalender"
