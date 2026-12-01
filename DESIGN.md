@@ -9,6 +9,7 @@ colors:
   surface: "#ffffff"
   surface-2: "#f4f1f8"
   line: "#e7e3ee"
+  edge: "#8f88a6"
   ink: "#2b2a33"
   ink-2: "#5b5868"
   ink-3: "#747087"
@@ -36,6 +37,7 @@ colors:
   surface-dark: "#252230"
   surface-2-dark: "#2f2b3c"
   line-dark: "#3d384c"
+  edge-dark: "#7a7391"
   ink-dark: "#f4f1f8"
   ink-2-dark: "#c5bfd4"
   ink-3-dark: "#9a93ad"
@@ -140,6 +142,7 @@ typography:
     lineHeight: 1
     fontFeature: "tnum"
 rounded:
+  tight: "8px"
   control: "14px"
   card: "18px"
   pill: "999px"
@@ -187,6 +190,8 @@ components:
     rounded: "{rounded.pill}"
     padding: "4px 14px"
     height: "36px"
+  button-compact-touch:
+    height: "44px"
   input:
     backgroundColor: "{colors.surface-2}"
     textColor: "{colors.ink}"
@@ -212,6 +217,9 @@ components:
   chip-solid:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"
+  chip-waiting:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink-2}"
   segmented:
     backgroundColor: "{colors.surface-2}"
     textColor: "{colors.ink-2}"
@@ -236,11 +244,13 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.body-small}"
+    rounded: "{rounded.card}"
     padding: "4px 12px"
   door-tab:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.body-small}"
+    rounded: "{rounded.tight}"
     padding: "0 6px"
     height: "26px"
   rank-medal:
@@ -273,6 +283,13 @@ components:
   test-band:
     backgroundColor: "{colors.band}"
     textColor: "{colors.band-ink}"
+  band-photo:
+    rounded: "{rounded.control}"
+    size: "64px"
+  band-photo-wide:
+    rounded: "{rounded.card}"
+    width: "104px"
+    height: "78px"
   test-tab-current:
     backgroundColor: "{colors.ground}"
     textColor: "{colors.ink}"
@@ -286,10 +303,20 @@ components:
   pad-key-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"
+  podium-cell:
+    backgroundColor: "{colors.sky}"
+    rounded: "{rounded.card}"
+    height: "112px"
+  podium-cell-1:
+    backgroundColor: "{colors.butter}"
+    height: "160px"
+  podium-cell-3:
+    backgroundColor: "{colors.pink}"
   toast:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"
     typography: "{typography.body-small}"
+    rounded: "{rounded.card}"
     padding: "6px 6px 6px 18px"
     height: "48px"
 ---
@@ -298,10 +325,10 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Brusklubben
-Colors: primary: on-primary #ffffff; secondary: band #fbd3dc; tertiary: on-ribbon-dark #2b2a33; neutral: bottle-face #2b2a33; primary: on-primary-dark #1b1922; primary: primary #d7373d (+74 more in the sidecar)
+Colors: primary: on-primary #ffffff; secondary: band #fbd3dc; tertiary: on-ribbon-dark #2b2a33; neutral: bottle-face #2b2a33; primary: on-primary-dark #1b1922; primary: primary #d7373d (+76 more in the sidecar)
 Fonts: Brus punctuation (display, headline, title, subtitle, body, body-small, label, micro, numeral, score)
 Spacing: tight 8px, base 16px, loose 24px, gutter 16px, gutter-wide 32px, card 16px, card-wide 20px 24px
-Radius: control 14px, card 18px, pill 999px
+Radius: tight 8px, control 14px, card 18px, pill 999px
 North Star: "Figurkatalogen"
 Elevation:
 - Svevende flate: 0 8px 24px rgb(43 42 51 / 0.16)
@@ -320,7 +347,7 @@ Do:
 - Gjør brusen til en figur overalt der den nevnes: figur, navn og, der det finnes, lukemerke og poengmerke sammen.
 - Gjør rødt til handling og bare det: gi poeng, lagre, opprette, lenkeunderstreking og målere.
 - Gjør bruk pastellene i den faste rekkefølgen mint, himmel, smør, rosa på celler, og de faste betydningene for tilstand (mint ferdig, himmel informasjon, smør advarsel, rosa feil, lilla valgt).
-- Gjør hold alle trykkflater på minst 44 px på berøringsskjerm; kompakte kontroller på 36 px vokser til 44 px ved `pointer: coarse`.
+- Gjør hold alle trykkflater på minst 44 px på berøringsskjerm; kompakte kontroller bruker `--compact`, som er 36 px med mus og 44 px ved `pointer: coarse`.
 - Gjør vis tilstand med mer enn farge: hake, tankestrek, tekst eller stiplet kant følger alltid fargen.
 - Gjør hent hver farge, radius og skriftstørrelse fra variablene i `src/style.css`, og legg nye farger inn for begge temaer samtidig.
 - Gjør bruk stiplet kant i `numeral` for alt som venter eller mangler, og blekkant med lilla fyll for det som er valgt.
