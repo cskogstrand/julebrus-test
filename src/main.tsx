@@ -303,18 +303,24 @@ function TestHeader({
   const Name = onDay ? 'p' : 'h1'
   return (
     <div className={onDay ? 'band on-day' : 'band'}>
-      {test.photoId && <img className="band-photo" src={photoUrl(test.id, test.photoId)} alt="" />}
       <div className="container">
-        <div className="band-title">
-          <Name className="test-name">{test.name}</Name>
+        <div className="band-head">
+          <div>
+            <div className="band-title">
+              <Name className="test-name">{test.name}</Name>
+            </div>
+            <p className="band-meta">
+              <span>{periodLabel(test)}</span>
+              <span>{count(test.participants.length, 'deltaker', 'deltakere')}</span>
+              <span>
+                {opened} av {total} luker åpnet
+              </span>
+            </p>
+          </div>
+          {test.photoId && (
+            <img className="band-photo" src={photoUrl(test.id, test.photoId)} alt="" />
+          )}
         </div>
-        <p className="band-meta">
-          <span>{periodLabel(test)}</span>
-          <span>{count(test.participants.length, 'deltaker', 'deltakere')}</span>
-          <span>
-            {opened} av {total} luker åpnet
-          </span>
-        </p>
         <nav className="tabs" aria-label="Sider i kalenderen">
           {tabs.map((tab) => (
             <a

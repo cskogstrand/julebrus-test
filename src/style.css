@@ -641,7 +641,6 @@ kbd {
 /* Test header: the band and the test's tabs */
 .band {
   position: relative;
-  overflow: hidden;
   background: var(--band);
   color: var(--band-ink);
 }
@@ -649,15 +648,31 @@ kbd {
   position: relative;
   padding-block: 14px;
 }
-/* The test's picture on the right, fading into the band towards the name. */
+/* The test's picture: a framed cover beside the name, so the band stays flat pastel behind the text. */
+.band-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.band-head > div {
+  min-width: 0;
+}
 .band-photo {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: min(60%, 560px);
-  height: 100%;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-control);
   object-fit: cover;
-  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.85) 70%);
-  pointer-events: none;
+  outline: 3px solid var(--cell-ring);
+  outline-offset: -3px;
+}
+@media (min-width: 760px) {
+  .band-photo {
+    width: 104px;
+    height: 78px;
+    border-radius: var(--r-card);
+  }
 }
 .band-title {
   display: flex;
