@@ -6,7 +6,6 @@ import {
   ChevronDown,
   CircleAlert,
   CircleCheck,
-  CupSoda,
   EllipsisVertical,
   RefreshCw,
   Search as SearchIcon,
@@ -40,11 +39,10 @@ import {
   withFirstNames,
 } from './model'
 import type { PageProps, Route } from './model'
-import { Avatar, Button, Dialog } from './ui'
+import { Avatar, Bottle, Button, Dialog } from './ui'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 import { photoUrl } from '../shared/photo'
-import '@fontsource/m-plus-rounded-1c/latin-400.css'
 import '@fontsource/m-plus-rounded-1c/latin-500.css'
 import '@fontsource/m-plus-rounded-1c/latin-700.css'
 import '@fontsource/m-plus-rounded-1c/latin-800.css'
@@ -365,7 +363,7 @@ function Search({
           name: test.name,
           sub: 'Kalender · ' + periodLabel(test, true),
           href: links.test(test.id),
-          icon: CalendarDays,
+          icon: <CalendarDays size={20} aria-hidden="true" />,
         },
         ...test.entries
           .filter((entry) => isVisible(test, entry, manage, today))
@@ -375,7 +373,8 @@ function Search({
             name: entry.name,
             sub: `Luke ${doorNumber(test, entry.date)} · ${dateLabel(entry.date)} · ${test.name}`,
             href: links.day(test.id, entry.date),
-            icon: CupSoda,
+            // The soda's own figure tells same-named sodas apart by colour and packaging.
+            icon: <Bottle entry={entry} testId={test.id} size="s" />,
           })),
         ...test.participants.map((person) => ({
           key: test.id + person.id,
@@ -383,7 +382,7 @@ function Search({
           name: person.name,
           sub: 'Deltaker · ' + test.name,
           href: links.people(test.id, person.id),
-          icon: UserRound,
+          icon: <UserRound size={20} aria-hidden="true" />,
         })),
       ]
     })
@@ -421,13 +420,19 @@ function Search({
             placeholder="Søk etter brus, kalendere og deltakere"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            // A search field eats the first Escape to clear itself; here one Escape closes.
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return
+              event.preventDefault()
+              onClose()
+            }}
           />
         </form>
         <ul className="search-results">
           {hits.map((hit) => (
             <li key={hit.key}>
               <a href={hit.href} onClick={onClose}>
-                <hit.icon size={20} aria-hidden="true" />
+                {hit.icon}
                 <span>
                   <b>{hit.name}</b>
                   <small>{hit.sub}</small>

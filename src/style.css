@@ -825,7 +825,7 @@ textarea:hover {
 }
 textarea {
   min-height: 88px;
-  font-weight: 400;
+  font-weight: 500;
   resize: vertical;
 }
 select {
@@ -1186,6 +1186,14 @@ img.bottle {
   background: var(--surface-2);
   object-fit: cover;
 }
+/* On touch screens a small thumbnail still answers a 44px tap. */
+@media (pointer: coarse) {
+  .bottle-zoom::before {
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+    content: '';
+  }
+}
 .bottle-zoom {
   /* Above the stretched row links on Results, People and Bruser. */
   position: relative;
@@ -1497,7 +1505,10 @@ body:has(dialog[open]) {
 .search-results a:focus-visible {
   background: var(--surface-2);
 }
-.search-results a > svg {
+.search-results a > svg:not(.bottle) {
+  flex: none;
+  box-sizing: content-box;
+  padding-inline: 4px;
   color: var(--ink-2);
 }
 .search-results b,
