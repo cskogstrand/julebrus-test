@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+<!-- release-source: ded7cca3b4c7b3192ae9108916c879e2ff44109d -->
+
+- No changes beyond release metadata.
+
 ## 0.2.0
 
 <!-- release-source: 1e26f4c2f3755f714aba126410096efabb1e4f0f -->
