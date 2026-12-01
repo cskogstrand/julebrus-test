@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.10
+
+<!-- release-source: 9a019e2c7cd70dfaf8793d9cc2492560538d078f -->
+
+- docs: refresh design records after the review round
+- fix: one-Escape search, soda figures in search, smaller font payload
+- style: put every radius on the token scale
+- perf: cache content-addressed photos for a year
+- fix(copy): say "kalender", quieter peek, running calendar first
+- feat: show the calendar photo as a framed cover
+- feat(standings): provisional leaders and a season finale
+- feat(score): pass the phone on with one tap
+- fix(responsive): 44px compact controls on touch, survive 200% text
+- fix(a11y): working photo zoom, visible focus, 3:1 control edges
+- docs: refresh product and design records
+- feat: tidy soda edit card on phones
+
 ## 0.2.9
 
 <!-- release-source: b09449559237a1412ddb53e805c3bdf3ebca5bed -->
