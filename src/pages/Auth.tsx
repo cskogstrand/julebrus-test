@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 import { post } from '../api'
+import { appVersion } from '../version'
 import type { PageProps } from '../model'
 import { Button, ErrorNote, Field, useRequest } from '../ui'
 
@@ -73,6 +74,7 @@ export default function Auth(p: PageProps) {
         </Button>
       </form>
       {!setup && <p className="muted small">Kontoer opprettes av en administrator.</p>}
+      <p className="muted small">Versjon {appVersion}</p>
     </div>
   )
 }

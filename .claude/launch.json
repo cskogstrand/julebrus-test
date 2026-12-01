@@ -15,6 +15,18 @@
         "--strictPort"
       ],
       "port": 5199
+    },
+    {
+      "name": "brusklubben-build",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "JULEBRUS_DB=data/dev-preview.sqlite",
+        "JULEBRUS_SETUP_KEY=dev-preview-setup",
+        "PORT=3112",
+        "node",
+        "server/index.ts"
+      ],
+      "port": 3112
     }
   ]
 }
