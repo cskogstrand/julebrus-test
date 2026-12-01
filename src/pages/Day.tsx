@@ -225,8 +225,14 @@ function Sheet({
       </details>
       <div className="sheet-actions">
         <ErrorNote>{error && error + ' Poengene står her fortsatt.'}</ErrorNote>
-        <Button type="submit" className="wide" busy={busy && !plain && 'Lagrer …'} disabled={busy}>
-          {next ? 'Lagre og neste: ' + next.name : 'Lagre'}
+        <Button
+          type="submit"
+          className="wide"
+          data-stay="true"
+          busy={busy && plain && 'Lagrer …'}
+          disabled={busy}
+        >
+          Lagre
         </Button>
       </div>
       {next && (
@@ -234,11 +240,10 @@ function Sheet({
           type="submit"
           variant="quiet"
           className="wide"
-          data-stay="true"
-          busy={busy && plain && 'Lagrer …'}
+          busy={busy && !plain && 'Lagrer …'}
           disabled={busy}
         >
-          Lagre uten å gå videre
+          Lagre og neste: {next.name}
         </Button>
       )}
     </form>

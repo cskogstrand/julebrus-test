@@ -76,7 +76,8 @@ export default function Calendar(p: TestPageProps) {
   function scoreLinks(entry: Entry) {
     const table = roundTable(test, entry.id)
     const mine = table.find((row) => row.participant.id === me?.id)
-    const waiting = p.canScoreAll ? table.find((row) => !row.score && row !== mine) : undefined
+    // Scoring for others is offered only to a leader who is not at the table: the default is your own sheet.
+    const waiting = p.canManage && !mine ? table.find((row) => !row.score) : undefined
     const actions: { href: string; label: string; primary: boolean }[] = []
     if (mine && !mine.score)
       actions.push({ href: sheet(entry, mine.participant.id), label: 'Gi poeng', primary: true })
