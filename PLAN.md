@@ -23,4 +23,4 @@ Arbeidet ble fordelt mellom server og tilgangskontroll, skjemaer for de to regis
 2. Prøv oppsett, import, testbytte, eget poengskjema og registrering på vegne av andre i en isolert nettleserøkt.
 3. Les kalender og foreløpig vinner med en nøkkel som er opprettet i appen. Kontroller at tilgang og tilbakekalling virker.
 4. Kontroller dashboardet ved 320, 390 og 1440 pikslers bredde.
-5. Ved installasjon på familiens server kobles Home Assistant til den faktiske adressen med en lokal lesenøkkel. Oppstart, sikkerhetskopi og YAML-eksempel ligger i README.
+5. Ved installasjon på familiens server kobles Home Assistant til den faktiske adressen med en lokal lesenøkkel. Oppstart, sikkerhetskopi og YAML-eksempel ligger i `docs/`.
