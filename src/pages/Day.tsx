@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Entry, Participant, Score } from '../../shared/types'
+import { post } from '../api'
 import { count, criteria, longDate, points } from '../format'
 import {
   avatarSrc,
@@ -250,6 +251,45 @@ function Sheet({
   )
 }
 
+// A can's colour shows only once it is open: the leader sets it here before the table scores.
+function QuickColor({ p, entry }: { p: TestPageProps; entry: Entry }) {
+  const { busy, error, run } = useRequest()
+  if (!p.canManage || entry.color) return null
+  const { id, date, bonus, sugar, container, brand, productName, name } = entry
+  return (
+    <div className="quick-color">
+      <Field label="Fargen er ukjent. Hvilken farge har brusen?">
+        <select
+          value=""
+          disabled={busy}
+          onChange={(event) => {
+            const color = event.currentTarget.value
+            void run(async () => {
+              await post('tests/' + encodeURIComponent(p.test.id) + '/entries', {
+                id,
+                date,
+                bonus,
+                color,
+                sugar,
+                container,
+                ...(brand ? { brand, productName } : { name }),
+              })
+              await p.reload()
+              p.notify('Fargen er satt til ' + color.toLocaleLowerCase('nb') + '.')
+            })
+          }}
+        >
+          <option value="">{busy ? 'Lagrer …' : 'Velg farge'}</option>
+          {p.state.options.colors.map((color) => (
+            <option key={color.name}>{color.name}</option>
+          ))}
+        </select>
+      </Field>
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  )
+}
+
 // The page while a score sheet is open: the soda, who is scoring, the three pads and the save button.
 function Scoring({
   p,
@@ -294,6 +334,7 @@ function Scoring({
               {entry.bonus && <span>Bonusbrus</span>}
               <SodaMeta entry={entry} />
             </p>
+            <QuickColor p={p} entry={entry} />
           </div>
         </div>
         <Sheet
@@ -429,6 +470,7 @@ function Soda({
             </p>
           )}
           <SodaMeta entry={entry} />
+          <QuickColor p={p} entry={entry} />
           {p.canManage && (
             <a
               className="button secondary compact"
