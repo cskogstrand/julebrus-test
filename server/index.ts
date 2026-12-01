@@ -53,6 +53,7 @@ const mime: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.avif': 'image/avif',
+  '.webmanifest': 'application/manifest+json',
 }
 
 async function serveStatic(path: string, request: IncomingMessage, response: ServerResponse) {

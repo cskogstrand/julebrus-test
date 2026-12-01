@@ -84,57 +84,57 @@ colors:
   series-6-dark: "#b58a1c"
 typography:
   display:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "2.75rem"
     fontWeight: 800
     lineHeight: 1.1
     letterSpacing: "-0.01em"
   headline:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "2.25rem"
     fontWeight: 800
     lineHeight: 1.2
     letterSpacing: "-0.01em"
   title:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "1.375rem"
     fontWeight: 800
     lineHeight: 1.2
     letterSpacing: "-0.01em"
   subtitle:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "1.125rem"
     fontWeight: 800
     lineHeight: 1.2
   body:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 500
     lineHeight: 1.5
   body-small:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 500
     lineHeight: 1.5
   label:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "0.8125rem"
     fontWeight: 700
     lineHeight: 1.2
   micro:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 700
     lineHeight: 1.2
   numeral:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "2.75rem"
     fontWeight: 800
     lineHeight: 1
     letterSpacing: "-0.01em"
     fontFeature: "tnum"
   score:
-    fontFamily: "'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
+    fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
     fontSize: "1.375rem"
     fontWeight: 800
     lineHeight: 1
@@ -355,7 +355,7 @@ Lavendeltonet papir og blekk som nøytral bunn, fire pasteller pluss lilla som t
 **Display Font:** M PLUS Rounded 1c (med ui-rounded, Hiragino Maru Gothic ProN, Nunito, system-ui)
 **Body Font:** M PLUS Rounded 1c (samme stabel)
 
-**Character:** Én avrundet grotesk bærer både titler, brødtekst og tall, og hierarkiet kommer fra vekt og størrelse alene. Skriften lastes lokalt i vektene 400, 500, 700 og 800. Ellipsetegnet hentes fra en latinsk systemskrift, fordi M PLUS Rounded 1c midtstiller det loddrett.
+**Character:** Én avrundet grotesk bærer både titler, brødtekst og tall, og hierarkiet kommer fra vekt og størrelse alene. Skriften lastes lokalt i vektene 400, 500, 700 og 800. Ellipsetegnet hentes fra en latinsk systemskrift gjennom hjelpefonten «Brus punctuation» (bare U+2026), fordi M PLUS Rounded 1c midtstiller det loddrett.
 
 ### Hierarchy
 - **Display** (800, 2.75rem fra 760 px, 1.75rem under, linjehøyde 1.1 til 1.15, -0.01em): testens navn på båndet. På mobil krymper det til 1rem på dagsiden, der skjermen er til for poeng.

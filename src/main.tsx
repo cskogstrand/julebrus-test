@@ -7,8 +7,10 @@ import {
   CircleAlert,
   CircleCheck,
   CupSoda,
+  EllipsisVertical,
   Search as SearchIcon,
   Settings2,
+  Share,
   SunMoon,
   Trophy,
   UserRound,
@@ -110,9 +112,18 @@ function currentTheme(): Theme {
   return theme === 'light' || theme === 'dark' ? theme : 'auto'
 }
 
+// Also points the homescreen icon at the matching variant. Phones copy the icon when it is
+// added, so it follows the theme at that moment and does not change afterwards.
 function syncThemeColor() {
-  const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', surface)
+  const style = getComputedStyle(document.documentElement)
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', style.getPropertyValue('--surface').trim())
+  const dark = style.colorScheme === 'dark' ? '-dark' : ''
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifest${dark}.webmanifest`)
+  document
+    .querySelector('link[rel="apple-touch-icon"]')
+    ?.setAttribute('href', `/apple-touch-icon${dark}.png`)
 }
 
 function applyTheme(theme: Theme) {
@@ -149,6 +160,62 @@ function ThemeSwitch() {
         ))}
       </div>
     </fieldset>
+  )
+}
+
+// Chrome offers its own install prompt only on https or localhost. Elsewhere the menu item shows the manual steps.
+let installPrompt: (Event & { prompt(): Promise<unknown> }) | null = null
+addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault()
+  installPrompt = event as typeof installPrompt
+})
+const installed =
+  matchMedia('(display-mode: standalone)').matches ||
+  (navigator as { standalone?: boolean }).standalone === true
+
+function InstallItem({ onManual }: { onManual: () => void }) {
+  if (installed) return null
+  return (
+    <button
+      type="button"
+      className="menu-item"
+      onClick={() => {
+        if (!installPrompt) return onManual()
+        void installPrompt.prompt()
+        installPrompt = null
+      }}
+    >
+      Legg til på hjemskjerm
+    </button>
+  )
+}
+
+function InstallDialog({ onClose }: { onClose: () => void }) {
+  // iPadOS reports itself as a Mac; touch support tells them apart.
+  const ios =
+    /iPhone|iPad/.test(navigator.userAgent) ||
+    (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  const android = /Android/.test(navigator.userAgent)
+  return (
+    <Dialog title="Legg til på hjemskjerm" onClose={onClose}>
+      {!android && (
+        <p>
+          <strong>iPhone og iPad:</strong> Åpne siden i Safari, trykk på Del-knappen{' '}
+          <Share size={16} aria-label="Del" /> og velg «Legg til på Hjem-skjerm».
+        </p>
+      )}
+      {!ios && (
+        <p>
+          <strong>Android:</strong> Åpne siden i Chrome, trykk på menyen{' '}
+          <EllipsisVertical size={16} aria-label="Meny" /> og velg «Legg til på startskjermen».
+        </p>
+      )}
+      <div className="row end">
+        <Button data-autofocus onClick={onClose}>
+          Ok
+        </Button>
+      </div>
+    </Dialog>
   )
 }
 
@@ -400,6 +467,7 @@ function App() {
   const [toast, setToast] = useState<{ id: number; text: string; error: boolean } | null>(null)
   const [search, setSearch] = useState(false)
   const [leave, setLeave] = useState<{ to: string; message: string } | null>(null)
+  const [install, setInstall] = useState(false)
   const [, setPeeks] = useState(0)
 
   const generation = useRef(0)
@@ -715,6 +783,7 @@ function App() {
                 </a>
               )}
               <ThemeSwitch />
+              <InstallItem onManual={() => setInstall(true)} />
               <button type="button" className="menu-item" onClick={() => void logOut()}>
                 Logg ut
               </button>
@@ -730,6 +799,7 @@ function App() {
                     Bruser
                   </a>
                   <ThemeSwitch />
+                  <InstallItem onManual={() => setInstall(true)} />
                 </Menu>
                 {route.page !== 'login' && (
                   <a className="button" href={links.login}>
@@ -782,6 +852,7 @@ function App() {
       {search && (
         <Search tests={tests} user={user} today={today} onClose={() => setSearch(false)} />
       )}
+      {install && <InstallDialog onClose={() => setInstall(false)} />}
       {leave && (
         <Dialog title="Forlate siden?" onClose={() => setLeave(null)}>
           <p>{leave.message}</p>
