@@ -1,0 +1,1531 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T17:02:41Z",
+  "title": "Design System: Brusklubben",
+  "extensions": {
+    "colorMeta": {
+      "band": {
+        "role": "secondary",
+        "displayName": "Båndrosa",
+        "canonical": "oklch(90.3% 0.046 3)",
+        "tonalRamp": [
+          "#1a0309",
+          "#391c24",
+          "#573840",
+          "#7a5861",
+          "#9f7b83",
+          "#c29ca5",
+          "#e9c2cb",
+          "#ffe8ed"
+        ]
+      },
+      "band-dark": {
+        "role": "secondary",
+        "displayName": "Båndrosa, mørkt tema",
+        "canonical": "oklch(31.1% 0.052 1)",
+        "tonalRamp": [
+          "#1b020a",
+          "#3b1b25",
+          "#593741",
+          "#7d5761",
+          "#a17984",
+          "#c49ba6",
+          "#ecc0cc",
+          "#ffe8ed"
+        ]
+      },
+      "band-ink": {
+        "role": "secondary",
+        "displayName": "Blekk på båndet",
+        "canonical": "oklch(29.0% 0.016 290)",
+        "tonalRamp": [
+          "#0b0a12",
+          "#26252e",
+          "#42414b",
+          "#63626c",
+          "#868590",
+          "#a7a6b2",
+          "#cdccd8",
+          "#eeedf9"
+        ]
+      },
+      "band-ink-dark": {
+        "role": "secondary",
+        "displayName": "Blekk på båndet, mørkt tema",
+        "canonical": "oklch(94.7% 0.025 2)",
+        "tonalRamp": [
+          "#14070a",
+          "#312125",
+          "#4e3d41",
+          "#705e62",
+          "#948085",
+          "#b6a2a6",
+          "#ddc7cc",
+          "#fee8ed"
+        ]
+      },
+      "bottle-face": {
+        "role": "neutral",
+        "displayName": "Figurens øyne",
+        "canonical": "oklch(29.0% 0.016 290)",
+        "tonalRamp": [
+          "#0b0a12",
+          "#26252e",
+          "#42414b",
+          "#63626c",
+          "#868590",
+          "#a7a6b2",
+          "#cdccd8",
+          "#eeedf9"
+        ]
+      },
+      "bottle-label": {
+        "role": "neutral",
+        "displayName": "Figurens etikett",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "bottle-label-dark": {
+        "role": "neutral",
+        "displayName": "Figurens etikett, mørkt tema",
+        "canonical": "oklch(96.2% 0.010 305)",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#27252a",
+          "#434147",
+          "#646268",
+          "#87858b",
+          "#a9a6ad",
+          "#cfccd3",
+          "#f0edf4"
+        ]
+      },
+      "butter": {
+        "role": "neutral",
+        "displayName": "Smør",
+        "canonical": "oklch(95.6% 0.074 96)",
+        "tonalRamp": [
+          "#100b00",
+          "#2f2600",
+          "#4e4206",
+          "#70632e",
+          "#938651",
+          "#b5a872",
+          "#dcce96",
+          "#fdefb6"
+        ]
+      },
+      "butter-dark": {
+        "role": "neutral",
+        "displayName": "Smør, mørkt tema",
+        "canonical": "oklch(33.9% 0.046 93)",
+        "tonalRamp": [
+          "#110a00",
+          "#2e2608",
+          "#4b4225",
+          "#6c6345",
+          "#908666",
+          "#b2a787",
+          "#d8ceac",
+          "#f9eecc"
+        ]
+      },
+      "cell-ring": {
+        "role": "neutral",
+        "displayName": "Indre kantlinje",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "cell-ring-dark": {
+        "role": "neutral",
+        "displayName": "Indre kantlinje, mørkt tema",
+        "canonical": "rgb(255 255 255 / 0.1)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Fare",
+        "canonical": "oklch(54.8% 0.193 22)",
+        "tonalRamp": [
+          "#200001",
+          "#4f000b",
+          "#7f051a",
+          "#b8112c",
+          "#e3464f",
+          "#ff7778",
+          "#ffb9b6",
+          "#ffe8e7"
+        ]
+      },
+      "danger-dark": {
+        "role": "neutral",
+        "displayName": "Fare, mørkt tema",
+        "canonical": "oklch(76.4% 0.142 16)",
+        "tonalRamp": [
+          "#200003",
+          "#4f0013",
+          "#7c0e27",
+          "#a43847",
+          "#cd5d68",
+          "#f37f89",
+          "#feb9bc",
+          "#ffe8e9"
+        ]
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "Fokusring",
+        "canonical": "oklch(29.0% 0.016 290)",
+        "tonalRamp": [
+          "#0b0a12",
+          "#26252e",
+          "#42414b",
+          "#63626c",
+          "#868590",
+          "#a7a6b2",
+          "#cdccd8",
+          "#eeedf9"
+        ]
+      },
+      "focus-dark": {
+        "role": "neutral",
+        "displayName": "Fokusring, mørkt tema",
+        "canonical": "oklch(96.2% 0.010 305)",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#27252a",
+          "#434147",
+          "#646268",
+          "#87858b",
+          "#a9a6ad",
+          "#cfccd3",
+          "#f0edf4"
+        ]
+      },
+      "gold": {
+        "role": "neutral",
+        "displayName": "Gull",
+        "canonical": "oklch(91.6% 0.128 94)",
+        "tonalRamp": [
+          "#100a00",
+          "#2f2600",
+          "#504102",
+          "#76620a",
+          "#9e8415",
+          "#c2a63a",
+          "#e9cc64",
+          "#feefb7"
+        ]
+      },
+      "gold-dark": {
+        "role": "neutral",
+        "displayName": "Gull, mørkt tema",
+        "canonical": "oklch(82.7% 0.142 91)",
+        "tonalRamp": [
+          "#110a00",
+          "#312500",
+          "#524002",
+          "#796009",
+          "#a28214",
+          "#c9a320",
+          "#f1ca53",
+          "#feeebf"
+        ]
+      },
+      "gold-ink": {
+        "role": "neutral",
+        "displayName": "Blekk på gull",
+        "canonical": "oklch(29.0% 0.016 290)",
+        "tonalRamp": [
+          "#0b0a12",
+          "#26252e",
+          "#42414b",
+          "#63626c",
+          "#868590",
+          "#a7a6b2",
+          "#cdccd8",
+          "#eeedf9"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Lavendelpapir",
+        "canonical": "oklch(98.5% 0.006 308)",
+        "tonalRamp": [
+          "#0c0b0d",
+          "#272629",
+          "#434245",
+          "#646266",
+          "#878589",
+          "#a9a7aa",
+          "#cfcdd1",
+          "#efedf1"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Lavendelpapir, mørkt tema",
+        "canonical": "oklch(22.0% 0.018 295)",
+        "tonalRamp": [
+          "#0c0a12",
+          "#27252e",
+          "#43414b",
+          "#64616c",
+          "#878490",
+          "#a8a6b2",
+          "#ceccd8",
+          "#efecf9"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Blekk",
+        "canonical": "oklch(29.0% 0.016 290)",
+        "tonalRamp": [
+          "#0b0a12",
+          "#26252e",
+          "#42414b",
+          "#63626c",
+          "#868590",
+          "#a7a6b2",
+          "#cdccd8",
+          "#eeedf9"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Blekk, sekundær",
+        "canonical": "oklch(46.9% 0.026 294)",
+        "tonalRamp": [
+          "#0c0915",
+          "#272432",
+          "#43404f",
+          "#646171",
+          "#878395",
+          "#a8a5b7",
+          "#cecbdd",
+          "#efecff"
+        ]
+      },
+      "ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Blekk, sekundær, mørkt tema",
+        "canonical": "oklch(81.6% 0.030 299)",
+        "tonalRamp": [
+          "#0d0816",
+          "#282333",
+          "#443f50",
+          "#656072",
+          "#888396",
+          "#aaa4b8",
+          "#d0cadf",
+          "#f1ebff"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Blekk, tredje trinn",
+        "canonical": "oklch(55.7% 0.036 293)",
+        "tonalRamp": [
+          "#0c0819",
+          "#272336",
+          "#433f54",
+          "#646076",
+          "#87839a",
+          "#a8a4bd",
+          "#cecae4",
+          "#efecff"
+        ]
+      },
+      "ink-3-dark": {
+        "role": "neutral",
+        "displayName": "Blekk, tredje trinn, mørkt tema",
+        "canonical": "oklch(67.8% 0.039 298)",
+        "tonalRamp": [
+          "#0d0719",
+          "#292237",
+          "#453e55",
+          "#655f77",
+          "#88829b",
+          "#aaa3bd",
+          "#d0c9e4",
+          "#f0ebff"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Blekk, mørkt tema",
+        "canonical": "oklch(96.2% 0.010 305)",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#27252a",
+          "#434147",
+          "#646268",
+          "#87858b",
+          "#a9a6ad",
+          "#cfccd3",
+          "#f0edf4"
+        ]
+      },
+      "lilac": {
+        "role": "neutral",
+        "displayName": "Lilla",
+        "canonical": "oklch(90.7% 0.039 300)",
+        "tonalRamp": [
+          "#0e0719",
+          "#292237",
+          "#453e54",
+          "#675e77",
+          "#8a819b",
+          "#aba3bd",
+          "#d1c8e4",
+          "#f1ebff"
+        ]
+      },
+      "lilac-dark": {
+        "role": "neutral",
+        "displayName": "Lilla, mørkt tema",
+        "canonical": "oklch(31.1% 0.062 293)",
+        "tonalRamp": [
+          "#0d0422",
+          "#282042",
+          "#443c60",
+          "#645d84",
+          "#8780a9",
+          "#a9a1cc",
+          "#cfc7f3",
+          "#efecff"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Strek",
+        "canonical": "oklch(92.2% 0.015 303)",
+        "tonalRamp": [
+          "#0c0a11",
+          "#28252d",
+          "#444149",
+          "#65616b",
+          "#88848e",
+          "#a9a6b0",
+          "#cfccd6",
+          "#f0ecf7"
+        ]
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Strek, mørkt tema",
+        "canonical": "oklch(35.4% 0.035 296)",
+        "tonalRamp": [
+          "#0d0818",
+          "#282336",
+          "#443f53",
+          "#655f75",
+          "#888299",
+          "#a9a4bc",
+          "#cfcae3",
+          "#f0ebfe"
+        ]
+      },
+      "metal": {
+        "role": "neutral",
+        "displayName": "Bokslokk",
+        "canonical": "oklch(77.9% 0.032 298)",
+        "tonalRamp": [
+          "#0d0817",
+          "#282334",
+          "#443f51",
+          "#656073",
+          "#888297",
+          "#aaa4b9",
+          "#d0cae0",
+          "#f0ebff"
+        ]
+      },
+      "metal-dark": {
+        "role": "neutral",
+        "displayName": "Bokslokk, mørkt tema",
+        "canonical": "oklch(71.2% 0.042 296)",
+        "tonalRamp": [
+          "#0d071b",
+          "#282239",
+          "#443e57",
+          "#655f79",
+          "#88819d",
+          "#aaa3c0",
+          "#d0c9e7",
+          "#f0ebff"
+        ]
+      },
+      "mint": {
+        "role": "neutral",
+        "displayName": "Mint",
+        "canonical": "oklch(92.4% 0.041 161)",
+        "tonalRamp": [
+          "#001006",
+          "#122d20",
+          "#2e493b",
+          "#4e6b5c",
+          "#718e7e",
+          "#92b09f",
+          "#b7d7c5",
+          "#d7f8e6"
+        ]
+      },
+      "mint-dark": {
+        "role": "neutral",
+        "displayName": "Mint, mørkt tema",
+        "canonical": "oklch(32.6% 0.041 167)",
+        "tonalRamp": [
+          "#001008",
+          "#0f2d22",
+          "#2c493e",
+          "#4d6b5f",
+          "#6f8e81",
+          "#90b0a2",
+          "#b5d7c8",
+          "#d6f8e9"
+        ]
+      },
+      "numeral": {
+        "role": "neutral",
+        "displayName": "Luketall",
+        "canonical": "oklch(60.9% 0.050 296)",
+        "tonalRamp": [
+          "#0e061d",
+          "#29213c",
+          "#453d5a",
+          "#655e7d",
+          "#8880a2",
+          "#aaa2c4",
+          "#d0c8ec",
+          "#f0ebfe"
+        ]
+      },
+      "numeral-dark": {
+        "role": "neutral",
+        "displayName": "Luketall, mørkt tema",
+        "canonical": "oklch(63.3% 0.045 296)",
+        "tonalRamp": [
+          "#0d061c",
+          "#28223a",
+          "#443e58",
+          "#655e7b",
+          "#88819f",
+          "#aaa2c2",
+          "#d0c8e9",
+          "#efebfe"
+        ]
+      },
+      "on-primary": {
+        "role": "primary",
+        "displayName": "Tekst på korkrød",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "on-primary-dark": {
+        "role": "primary",
+        "displayName": "Tekst på korkrød, mørkt tema",
+        "canonical": "oklch(22.0% 0.018 295)",
+        "tonalRamp": [
+          "#0c0a12",
+          "#27252e",
+          "#43414b",
+          "#64616c",
+          "#878490",
+          "#a8a6b2",
+          "#ceccd8",
+          "#efecf9"
+        ]
+      },
+      "on-ribbon-dark": {
+        "role": "tertiary",
+        "displayName": "Mørk tekst på brusfarge",
+        "canonical": "oklch(29.0% 0.016 290)",
+        "tonalRamp": [
+          "#0b0a12",
+          "#26252e",
+          "#42414b",
+          "#63626c",
+          "#868590",
+          "#a7a6b2",
+          "#cdccd8",
+          "#eeedf9"
+        ]
+      },
+      "on-ribbon-light": {
+        "role": "tertiary",
+        "displayName": "Lys tekst på brusfarge",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "pink": {
+        "role": "neutral",
+        "displayName": "Rosa",
+        "canonical": "oklch(90.3% 0.046 3)",
+        "tonalRamp": [
+          "#1a0309",
+          "#391c24",
+          "#573840",
+          "#7a5861",
+          "#9f7b83",
+          "#c29ca5",
+          "#e9c2cb",
+          "#ffe8ed"
+        ]
+      },
+      "pink-dark": {
+        "role": "neutral",
+        "displayName": "Rosa, mørkt tema",
+        "canonical": "oklch(31.1% 0.052 1)",
+        "tonalRamp": [
+          "#1b020a",
+          "#3b1b25",
+          "#593741",
+          "#7d5761",
+          "#a17984",
+          "#c49ba6",
+          "#ecc0cc",
+          "#ffe8ed"
+        ]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Korkrød",
+        "canonical": "oklch(58.3% 0.196 24)",
+        "tonalRamp": [
+          "#200001",
+          "#4e0209",
+          "#800314",
+          "#b90e24",
+          "#e44548",
+          "#fc7a75",
+          "#fdbab5",
+          "#fee9e7"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Korkrød, mørkt tema",
+        "canonical": "oklch(73.6% 0.162 20)",
+        "tonalRamp": [
+          "#200002",
+          "#4f010f",
+          "#7e0820",
+          "#ac2e3b",
+          "#d6555d",
+          "#fd787d",
+          "#febab9",
+          "#ffe8e8"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Korkrød, hover",
+        "canonical": "color-mix(in srgb, var(--primary) 88%, var(--ink))",
+        "tonalRamp": [
+          "#200001",
+          "#4e020b",
+          "#800217",
+          "#b2242f",
+          "#dd4f51",
+          "#fc7a78",
+          "#fdbab6",
+          "#fee9e7"
+        ]
+      },
+      "ribbon-blue": {
+        "role": "tertiary",
+        "displayName": "Blå brus",
+        "canonical": "oklch(59.2% 0.124 249)",
+        "tonalRamp": [
+          "#000b1f",
+          "#012849",
+          "#004478",
+          "#1b66a6",
+          "#448bcd",
+          "#66adf2",
+          "#a9d2fd",
+          "#e3f0fe"
+        ]
+      },
+      "ribbon-blue-small": {
+        "role": "tertiary",
+        "displayName": "Blå brus, under liten tekst",
+        "canonical": "oklch(52.8% 0.109 249)",
+        "tonalRamp": [
+          "#000c1e",
+          "#002849",
+          "#024476",
+          "#29679e",
+          "#4e8bc5",
+          "#6fade9",
+          "#a8d3fe",
+          "#e2f0ff"
+        ]
+      },
+      "ribbon-brown": {
+        "role": "tertiary",
+        "displayName": "Brun brus",
+        "canonical": "oklch(53.4% 0.102 54)",
+        "tonalRamp": [
+          "#190500",
+          "#3f1b00",
+          "#673204",
+          "#8f5123",
+          "#b67448",
+          "#da9669",
+          "#febe94",
+          "#ffeadd"
+        ]
+      },
+      "ribbon-green": {
+        "role": "tertiary",
+        "displayName": "Grønn brus",
+        "canonical": "oklch(62.4% 0.126 159)",
+        "tonalRamp": [
+          "#001006",
+          "#002f1b",
+          "#074f32",
+          "#03764b",
+          "#2c9d6a",
+          "#55c08b",
+          "#7ee7b0",
+          "#c4ffdc"
+        ]
+      },
+      "ribbon-green-small": {
+        "role": "tertiary",
+        "displayName": "Grønn brus, under liten tekst",
+        "canonical": "oklch(53.0% 0.105 160)",
+        "tonalRamp": [
+          "#001006",
+          "#002f1b",
+          "#025032",
+          "#18754e",
+          "#449970",
+          "#68bc90",
+          "#8ee3b6",
+          "#c5fedd"
+        ]
+      },
+      "ribbon-none": {
+        "role": "tertiary",
+        "displayName": "Brus uten farge",
+        "canonical": "oklch(64.1% 0.040 295)",
+        "tonalRamp": [
+          "#0d071a",
+          "#282238",
+          "#443e56",
+          "#655f78",
+          "#88829c",
+          "#a9a3bf",
+          "#cfc9e6",
+          "#efebfe"
+        ]
+      },
+      "ribbon-none-small": {
+        "role": "tertiary",
+        "displayName": "Brus uten farge, under liten tekst",
+        "canonical": "oklch(54.7% 0.033 296)",
+        "tonalRamp": [
+          "#0d0817",
+          "#282335",
+          "#443f52",
+          "#656074",
+          "#888298",
+          "#a9a4ba",
+          "#cfcae1",
+          "#f0ebff"
+        ]
+      },
+      "ribbon-orange": {
+        "role": "tertiary",
+        "displayName": "Oransje brus",
+        "canonical": "oklch(72.9% 0.162 59)",
+        "tonalRamp": [
+          "#180600",
+          "#3d1d00",
+          "#643504",
+          "#934f00",
+          "#c56c04",
+          "#f08a25",
+          "#febf8e",
+          "#feeadb"
+        ]
+      },
+      "ribbon-pink": {
+        "role": "tertiary",
+        "displayName": "Rosa brus",
+        "canonical": "oklch(68.9% 0.163 358)",
+        "tonalRamp": [
+          "#1f000b",
+          "#4b0126",
+          "#7c0041",
+          "#a72d62",
+          "#d05485",
+          "#f677a7",
+          "#feb6cd",
+          "#ffe7ee"
+        ]
+      },
+      "ribbon-purple": {
+        "role": "tertiary",
+        "displayName": "Lilla brus",
+        "canonical": "oklch(58.1% 0.175 301)",
+        "tonalRamp": [
+          "#130028",
+          "#35005f",
+          "#55198e",
+          "#7642b5",
+          "#9a67dd",
+          "#bb8cff",
+          "#d7c1fd",
+          "#f1ebff"
+        ]
+      },
+      "ribbon-red": {
+        "role": "tertiary",
+        "displayName": "Rød brus",
+        "canonical": "oklch(62.6% 0.193 23)",
+        "tonalRamp": [
+          "#200001",
+          "#4f0009",
+          "#7f0518",
+          "#b81228",
+          "#e3464b",
+          "#ff7875",
+          "#ffb9b5",
+          "#ffe8e7"
+        ]
+      },
+      "ribbon-red-small": {
+        "role": "tertiary",
+        "displayName": "Rød brus, under liten tekst",
+        "canonical": "oklch(56.3% 0.179 23)",
+        "tonalRamp": [
+          "#210001",
+          "#4f010a",
+          "#810016",
+          "#b3222e",
+          "#dd4e50",
+          "#fd7977",
+          "#febab6",
+          "#ffe9e7"
+        ]
+      },
+      "ribbon-yellow": {
+        "role": "tertiary",
+        "displayName": "Gul brus",
+        "canonical": "oklch(83.4% 0.158 89)",
+        "tonalRamp": [
+          "#110a00",
+          "#322400",
+          "#534001",
+          "#7a5f07",
+          "#a48111",
+          "#cca21c",
+          "#f7c738",
+          "#ffedc1"
+        ]
+      },
+      "series-1": {
+        "role": "neutral",
+        "displayName": "Serie 1",
+        "canonical": "oklch(57.5% 0.163 256)",
+        "tonalRamp": [
+          "#000a1f",
+          "#00244e",
+          "#014083",
+          "#055fba",
+          "#3582e1",
+          "#63a7ff",
+          "#a7ccfd",
+          "#e5f0fe"
+        ]
+      },
+      "series-1-dark": {
+        "role": "neutral",
+        "displayName": "Serie 1, mørkt tema",
+        "canonical": "oklch(64.3% 0.141 254)",
+        "tonalRamp": [
+          "#000b1f",
+          "#00244c",
+          "#06427d",
+          "#1861ae",
+          "#3f84d4",
+          "#62a8fb",
+          "#a5cdfd",
+          "#e4f0fe"
+        ]
+      },
+      "series-2": {
+        "role": "neutral",
+        "displayName": "Serie 2",
+        "canonical": "oklch(60.0% 0.168 38)",
+        "tonalRamp": [
+          "#1b0300",
+          "#461000",
+          "#752101",
+          "#a83404",
+          "#d2552c",
+          "#fb7a51",
+          "#fdb59f",
+          "#ffe9e3"
+        ]
+      },
+      "series-2-dark": {
+        "role": "neutral",
+        "displayName": "Serie 2, mørkt tema",
+        "canonical": "oklch(65.3% 0.166 43)",
+        "tonalRamp": [
+          "#1a0400",
+          "#421501",
+          "#6f2802",
+          "#a03e07",
+          "#d0591d",
+          "#f87d47",
+          "#feb598",
+          "#ffe9e1"
+        ]
+      },
+      "series-3": {
+        "role": "neutral",
+        "displayName": "Serie 3",
+        "canonical": "oklch(56.1% 0.119 162)",
+        "tonalRamp": [
+          "#000f07",
+          "#032d1d",
+          "#074f35",
+          "#00744e",
+          "#28986c",
+          "#54bc8e",
+          "#7ae2b1",
+          "#c4fee0"
+        ]
+      },
+      "series-3-dark": {
+        "role": "neutral",
+        "displayName": "Serie 3, mørkt tema",
+        "canonical": "oklch(62.0% 0.132 161)",
+        "tonalRamp": [
+          "#000f07",
+          "#012d1c",
+          "#024f33",
+          "#08734d",
+          "#109a68",
+          "#48be8a",
+          "#70e4ad",
+          "#c3ffde"
+        ]
+      },
+      "series-4": {
+        "role": "neutral",
+        "displayName": "Serie 4",
+        "canonical": "oklch(52.7% 0.197 283)",
+        "tonalRamp": [
+          "#0a002d",
+          "#24036a",
+          "#3e1ba4",
+          "#5945ca",
+          "#786af2",
+          "#9a97fc",
+          "#c1c3fe",
+          "#ecedff"
+        ]
+      },
+      "series-4-dark": {
+        "role": "neutral",
+        "displayName": "Serie 4, mørkt tema",
+        "canonical": "oklch(66.0% 0.154 288)",
+        "tonalRamp": [
+          "#0c012b",
+          "#280466",
+          "#422a8d",
+          "#604db2",
+          "#8070d8",
+          "#a194fb",
+          "#c6c1fd",
+          "#edecfe"
+        ]
+      },
+      "series-5": {
+        "role": "neutral",
+        "displayName": "Serie 5",
+        "canonical": "oklch(58.0% 0.164 358)",
+        "tonalRamp": [
+          "#1d000b",
+          "#480325",
+          "#790842",
+          "#a42a61",
+          "#cc5082",
+          "#f474a5",
+          "#feaec9",
+          "#ffe7ee"
+        ]
+      },
+      "series-5-dark": {
+        "role": "neutral",
+        "displayName": "Serie 5, mørkt tema",
+        "canonical": "oklch(63.9% 0.171 357)",
+        "tonalRamp": [
+          "#1d000b",
+          "#490026",
+          "#7b0043",
+          "#a62662",
+          "#ce4d83",
+          "#f671a6",
+          "#fdafca",
+          "#ffe7ef"
+        ]
+      },
+      "series-6": {
+        "role": "neutral",
+        "displayName": "Serie 6",
+        "canonical": "oklch(56.0% 0.117 78)",
+        "tonalRamp": [
+          "#130900",
+          "#332101",
+          "#593c02",
+          "#805907",
+          "#a9781d",
+          "#ce9b47",
+          "#f3bf6d",
+          "#ffecd0"
+        ]
+      },
+      "series-6-dark": {
+        "role": "neutral",
+        "displayName": "Serie 6, mørkt tema",
+        "canonical": "oklch(65.7% 0.127 85)",
+        "tonalRamp": [
+          "#110a00",
+          "#312201",
+          "#553e02",
+          "#7b5c07",
+          "#a37b0f",
+          "#ca9e38",
+          "#efc260",
+          "#feedc9"
+        ]
+      },
+      "sky": {
+        "role": "neutral",
+        "displayName": "Himmel",
+        "canonical": "oklch(91.2% 0.035 238)",
+        "tonalRamp": [
+          "#000d18",
+          "#152936",
+          "#304553",
+          "#516775",
+          "#738a99",
+          "#94acbc",
+          "#b9d2e2",
+          "#def2ff"
+        ]
+      },
+      "sky-dark": {
+        "role": "neutral",
+        "displayName": "Himmel, mørkt tema",
+        "canonical": "oklch(31.5% 0.045 245)",
+        "tonalRamp": [
+          "#000c1c",
+          "#12293b",
+          "#2e4559",
+          "#4e667b",
+          "#708aa0",
+          "#91abc3",
+          "#b6d2ea",
+          "#e1f1ff"
+        ]
+      },
+      "success": {
+        "role": "neutral",
+        "displayName": "Ferdig",
+        "canonical": "oklch(52.9% 0.114 158)",
+        "tonalRamp": [
+          "#001005",
+          "#012f1b",
+          "#005030",
+          "#07764a",
+          "#3e9b6c",
+          "#62bd8d",
+          "#89e5b2",
+          "#c4ffdc"
+        ]
+      },
+      "success-dark": {
+        "role": "neutral",
+        "displayName": "Ferdig, mørkt tema",
+        "canonical": "oklch(80.8% 0.109 160)",
+        "tonalRamp": [
+          "#001006",
+          "#002f1c",
+          "#035032",
+          "#0d764d",
+          "#409a6f",
+          "#64bd90",
+          "#8be4b5",
+          "#c2ffdd"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Kort",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#a8a8a8",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Dempet flate",
+        "canonical": "oklch(96.2% 0.010 305)",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#27252a",
+          "#434147",
+          "#646268",
+          "#87858b",
+          "#a9a6ad",
+          "#cfccd3",
+          "#f0edf4"
+        ]
+      },
+      "surface-2-dark": {
+        "role": "neutral",
+        "displayName": "Dempet flate, mørkt tema",
+        "canonical": "oklch(30.1% 0.031 295)",
+        "tonalRamp": [
+          "#0c0817",
+          "#272334",
+          "#433f51",
+          "#646073",
+          "#878397",
+          "#a9a4b9",
+          "#cfcae0",
+          "#efebff"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Kort, mørkt tema",
+        "canonical": "oklch(26.2% 0.026 294)",
+        "tonalRamp": [
+          "#0c0915",
+          "#272432",
+          "#43404f",
+          "#646171",
+          "#878395",
+          "#a8a5b7",
+          "#cecbde",
+          "#efebff"
+        ]
+      },
+      "warning": {
+        "role": "neutral",
+        "displayName": "Advarsel",
+        "canonical": "oklch(50.8% 0.108 73)",
+        "tonalRamp": [
+          "#150800",
+          "#372100",
+          "#5b3b02",
+          "#86590a",
+          "#ad7b32",
+          "#d19d56",
+          "#f9c37c",
+          "#ffebd3"
+        ]
+      },
+      "warning-dark": {
+        "role": "neutral",
+        "displayName": "Advarsel, mørkt tema",
+        "canonical": "oklch(86.1% 0.124 89)",
+        "tonalRamp": [
+          "#110a00",
+          "#312500",
+          "#533f00",
+          "#7a5f03",
+          "#a4810b",
+          "#c7a33e",
+          "#eeca67",
+          "#ffedc1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Testens navn på båndet. 1.75rem under 760 px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Sidens h1. 1.75rem under 760 px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "h2, merkenavnet i topplinjen og tittelen i tomme tilstander."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "Overskrifter inne i paneler og tittelen på poengskjemaet."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All løpende tekst. Fritekst og notater i vekt 400."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Sekundærtekst, brusfakta, kompakte kontroller."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Feltetiketter, tabellhoder og chips."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Datoer og merker inne i luker, faner i bunnlinjen."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Tallet på lukkede luker og dagens luke. 1.75rem til 2.75rem etter lukens bredde."
+      },
+      "score": {
+        "displayName": "Score",
+        "purpose": "Poeng i merker, i stillingen og ved hvert kriterium."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow",
+        "value": "0 8px 24px rgb(43 42 51 / 0.16)",
+        "purpose": "Svevende flater i lyst tema: meny, toast, dialog, festet lagrelinje."
+      },
+      {
+        "name": "shadow-dark",
+        "value": "0 8px 24px rgb(0 0 0 / 0.5)",
+        "purpose": "Det samme i mørkt tema."
+      },
+      {
+        "name": "backdrop",
+        "value": "0 0 0 100vmax rgb(43 42 51 / 0.45)",
+        "purpose": "Demper siden bak en dialog. Mørkt tema: rgb(0 0 0 / 0.6)."
+      },
+      {
+        "name": "cell-ring",
+        "value": "inset 0 0 0 4px var(--cell-ring)",
+        "purpose": "Indre kantlinje i pastellceller."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "150ms ease-out",
+        "purpose": "Bakgrunn, kant og tekstfarge ved hover, valg og fokus."
+      },
+      {
+        "name": "settle",
+        "value": "180ms cubic-bezier(0.34, 1.4, 0.64, 1), scale fra 0.96",
+        "purpose": "Ett sprett når en luke åpnes eller får tastaturfokus, og når en brus får ferdig resultat."
+      },
+      {
+        "name": "appear",
+        "value": "160ms ease-out, opacity fra 0 og translateY fra 4px",
+        "purpose": "Dialog, toast og kontomeny kommer inn."
+      },
+      {
+        "name": "meter",
+        "value": "width 200ms ease-out",
+        "purpose": "Målerne i resultatsammendraget."
+      },
+      {
+        "name": "press",
+        "value": "translateY(1px)",
+        "purpose": "Aktivt trykk på knapper og luker."
+      },
+      {
+        "name": "reduced",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Sprett og innganger faller bort, overganger settes til 0.01ms."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-wide",
+        "value": "480px"
+      },
+      {
+        "name": "tablet",
+        "value": "760px"
+      },
+      {
+        "name": "two-column",
+        "value": "1000px"
+      },
+      {
+        "name": "wide",
+        "value": "1360px"
+      },
+      {
+        "name": "door-container-mid",
+        "value": "100px"
+      },
+      {
+        "name": "door-container-full",
+        "value": "124px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primærknapp",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Korkrød pille for å gi poeng, lagre og opprette.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Gi poeng</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 20px; border: 1px solid transparent; border-radius: var(--r-pill); font-family: var(--font); font-size: var(--t-16); font-weight: 700; line-height: 1.2; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-btn-primary { background: var(--primary); color: var(--on-primary); } .ds-btn-primary:hover { background: var(--primary-hover); }"
+    },
+    {
+      "name": "Sekundærknapp",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Nøytral pille med strek for handlinger ved siden av den primære.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">Endre poeng</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 20px; border: 1px solid transparent; border-radius: var(--r-pill); font-family: var(--font); font-size: var(--t-16); font-weight: 700; line-height: 1.2; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-btn-secondary { border-color: var(--line); background: var(--surface); color: var(--ink); } .ds-btn-secondary:hover { border-color: var(--ink-3); background: var(--surface-2); }"
+    },
+    {
+      "name": "Stille knapp",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Tekstknapp som understrekes ved hover.",
+      "html": "<button class=\"ds-btn ds-btn-quiet\">Avbryt</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 20px; border: 1px solid transparent; border-radius: var(--r-pill); font-family: var(--font); font-size: var(--t-16); font-weight: 700; line-height: 1.2; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-btn-quiet { padding-inline: 12px; background: none; color: var(--ink); } .ds-btn-quiet:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }"
+    },
+    {
+      "name": "Fareknapp",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Omriss i farefargen som fylles ved hover. For sletting.",
+      "html": "<button class=\"ds-btn ds-btn-danger\">Slett kalender</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 20px; border: 1px solid transparent; border-radius: var(--r-pill); font-family: var(--font); font-size: var(--t-16); font-weight: 700; line-height: 1.2; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-btn-danger { border-color: var(--danger); background: var(--surface); color: var(--danger); } .ds-btn-danger:hover { background: var(--danger); color: var(--on-primary); }"
+    },
+    {
+      "name": "Radhandlinger",
+      "kind": "custom",
+      "refersTo": "button-secondary",
+      "description": "Handlingsrad nederst i et utvidet redigeringskort: flytt-piler, Bonusbrus, og Fjern i farefargen helt til høyre.",
+      "html": "<div class=\"ds-row-actions\"><button class=\"ds-row-action ds-icon\" aria-label=\"Flytt opp\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button><button class=\"ds-row-action ds-icon\" aria-label=\"Flytt ned\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/></svg></button><button class=\"ds-row-action\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg><span>Bonusbrus</span></button><button class=\"ds-row-action ds-row-danger\" aria-label=\"Fjern\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/></svg><span>Fjern</span></button></div>",
+      "css": ".ds-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-family: var(--font); } .ds-row-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--t-14); font-weight: 700; white-space: nowrap; cursor: pointer; } .ds-row-action:hover { border-color: var(--ink-3); background: var(--surface-2); } .ds-row-action:active { transform: translateY(1px); } .ds-row-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-icon { width: 44px; padding: 0; } .ds-row-danger { margin-left: auto; color: var(--danger); } .ds-row-danger:hover { border-color: var(--danger); }"
+    },
+    {
+      "name": "Tekstfelt",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Felt med etikett over og hjelpetekst under.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-soda-name\">Navn på brusen</label><input id=\"ds-soda-name\" class=\"ds-input\" placeholder=\"Ringnes Julebrus\"><p class=\"ds-field-hint\">Merkenavnet først.</p></div>",
+      "css": ".ds-field { display: grid; gap: 6px; font-family: var(--font); color: var(--ink); } .ds-field label { font-size: var(--t-13); font-weight: 700; } .ds-input { width: 100%; min-height: 44px; padding: 9px 14px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface-2); color: var(--ink); font: 500 var(--t-16) / 1.5 var(--font); transition: border-color 150ms ease-out; } .ds-input::placeholder { color: var(--ink-2); opacity: 1; } .ds-input:hover { border-color: var(--ink-3); } .ds-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-field-hint { margin: 0; color: var(--ink-2); font-size: var(--t-13); }"
+    },
+    {
+      "name": "Segmentert bryter",
+      "kind": "nav",
+      "refersTo": "segmented",
+      "description": "Underfaner, visningsvalg og temabryteren.",
+      "html": "<div class=\"ds-segmented\" role=\"group\" aria-label=\"Tema\"><button aria-pressed=\"true\">Auto</button><button aria-pressed=\"false\">Lys</button><button aria-pressed=\"false\">Mørk</button></div>",
+      "css": ".ds-segmented { display: inline-flex; padding: 4px; border-radius: var(--r-pill); background: var(--surface-2); } .ds-segmented button { min-height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: 700 var(--t-14) / 1 var(--font); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-segmented button:hover { color: var(--ink); } .ds-segmented button[aria-pressed='true'] { border-color: var(--line); background: var(--surface); color: var(--ink); } .ds-segmented button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
+    },
+    {
+      "name": "Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Små tilstandsmerker i pastell.",
+      "html": "<span class=\"ds-chip\">Bonus</span> <span class=\"ds-chip ds-chip-ok\">Pågår</span> <span class=\"ds-chip ds-chip-info\">Planlagt</span> <span class=\"ds-chip ds-chip-warn\">Mangler brus</span> <span class=\"ds-chip ds-chip-solid\">Mangler deg</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: 700 var(--t-13) / 1.2 var(--font); white-space: nowrap; } .ds-chip-ok { background: var(--mint); } .ds-chip-info { background: var(--sky); } .ds-chip-warn { background: var(--butter); } .ds-chip-solid { background: var(--ink); color: var(--ground); }"
+    },
+    {
+      "name": "Personbrikke",
+      "kind": "chip",
+      "refersTo": "person-chip",
+      "description": "En deltaker med poeng, eller stiplet mens vi venter.",
+      "html": "<div class=\"ds-people\"><span class=\"ds-person\"><i>A</i><span>Alma</span><b>8,7</b></span><span class=\"ds-person ds-person-waiting\"><i>I</i><span>Ida</span><b>–</b></span></div>",
+      "css": ".ds-people { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); gap: 8px; } .ds-person { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 6px; border: 1px solid var(--mint); border-radius: var(--r-pill); background: var(--mint); color: var(--ink); font: 700 var(--t-16) / 1 var(--font); } .ds-person i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); font-size: var(--t-14); font-style: normal; } .ds-person b { margin-left: auto; font-variant-numeric: tabular-nums; } .ds-person-waiting { border: 1px dashed var(--numeral); background: var(--surface); color: var(--ink-2); } .ds-person-waiting i { background: var(--surface-2); }"
+    },
+    {
+      "name": "Figuren",
+      "kind": "custom",
+      "refersTo": "cell",
+      "description": "Brusens portrett i en pastellcelle: glassflaske, plastflaske eller boks i brusens farge.",
+      "html": "<div class=\"ds-cast\"><span class=\"ds-cell ds-mint\" style=\"--ribbon:#e5484d\"><svg class=\"ds-bottle\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10\" width=\"10\" height=\"5\" rx=\"2\"/><path d=\"M11 6h8v9c0 5 8 6 8 14v20a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29c0-8 8-9 8-14z\"/><rect x=\"5.5\" y=\"30\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg></span><span class=\"ds-cell ds-sky\" style=\"--ribbon:#f08a24\"><svg class=\"ds-bottle\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10.5\" width=\"9\" height=\"5.5\" rx=\"1.5\"/><rect x=\"9.5\" y=\"6.5\" width=\"11\" height=\"2\" rx=\"1\"/><path d=\"M11 9.5h8c0 5 7 6 7 13V26c0 1.6-1.4 1.9-1.4 3.5S26 31.4 26 33v17a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V33c0-1.6 1.4-1.9 1.4-3.5S4 27.6 4 26v-3.5c0-7 7-8 7-13z\"/><rect x=\"5.5\" y=\"35\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"41.5\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"41.5\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg></span><span class=\"ds-cell ds-butter\" style=\"--ribbon:#9a5b2e\"><svg class=\"ds-bottle\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><g fill=\"var(--metal)\"><rect x=\"12\" y=\"10.5\" width=\"6\" height=\"2.5\" rx=\"1.25\"/><rect x=\"6\" y=\"13.5\" width=\"18\" height=\"3\" rx=\"1.5\"/></g><path d=\"M7 17h16l2.5 4v29a4.5 4.5 0 0 1-4.5 4.5H9A4.5 4.5 0 0 1 4.5 50V21z\"/><rect x=\"6\" y=\"28\" width=\"18\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"35\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"35\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg></span></div>",
+      "css": ".ds-cast { display: flex; gap: 12px; } .ds-cell { display: grid; place-items: center; width: 96px; height: 96px; border: 1px solid var(--line); border-radius: var(--r-control); box-shadow: inset 0 0 0 4px var(--cell-ring); } .ds-mint { background: var(--mint); } .ds-sky { background: var(--sky); } .ds-butter { background: var(--butter); } .ds-bottle { width: 68px; height: 68px; }"
+    },
+    {
+      "name": "Åpnet luke",
+      "kind": "card",
+      "refersTo": "cell",
+      "description": "Portrettcelle med lukemerke, medalje, poengmerke og navneskilt.",
+      "html": "<a class=\"ds-door\" href=\"#\" style=\"--ribbon:#e5484d\"><span class=\"ds-door-top\"><span class=\"ds-door-tab\">1</span><span class=\"ds-door-date\">21.11.</span></span><span class=\"ds-door-mid\"><span class=\"ds-door-portrait\"><svg class=\"ds-bottle\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10\" width=\"10\" height=\"5\" rx=\"2\"/><path d=\"M11 6h8v9c0 5 8 6 8 14v20a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29c0-8 8-9 8-14z\"/><rect x=\"5.5\" y=\"30\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg><span class=\"ds-medal\">1</span></span><span class=\"ds-score\">7,5</span></span><span class=\"ds-plate\"><b>Ringnes</b> <span>Julebrus</span></span></a>",
+      "css": ".ds-door { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; width: 146px; min-height: 146px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--mint); box-shadow: inset 0 0 0 4px var(--cell-ring); color: var(--ink); font-family: var(--font); text-decoration: none; transition: border-color 150ms ease-out; } .ds-door:hover { border-color: var(--ink-3); } .ds-door:active { transform: translateY(1px); } .ds-door:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-door-top { display: flex; align-items: center; align-self: stretch; gap: 6px; } .ds-door-tab { display: inline-grid; place-items: center; min-width: 32px; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: var(--t-14); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; } .ds-door-date { color: var(--ink-2); font-size: var(--t-12); font-weight: 700; } .ds-door-mid { display: flex; align-items: center; gap: 8px; } .ds-door-portrait { position: relative; display: grid; } .ds-door .ds-bottle { width: 44px; height: 44px; } .ds-medal { position: absolute; bottom: -3px; left: -14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; outline: 2px solid var(--mint); background: var(--gold); color: var(--gold-ink); font-size: var(--t-13); font-weight: 700; line-height: 1; } .ds-score { display: inline-grid; place-items: center; min-width: 52px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); background: var(--ribbon); color: #ffffff; font-size: var(--t-22); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; } .ds-plate { align-self: stretch; padding: 4px 6px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); color: var(--ink-2); font-size: var(--t-12); line-height: 14px; text-align: center; } .ds-plate b { display: block; color: var(--ink); font-size: var(--t-14); font-weight: 700; line-height: 16px; }"
+    },
+    {
+      "name": "Lukket luke og dagens luke",
+      "kind": "custom",
+      "refersTo": "cell",
+      "description": "Lukket luke som rolig tall, og dagens luke i brusens farge.",
+      "html": "<div class=\"ds-doors\"><span class=\"ds-closed\"><b>11</b><span>1.12.</span></span><span class=\"ds-closed ds-blank\"><b>14</b><span>4.12.</span></span><a class=\"ds-today\" href=\"#\"><b>10</b><span class=\"ds-flag\">I dag</span><span class=\"ds-today-name\">Hamar &amp; Lillehammer Julebrus</span></a></div>",
+      "css": ".ds-doors { display: flex; gap: 12px; font-family: var(--font); } .ds-closed, .ds-today { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; width: 146px; min-height: 146px; padding: 8px; border-radius: var(--r-control); } .ds-closed { border: 1px solid transparent; background: var(--surface-2); } .ds-closed b, .ds-today b { font-size: var(--t-44); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1; } .ds-closed b { color: var(--numeral); } .ds-closed span { color: var(--ink-2); font-size: var(--t-12); font-weight: 700; } .ds-blank { border: 1px dashed var(--numeral); background: none; } .ds-today { position: relative; align-items: flex-start; justify-content: space-between; border: 1px solid transparent; background: #9a5b2e; color: #ffffff; text-decoration: none; transition: border-color 150ms ease-out; } .ds-today:hover { border-color: var(--ink); } .ds-today:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-flag { position: absolute; top: 8px; right: 8px; height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--t-12); font-weight: 700; line-height: 20px; } .ds-today-name { font-size: var(--t-14); font-weight: 700; line-height: 1.25; }"
+    },
+    {
+      "name": "Poengplate",
+      "kind": "custom",
+      "refersTo": "pad-key",
+      "description": "Tolv taster per kriterium: 0 til 10 og et halvt poeng.",
+      "html": "<div class=\"ds-criterion\"><div class=\"ds-criterion-head\"><span>Smak</span><b>7</b></div><div class=\"ds-pad\"><button aria-pressed=\"false\">0</button><button aria-pressed=\"false\">1</button><button aria-pressed=\"false\">2</button><button aria-pressed=\"false\">3</button><button aria-pressed=\"false\">4</button><button aria-pressed=\"false\">5</button><button aria-pressed=\"false\">6</button><button aria-pressed=\"true\">7</button><button aria-pressed=\"false\">8</button><button aria-pressed=\"false\">9</button><button aria-pressed=\"false\">10</button><button aria-pressed=\"false\">½</button></div></div>",
+      "css": ".ds-criterion { display: grid; gap: 4px; max-width: 340px; font-family: var(--font); color: var(--ink); } .ds-criterion-head { display: flex; align-items: baseline; justify-content: space-between; font-weight: 700; } .ds-criterion-head b { font-size: var(--t-22); font-weight: 800; font-variant-numeric: tabular-nums; } .ds-pad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .ds-pad button { height: 44px; border: 0; border-radius: var(--r-control); background: var(--surface-2); color: var(--ink); font: 700 var(--t-18) / 1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-pad button:hover { box-shadow: inset 0 0 0 1px var(--ink-3); } .ds-pad button[aria-pressed='true'] { background: var(--ink); color: var(--ground); } .ds-pad button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
+    },
+    {
+      "name": "Testbånd med faner",
+      "kind": "nav",
+      "refersTo": "test-band",
+      "description": "Testens rosa bånd med navn og arkfaner. Aktiv fane går i ett med siden.",
+      "html": "<div class=\"ds-band\"><p class=\"ds-test-name\">Julebrustesten 2026</p><p class=\"ds-band-meta\">21. november–14. desember · 4 deltakere</p><nav class=\"ds-tabs\" aria-label=\"Test\"><a href=\"#\" aria-current=\"page\">Kalender</a><a href=\"#\">Resultater</a><a href=\"#\">Deltakere</a></nav></div>",
+      "css": ".ds-band { padding: 22px 24px 0; background: var(--band); color: var(--band-ink); font-family: var(--font); } .ds-test-name { margin: 0; font-size: var(--t-36); font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; } .ds-band-meta { margin: 2px 0 0; color: var(--band-ink-2); font-weight: 500; } .ds-tabs { display: flex; gap: 4px; margin-top: 18px; } .ds-tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: var(--r-card) var(--r-card) 0 0; background: var(--band-tab); color: var(--band-ink); font-weight: 700; text-decoration: none; transition: background-color 150ms ease-out; } .ds-tabs a:hover { background: color-mix(in srgb, var(--ground) 70%, var(--band)); } .ds-tabs a[aria-current] { background: var(--ground); color: var(--ink); } .ds-tabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
+    },
+    {
+      "name": "Medalje og poengmerke",
+      "kind": "chip",
+      "refersTo": "rank-medal",
+      "description": "Rund plassmedalje (gull, himmel, rosa) og poengmerket i brusens farge, stort og lite.",
+      "html": "<div class=\"ds-rank\" style=\"--ribbon:#e5484d;--ribbon-small:#c93a40\"><span class=\"ds-medal ds-medal-1\">1</span><span class=\"ds-medal ds-medal-2\">2</span><span class=\"ds-medal ds-medal-3\">3</span><span class=\"ds-medal\">4</span><span class=\"ds-score\">7,5</span><span class=\"ds-score ds-score-small\">7,5</span><span class=\"ds-score ds-score-empty\">–</span></div>",
+      "css": ".ds-rank { display: flex; align-items: center; gap: 8px; font-family: var(--font); } .ds-medal { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); color: var(--ink); font-size: var(--t-14); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; } .ds-medal-1 { background: var(--gold); color: var(--gold-ink); } .ds-medal-2 { background: var(--sky); } .ds-medal-3 { background: var(--pink); } .ds-score { display: inline-grid; place-items: center; min-width: 52px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); background: var(--ribbon); color: #ffffff; font-size: var(--t-22); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; } .ds-score-small { min-width: 40px; height: 24px; padding: 0 8px; background: var(--ribbon-small); font-size: var(--t-14); font-weight: 700; } .ds-score-empty { background: var(--surface-2); color: var(--ink-2); }"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Blekkfarget pille nederst på midten med lys tekst og lukkeknapp; svever med skygge.",
+      "html": "<div class=\"ds-toast\" role=\"status\">Poeng lagret<button class=\"ds-toast-close\" aria-label=\"Lukk\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button></div>",
+      "css": ".ds-toast { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 6px 6px 18px; border-radius: 24px; background: var(--ink); box-shadow: var(--shadow); color: var(--ground); font-family: var(--font); font-size: var(--t-14); font-weight: 700; animation: ds-appear 160ms ease-out; } .ds-toast-close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color 150ms ease-out; } .ds-toast-close:hover { background: color-mix(in srgb, var(--ground) 15%, transparent); } .ds-toast-close:focus-visible { outline: 2px solid var(--ground); outline-offset: 2px; } @keyframes ds-appear { from { opacity: 0; transform: translateY(4px); } } @media (prefers-reduced-motion: reduce) { .ds-toast { animation: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Figurkatalogen",
+    "overview": "Brusene er en rollebesetning. Hver brus er en liten figur med to øyne, tegnet i sin egen emballasje og sin egen farge, og appen er katalogsiden der figurene bor: en kalender av nummererte luker der hver åpnet luke er et portrett med navneskilt, og en resultatliste der den samme besetningen står rangert. Alt som er spesifikt for én brus (figur, poengmerke, dagens luke) bærer brusens farge. Alt annet er rolig og nøytralt.\n\nFlatene er flate. Pastellfelt med en hvit indre kantlinje, tynne streker, runde hjørner og piller på hver kontroll gir uttrykket av trykte samlekort, ikke av glass eller dybde. Én avrundet skriftfamilie bærer alt, med tunge vekter på titler og tall. Tettheten er moderat: luker og tabellrader er kompakte nok til å sammenligne, og trykkflater er aldri under 44 px på berøringsskjerm.\n\nLyst og mørkt tema er likeverdige. Temaet følger systemet, og menyen har en bryter (Auto, Lys, Mørk) som lagres i `localStorage`. Mørkt tema er plommefarget blekk med dypere pasteller. Brusfargene er de samme i begge temaer. Det som gjelder alle tester (kalenderlisten, konto, administrasjon) ligger i den nøytrale topplinjen. Det som hører til én test ligger under testens rosa bånd med egne faner.",
+    "keyCharacteristics": [
+      "Brusen som figur: inline SVG i brusens farge og emballasjeform, eller brukerens eget bilde. Ingen rasterillustrasjoner følger med.",
+      "Pastellceller med indre kantlinje, flate fyll og ingen skygge på noe som ligger i siden.",
+      "Piller på alle kontroller, 14 px på felt og celler, 18 px på kort.",
+      "Én avrundet skriftfamilie, vekt 800 på titler, luketall og poeng, tabelltall overalt.",
+      "Rødt er handling. Brusfargen er identitet. Pastell er tilstand.",
+      "Stiplet kant betyr «ikke ennå»."
+    ],
+    "rules": [
+      {
+        "name": "Rollebesetning-regelen",
+        "body": "En brusfarge tilhører brusen. Den brukes bare på figuren, dråpen, poengmerket og dagens luke, aldri på knapper, faner, bannere eller annen pynt.",
+        "section": "colors"
+      },
+      {
+        "name": "To trinn-regelen",
+        "body": "Hovedtrinnet av en brusfarge bærer grafikk og tekst fra 18 px fet. Under mindre tekst brukes `-small`-trinnet, med den tekstfargen trinnet selv oppgir.",
+        "section": "colors"
+      },
+      {
+        "name": "Pastell er bunn-regelen",
+        "body": "Pasteller er fyll, aldri tekst eller kant på nøytral bunn. Teksten oppå er alltid blekk, i begge temaer.",
+        "section": "colors"
+      },
+      {
+        "name": "Luketall-regelen",
+        "body": "`numeral` er for store tall (fra 28 px, vekt 800) og stiplede kanter. Løpende tekst bruker `ink` eller `ink-2`.",
+        "section": "colors"
+      },
+      {
+        "name": "Én familie-regelen",
+        "body": "All tekst settes i M PLUS Rounded 1c i vektene 400, 500, 700 og 800. Ingen versaler som stilgrep og ingen sperring; eneste bokstavavstand er -0.01em på tekst fra 22 px og oppover.",
+        "section": "typography"
+      },
+      {
+        "name": "Tabelltall-regelen",
+        "body": "Alt som er et tall å sammenligne (poeng, luketall, plassering, tabellkolonner) bruker `tabular-nums`, og tallkolonner er høyrestilt.",
+        "section": "typography"
+      },
+      {
+        "name": "Flatt til det svever-regelen",
+        "body": "Kort, celler, tabeller og knapper har aldri skygge. Skyggen er forbeholdt flater som ligger over siden og forsvinner igjen.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Gjør** brusen til en figur overalt der den nevnes: figur, navn og, der det finnes, lukemerke og poengmerke sammen.",
+      "**Gjør** rødt til handling og bare det: gi poeng, lagre, opprette, lenkeunderstreking og målere.",
+      "**Gjør** bruk pastellene i den faste rekkefølgen mint, himmel, smør, rosa på celler, og de faste betydningene for tilstand (mint ferdig, himmel informasjon, smør advarsel, rosa feil, lilla valgt).",
+      "**Gjør** hold alle trykkflater på minst 44 px på berøringsskjerm; kompakte kontroller på 36 px vokser til 44 px ved `pointer: coarse`.",
+      "**Gjør** vis tilstand med mer enn farge: hake, tankestrek, tekst eller stiplet kant følger alltid fargen.",
+      "**Gjør** hent hver farge, radius og skriftstørrelse fra variablene i `src/style.css`, og legg nye farger inn for begge temaer samtidig.",
+      "**Gjør** bruk stiplet kant i `numeral` for alt som venter eller mangler, og blekkant med lilla fyll for det som er valgt.",
+      "**Gjør** la nettleserens filvelger tilby kameraet på berøringsskjerm; en egen «Ta bilde»-knapp finnes bare der en mus og et webkamera gjør den nødvendig.",
+      "**Gjør** hold bevegelse til tilstandsendringer: 150 ms ease-out på farge, ett sprett når en luke åpnes eller får fokus, og respekter redusert bevegelse."
+    ],
+    "donts": [
+      "**Ikke** bruk en brusfarge på noe som ikke er brusen selv.",
+      "**Ikke** sett liten tekst på hovedtrinnet av en brusfarge; bruk `-small`-trinnet under tekst mindre enn 18 px fet.",
+      "**Ikke** legg skygge på kort, celler, tabeller eller knapper. Bare menyer, toast, dialog og den festede lagrelinjen svever.",
+      "**Ikke** innfør en skriftfamilie til, versaler som stilgrep eller sperret tekst.",
+      "**Ikke** bruk `numeral` til løpende tekst eller små etiketter.",
+      "**Ikke** dim en lukket luke som om den var deaktivert; den er lesbar og forklarer seg selv.",
+      "**Ikke** bland det som gjelder alle tester inn i testens faner, eller testens sider inn i topplinjen.",
+      "**Ikke** legg ved rasterillustrasjoner av brus; portrettet er figuren eller brukerens eget bilde."
+    ]
+  }
+}

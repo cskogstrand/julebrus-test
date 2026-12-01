@@ -1,0 +1,51 @@
+---
+version: 1
+slug: "src-main-tsx"
+primary_target: "src/main.tsx"
+related_targets: ["src/style.css"]
+---
+
+# Brusklubben app shell and test surfaces
+
+Scope: the whole authenticated app (global pages and everything inside one test). Mode: Operate.
+
+Audience and job: a Norwegian family around a table on December evenings. Each person scores today's soda on their own
+phone, or the test leader passes one phone round. The leader sets the calendar up once. On desktop people compare results.
+
+Constraints: data model and read API stay compatible (Home Assistant). Norwegian bokmål UI. Light and dark themes, both first-class;
+theme follows the system by default with a manual switch (the owner asked for dark mode on top of the chosen light world).
+Future sodas are hidden behind closed doors; the test leader sets the peek rule per test.
+
+Memorable moment: the calendar as a cast roster, every opened door a soda character with its name plate, today's door in its soda colour.
+
+Unresolved: none blocking.
+
+## Direction contract
+
+THESIS: The sodas are a cast. The test's home is a calendar of numbered doors where each opened door is a soda's portrait
+with a name plate, and the standings are that cast ranked. It refuses the dashboard of stat panels with a sidebar that
+mixes global and per-test pages.
+
+OWN-WORLD: Character-goods catalog. Pastel cells (mint, sky, butter, pink) with an inner keyline, flat fills, 18px radii,
+pills for every control, one rounded family (M PLUS Rounded 1c) at heavy display weights, numbered tabs on cells, name
+plates, a ribbon colour per soda taken from the soda's own colour, round rank medals. Dark theme: plum-ink ground with
+deepened pastels and the same ribbons.
+
+STORY: The visitor sees which door is today's, taps it, scores three criteria in three taps and saves; the leader passes
+the phone to the next person without leaving the sheet. Everyone trusts that future doors stay closed. Afterwards they
+read who is winning without hunting for it.
+
+FIRST VIEWPORT: Neutral global bar (brand, Kalendere, search, account). Below it the pink test band with the test name in
+44px display weight, period and progress, and the tabs Kalender, Resultater, Deltakere, Oppsett. Main: six-column door grid
+on the left (opened doors as portrait cells, closed doors as quiet numerals, today's door in full ribbon colour); on the right
+today's soda with the primary action "Gi poeng" and who has scored, then the top three. On phones: today's panel first with
+"Gi poeng", then a four-column door grid, tabs as a bottom bar.
+
+Signature interaction: opening today's door goes straight to the score sheet for the right person; saving advances to the
+next waiting person ("Lagre og neste"). Motion grammar: state changes only, 150–250ms ease-out; one small settle when a door
+opens or takes focus.
+
+FORM: dealt challenger "character goods catalog page" (not from the grounded list), chosen by the owner over the assigned
+direction; seed:fb57463abbb8eeac.
+
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

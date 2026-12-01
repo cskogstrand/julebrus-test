@@ -6,4 +6,11 @@ node_modules/
 dist/
 data/
 .DS_Store
-.impeccable/
+# Impeccable: keep design records (design-full.md, design.json, surfaces/), ignore runtime files.
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/wait.out
+.impeccable/decision-payload.json
+.impeccable/hook.cache.json
+.impeccable/config.local.json
