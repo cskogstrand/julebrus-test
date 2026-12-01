@@ -811,6 +811,19 @@ input[type='radio'] {
   gap: 6px;
   min-width: 0;
 }
+/* A fieldset is min-content wide by default, and iOS gives date inputs an intrinsic width: both overflow. */
+fieldset {
+  min-width: 0;
+}
+input[type='date'] {
+  display: block;
+  min-width: 0;
+  appearance: none;
+  text-align: left;
+}
+::-webkit-date-and-time-value {
+  text-align: left;
+}
 .field > label,
 .choices > legend {
   font-size: var(--t-13);
