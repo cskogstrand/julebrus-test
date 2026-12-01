@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4
+
+<!-- release-source: 65217efa6e9c71d870cc3c114706cfb0b9d9b77a -->
+
+- feat: show brand and soda name apart everywhere
+
 ## 0.2.3
 
 <!-- release-source: 8ed18cff7f3038869d92d7fcb4cf52f8852676f4 -->
