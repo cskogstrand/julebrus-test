@@ -64,6 +64,8 @@
   --r-card: 18px;
   --r-control: 14px;
   --r-pill: 999px;
+  /* Small things under 32px tall: door tabs, thumbnails, colour swatches. */
+  --r-tight: 8px;
   --gutter: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
   /* Height of the fixed mobile tab bar; 0 where there is none. Offset fixed and sticky bottoms by it. */
   --tabbar: 0px;
@@ -594,7 +596,7 @@ kbd {
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: 12px;
+  border-radius: var(--r-control);
   font-weight: 700;
   text-align: left;
 }
@@ -631,7 +633,7 @@ kbd {
 }
 .menu-panel > button {
   border-top: 1px solid var(--line);
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 var(--r-control) var(--r-control);
 }
 .bar .button {
   margin-left: 4px;
@@ -1071,7 +1073,7 @@ input[type='date'] {
   min-width: 0;
   padding: 4px 12px;
   border: 1px solid var(--line);
-  border-radius: 19px;
+  border-radius: var(--r-card);
   background: var(--surface);
   color: var(--ink-2);
   font-size: var(--t-12);
@@ -1111,7 +1113,7 @@ input[type='date'] {
   height: 26px;
   padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-tight);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--t-14);
@@ -1180,7 +1182,7 @@ svg.bottle {
 }
 img.bottle {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-tight);
   background: var(--surface-2);
   object-fit: cover;
 }
@@ -1192,7 +1194,7 @@ img.bottle {
   display: inline-flex;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r-tight);
   background: none;
   cursor: zoom-in;
 }
@@ -1226,7 +1228,7 @@ img.bottle {
   --bottle: 28px;
 }
 img.bottle-s {
-  border-radius: 8px;
+  border-radius: var(--r-tight);
 }
 .bottle-l {
   --bottle: 96px;
@@ -1408,7 +1410,7 @@ img.bottle-l {
   max-width: 100%;
   min-height: 48px;
   padding: 6px 6px 6px 18px;
-  border-radius: 24px;
+  border-radius: var(--r-card);
   background: var(--ink);
   box-shadow: var(--shadow);
   color: var(--ground);
@@ -1489,7 +1491,7 @@ body:has(dialog[open]) {
   gap: 12px;
   min-height: 52px;
   padding: 6px 8px;
-  border-radius: 12px;
+  border-radius: var(--r-control);
 }
 .search-results a:hover,
 .search-results a:focus-visible {

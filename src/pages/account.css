@@ -251,11 +251,11 @@
 }
 .option-look input[type='color']::-webkit-color-swatch {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-tight);
 }
 .option-look input[type='color']::-moz-color-swatch {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-tight);
 }
 .option-check {
   display: inline-flex;
