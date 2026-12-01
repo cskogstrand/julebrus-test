@@ -128,8 +128,12 @@ async function requestBody(request: IncomingMessage, byteLimit = 16_384): Promis
   return value
 }
 
-function jpeg(response: ServerResponse, bytes: unknown) {
-  response.setHeader('Cache-Control', 'private, no-store')
+// `immutable` only where the URL carries the image's SHA-256, so a new image always gets a new URL.
+function jpeg(response: ServerResponse, bytes: unknown, immutable = false) {
+  response.setHeader(
+    'Cache-Control',
+    immutable ? 'private, max-age=31536000, immutable' : 'private, no-store',
+  )
   response.setHeader('Content-Type', 'image/jpeg')
   response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
   response.end(bytes)
@@ -352,7 +356,7 @@ export function createApp(options: ServerOptions) {
           .prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?')
           .get(photo[1], photo[2])
         requireValue(row, 404, 'Fant ikke bildet.')
-        jpeg(response, row.jpeg)
+        jpeg(response, row.jpeg, true)
         return
       }
       const avatar = /^\/api\/users\/([^/]+)\/avatar\/([a-f0-9]{64})$/.exec(path)
@@ -362,7 +366,7 @@ export function createApp(options: ServerOptions) {
           .prepare('SELECT jpeg FROM avatars WHERE userId=? AND id=?')
           .get(avatar[1], avatar[2])
         requireValue(row, 404, 'Fant ikke bildet.')
-        jpeg(response, row.jpeg)
+        jpeg(response, row.jpeg, true)
         return
       }
       const adminOperation = path.startsWith('/api/admin/')
