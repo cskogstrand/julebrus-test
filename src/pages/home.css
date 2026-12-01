@@ -18,11 +18,11 @@
 .calendar-info .row {
   margin-bottom: 4px;
 }
-.calendar-info h2 a {
+.calendar-info :is(h2, h3) a {
   outline: none;
 }
 /* The whole card opens the calendar. */
-.calendar-info h2 a::after {
+.calendar-info :is(h2, h3) a::after {
   position: absolute;
   inset: 0;
   z-index: 1;
