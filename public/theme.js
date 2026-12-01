@@ -3,7 +3,11 @@ try {
   var theme = localStorage.getItem('brusklubben.theme')
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
   else theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-  if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#252230'
+  if (theme === 'dark') {
+    document.querySelector('meta[name="theme-color"]').content = '#252230'
+    document.querySelector('link[rel="manifest"]').href = '/manifest-dark.webmanifest'
+    document.querySelector('link[rel="apple-touch-icon"]').href = '/apple-touch-icon-dark.png'
+  }
 } catch (e) {
   /* No storage: the system theme applies. */
 }
