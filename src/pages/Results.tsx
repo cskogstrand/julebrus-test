@@ -10,9 +10,11 @@ import {
   scoresFor,
   testStatus,
   visibleEntries,
+  partial,
 } from '../model'
 import type { TestPageProps } from '../model'
 import { Bottle, Button, DoorTab, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
+import { Finale } from './Finale'
 import './results.css'
 
 // The sodas results are about: those this viewer may see that have opened or already have a score,
@@ -102,6 +104,8 @@ interface Row {
   christmas: number | null
   count: number | null
   average: number | null
+  // "2 av 4" while not everyone at the table has scored it.
+  partial?: string
 }
 
 // Stable: equal rows keep their calendar order, and rows without a value come last in both
@@ -158,7 +162,8 @@ export default function Results(p: TestPageProps) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>({ key: 'rank', dir: 'asc' })
 
-  const standing = new Map(ranking(test, p.canManage, p.today).map((s) => [s.entryId, s]))
+  const ranked = ranking(test, p.canManage, p.today)
+  const standing = new Map(ranked.map((s) => [s.entryId, s]))
   if (!standing.size) return <NoResults {...p} />
 
   const rows: Row[] = tasted(test, p.canManage, p.today).map((entry, order) => {
@@ -174,6 +179,7 @@ export default function Results(p: TestPageProps) {
       christmas: mean(scores, 'christmas'),
       count: scores.length || null,
       average: place?.average ?? null,
+      partial: place && partial(test, place),
     }
   })
   const all = rows.flatMap((row) => row.scores)
@@ -186,6 +192,9 @@ export default function Results(p: TestPageProps) {
 
   return (
     <div className="stack">
+      {testStatus(test, p.today) === 'ended' && (
+        <Finale test={test} standings={ranked} results={false} />
+      )}
       <section className="card res-summary" aria-labelledby="res-summary">
         <div>
           <h2 id="res-summary">Snitt for hele kalenderen</h2>
@@ -345,7 +354,7 @@ export default function Results(p: TestPageProps) {
                     <Crit key={key} label={label} value={row[key]} />
                   ))}
                   <td role="cell" className="num col-count">
-                    {row.count ?? <Missing text="ingen vurderinger" />}
+                    {row.partial ?? row.count ?? <Missing text="ingen vurderinger" />}
                   </td>
                   <td role="cell" className="num col-points">
                     {row.average == null ? <Missing /> : points(row.average)}

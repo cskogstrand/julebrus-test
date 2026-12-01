@@ -14,6 +14,7 @@ import {
   ranking,
   statusLabel,
   testStatus,
+  partial,
 } from '../model'
 import type { PageProps } from '../model'
 import {
@@ -52,6 +53,7 @@ function CalendarCard({
   const { opened, total } = progress(test, p.today)
   const top = ranking(test, canManage(test, p.state.user), p.today)[0]
   const lead = top && test.entries.find((entry) => entry.id === top.entryId)
+  const note = top && partial(test, top)
   return (
     <li className="card calendar-card">
       <div className="calendar-info">
@@ -78,7 +80,8 @@ function CalendarCard({
           <>
             <p className="lead-label">
               <RankMedal rank={1} />
-              {status === 'ended' ? 'Vinner' : 'Leder nå'}
+              {status === 'ended' ? 'Vinner' : note ? 'Leder foreløpig' : 'Leder nå'}
+              {status !== 'ended' && note && <span className="lead-note">{note} har gitt poeng</span>}
             </p>
             <Bottle entry={lead} testId={test.id} />
             <NamePlate name={lead} />
