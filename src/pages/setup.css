@@ -96,22 +96,15 @@
 .grip {
   display: none;
 }
-/* Brand and name: stacked, side by side where the cell has room. The details toggle stays on the
-   first line. */
+/* Brand and name: stacked, side by side where the cell has room. */
 .c-name {
   container-type: inline-size;
 }
 .name {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 8px;
-}
-.name > :not(.details-toggle) {
-  grid-column: 1;
-}
-.name > .details-toggle {
-  grid-area: 1 / 2;
 }
 .pick {
   display: flex;
@@ -125,13 +118,7 @@
 }
 @container (min-width: 400px) {
   .name {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  }
-  .name > .pick {
-    grid-column: auto;
-  }
-  .name > .details-toggle {
-    grid-area: 1 / 3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .name > .field-error {
     grid-column: 1 / -1;
@@ -143,14 +130,52 @@
   border-color: var(--numeral);
   background: var(--surface);
 }
-.details-toggle svg {
+/* The soda in one line on phones and tablets: door, picture, name and facts. It opens the row for editing. */
+.c-sum {
+  display: none;
+}
+.sum {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.sum-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.sum-text > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sum-text > span {
+  color: var(--ink-2);
+  font-size: var(--t-13);
+}
+.vacant .sum .bottle {
+  opacity: 0.35;
+}
+.vacant .sum-text > b {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.sum > svg:not(.bonus-mark) {
+  flex: none;
+  color: var(--ink-2);
+}
+.sum-chevron {
   transition: transform 150ms ease-out;
 }
-.details-toggle[aria-expanded='true'] {
-  background: var(--surface-2);
-  color: var(--ink);
-}
-.details-toggle[aria-expanded='true'] svg {
+.sum[aria-expanded='true'] .sum-chevron {
   transform: rotate(180deg);
 }
 .cell-label {
@@ -274,14 +299,18 @@
   .sodas thead,
   .sodas colgroup,
   .sodas .c-rest,
-  .soda-row:not(.open) > .detail {
+  .soda-row:not(.open) > :is(.detail, .c-name),
+  .soda-row:not(.bonus.open) > .c-door {
     display: none;
+  }
+  .sodas td.c-sum {
+    display: block;
   }
   .sodas tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 12px;
-    padding: 12px 16px;
+    padding: 6px 16px;
     border-top: 1px solid var(--line);
   }
   .sodas tr:first-child {
@@ -313,35 +342,15 @@
   }
   .soda-row.open {
     padding-bottom: 16px;
+    background: var(--surface-2);
   }
   @media (min-width: 600px) {
     .sodas tr {
-      grid-template-columns: 224px repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .sodas .c-door {
-      grid-column: 1;
-      align-self: center;
-    }
-    .sodas .c-name,
-    .sodas .c-photo,
-    .sodas .c-scores,
-    .sodas .c-actions {
-      grid-column: 2 / -1;
-    }
-    .sodas .c-color {
-      grid-column: 2;
-    }
+    .sodas .c-color,
     .sodas .c-sugar {
-      grid-column: 3;
-    }
-    .sodas .c-container {
-      grid-column: 4;
-    }
-    .soda-row.bonus {
-      padding-left: 16px;
-    }
-    .soda-row.bonus .lock-mark span {
-      display: none;
+      grid-column: auto;
     }
   }
 }
@@ -419,7 +428,6 @@
     gap: 6px;
   }
   .cell-label,
-  .details-toggle,
   .lock-mark,
   .row-action span {
     display: none;

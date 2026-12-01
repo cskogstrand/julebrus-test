@@ -7,6 +7,7 @@ import {
   CircleAlert,
   ClipboardList,
   CornerDownRight,
+  Rows3,
   GripVertical,
   List,
   Lock,
@@ -17,9 +18,9 @@ import type { Entry, TasteTest } from '../../shared/types'
 import { brandsOf, sameText, splitSodaName, tidy } from '../../shared/products'
 import { post } from '../api'
 import { count, dateLabel, longDate } from '../format'
-import { addDays, doorNumber, isSugarFree, listed, ribbon } from '../model'
+import { addDays, doorNumber, isSugarFree, links, listed, ribbon } from '../model'
 import type { TestPageProps } from '../model'
-import { Button, Dialog, DoorTab, Drop, Field, cls, useRequest } from '../ui'
+import { Bottle, Button, Dialog, DoorTab, Drop, Field, cls, useRequest } from '../ui'
 import { PhotoCell, Webcam } from './setup-photo'
 
 const fieldKeys = ['brand', 'productName', 'date', 'bonus', 'color', 'sugar', 'container'] as const
@@ -447,14 +448,15 @@ export function Sodas({
     }
   })
 
+  // ?dato= edits that date's sodas alone, with their details open, until "Rediger alle" drops it.
   const wanted = p.route.query.dato
+  const only = slots.find((slot) => slot.date === wanted)
+  const shown = only ? [only] : slots
+  const follow = (date: string) => only && p.go(links.setup(test.id, 'bruser', date), true)
   useEffect(() => {
     if (!active || !wanted) return
-    const input = root.current?.querySelector<HTMLInputElement>(
-      `tr[data-date="${CSS.escape(wanted)}"] [data-name]`,
-    )
-    input?.scrollIntoView({ block: 'center' })
-    input?.focus({ preventScroll: true })
+    expand(wanted, ...rows.filter((row) => row.date === wanted && row.bonus).map((row) => row.key))
+    focusNext.current = [`tr[data-date="${CSS.escape(wanted)}"] [data-name]`]
   }, [active, wanted])
 
   useEffect(() => {
@@ -462,6 +464,10 @@ export function Sodas({
     alert.current?.scrollIntoView({ block: 'center' })
     alert.current?.focus({ preventScroll: true })
   }, [request.error])
+
+  // Rows are opened by date, bonus sodas by their key, so a date stays open while its soda is created.
+  const openKey = (slot: Slot, row: Row | undefined, bonus: boolean) => (bonus && row ? row.key : slot.date)
+  const expand = (...keys: string[]) => setOpen((current) => new Set([...current, ...keys]))
 
   function edit(change: (rows: Row[]) => Row[]) {
     if (request.busy) return
@@ -602,12 +608,10 @@ export function Sodas({
   function nextName(event: KeyboardEvent<HTMLElement>, date: string) {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
     event.preventDefault()
-    const controls = root.current?.querySelectorAll<HTMLElement>('tr[data-date] [data-name]')
-    const next = [...(controls ?? [])].find(
-      (control) => control.closest('tr')!.dataset.date! > date,
-    )
-    next?.focus()
-    if (next instanceof HTMLInputElement) next.select()
+    const next = shown.find((slot) => slot.date > date)
+    if (!next) return
+    expand(next.date)
+    focusNext.current = [`tr[data-date="${next.date}"] [data-name]`]
   }
 
   // The nearest date in that direction whose soda is not locked.
@@ -617,6 +621,14 @@ export function Sodas({
   }
 
   function swap(from: Slot, to: Slot) {
+    setOpen((current) => {
+      const next = new Set(current)
+      const [a, b] = [current.has(from.date), current.has(to.date)]
+      for (const [date, on] of [[to.date, a], [from.date, b]] as const)
+        if (on) next.add(date)
+        else next.delete(date)
+      return next
+    })
     edit((list) =>
       list.map((row) =>
         row.bonus
@@ -645,11 +657,13 @@ export function Sodas({
           ? ` Hoppet over ${skipped === 1 ? 'én luke som er låst' : skipped + ' luker som er låst'}.`
           : ''),
     )
+    follow(to.date)
     const target = `tr[data-date="${to.date}"] `
     focusNext.current = [
       `${target}[data-move="${step}"]:enabled`,
       `${target}[data-move]:enabled`,
       `${target}[data-name]`,
+      `${target}.sum`,
     ]
   }
 
@@ -673,6 +687,7 @@ export function Sodas({
   function addBonus(date: string) {
     const row = newRow(date, true)
     edit((list) => [...list, row])
+    expand(row.key)
     focusNext.current = [`tr[data-row="${row.key}"] [data-name]`]
   }
 
@@ -680,7 +695,7 @@ export function Sodas({
     edit((list) => list.filter((other) => other.key !== row.key))
     if (camera === row.key) setCamera(null)
     setMessage(`${label(row) || (row.bonus ? 'Bonusbrusen' : 'Brusen')} fjernet fra luke ${door}.`)
-    focusNext.current = [`tr[data-date="${row.date}"] [data-name]`]
+    focusNext.current = [`tr[data-date="${row.date}"] [data-name]`, `tr[data-date="${row.date}"] .sum`]
   }
 
   function discard() {
@@ -699,6 +714,8 @@ export function Sodas({
     const half = rows.find((row) => named(row) && !complete(row))
     const nameless = rows.find((row) => locked(row) && !named(row))
     setChecked(!!half)
+    const bad = half ?? nameless
+    if (bad) expand(bad.bonus ? bad.key : bad.date)
     if (half) {
       request.setError(
         `Brusen i luke ${doorNumber(test, half.date)} mangler ${half.brand.trim() ? 'navn' : 'merke'}. Velg begge, eller tøm raden.`,
@@ -766,7 +783,9 @@ export function Sodas({
     const where = `luke ${slot.door}, ${when(slot.date)}`
     const about = name ? `${name}, ${where}` : where
     const id = uid + (row && bonus ? row.key : slot.date)
-    const isOpen = !!row && open.has(row.key)
+    const key = openKey(slot, row, bonus)
+    const isOpen = open.has(key)
+    const n = test.participants.length
     const scores = (row?.id && scoreCount.get(row.id)) || 0
     const today = slot.date === p.today
     return (
@@ -799,6 +818,54 @@ export function Sodas({
             drop(slot)
           }}
         >
+          <td className="c-sum">
+            <button
+              type="button"
+              className="sum"
+              aria-expanded={isOpen}
+              onClick={() =>
+                setOpen((current) => {
+                  const next = new Set(current)
+                  if (!next.delete(key)) next.add(key)
+                  return next
+                })
+              }
+            >
+              {bonus ? (
+                <CornerDownRight className="bonus-mark" size={16} aria-hidden="true" />
+              ) : (
+                <DoorTab n={slot.door} />
+              )}
+              {row?.photo ? (
+                <img className="bottle bottle-s" src={row.photo} alt="" />
+              ) : (
+                <Bottle
+                  entry={{
+                    color: row?.color ?? '',
+                    container: row?.container,
+                    photoId: row?.photo === null ? undefined : row?.photoId,
+                  }}
+                  testId={test.id}
+                  size="s"
+                />
+              )}
+              <span className="sum-text">
+                <b>{name || (bonus ? 'Ny bonusbrus' : row?.id ? 'Uten navn' : 'Ledig luke')}</b>
+                <span>
+                  {[
+                    (bonus ? 'Bonus ' : '') + when(slot.date),
+                    row?.color,
+                    row?.container,
+                    scores && `${scores}/${n} poeng`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+              {fixed && <Lock size={14} aria-label="Låst" />}
+              <ChevronDown className="sum-chevron" size={20} aria-hidden="true" />
+            </button>
+          </td>
           <td className="c-door">
             <div className="slot-door">
               {bonus ? (
@@ -812,6 +879,7 @@ export function Sodas({
                     onChange={(event) => {
                       const date = event.currentTarget.value
                       update(row!.key, { date })
+                      follow(date)
                       setMessage(
                         `${name || 'Bonusbrusen'} flyttet til luke ${doorNumber(test, date)}, ${longDate(date)}.`,
                       )
@@ -929,23 +997,6 @@ export function Sodas({
                 onKeyDown={(event) => nextName(event, slot.date)}
                 onPaste={(event) => paste(event, slot.date, row)}
               />
-              {row && (
-                <button
-                  type="button"
-                  className="icon-button details-toggle"
-                  aria-expanded={isOpen}
-                  aria-label={`Detaljer for ${about}`}
-                  onClick={() =>
-                    setOpen((current) => {
-                      const next = new Set(current)
-                      if (!next.delete(row.key)) next.add(row.key)
-                      return next
-                    })
-                  }
-                >
-                  <ChevronDown size={20} aria-hidden="true" />
-                </button>
-              )}
               {half && (
                 <p className="field-error" id={id + 'e'}>
                   <CircleAlert size={14} aria-hidden="true" />
@@ -1012,7 +1063,7 @@ export function Sodas({
               <td className="c-scores detail">
                 <span className="cell-label">Vurderinger</span>
                 {scores ? (
-                  `${scores} av ${test.participants.length}`
+                  `${scores} av ${n}`
                 ) : (
                   <span className="muted">Ingen</span>
                 )}
@@ -1105,18 +1156,34 @@ export function Sodas({
       <div className="setup-head">
         <div>
           <h2 id={uid + 'h'} ref={heading} tabIndex={-1}>
-            Bruser
+            {only ? `Luke ${only.door}` : 'Bruser'}
           </h2>
+          {only ? (
+            <p className="muted">
+              {longDate(only.date)}.{' '}
+              <a className="link" href={links.day(test.id, only.date)}>
+                Tilbake til luken
+              </a>
+            </p>
+          ) : (
           <p className="muted">
             {filled || bonusCount
               ? `${filled} av ${count(slots.length, 'luke', 'luker')} har brus${bonusCount ? ', pluss ' + count(bonusCount, 'bonusbrus', 'bonusbruser') : ''}. Ingenting lagres før du trykker «Lagre endringer».`
               : 'Velg merke og navn nedover, eller lim inn en liste, også rett fra et regneark med kolonnene Merke, Navn, Farge, Sukker og Emballasje. Farge, emballasje og bilde kan du legge til etterpå.'}
           </p>
+          )}
         </div>
-        <Button variant="secondary" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
-          <ClipboardList size={18} aria-hidden="true" />
-          Lim inn liste
-        </Button>
+        {only ? (
+          <a className="button secondary" href={links.setup(test.id)}>
+            <Rows3 size={18} aria-hidden="true" />
+            Rediger alle
+          </a>
+        ) : (
+          <Button variant="secondary" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
+            <ClipboardList size={18} aria-hidden="true" />
+            Lim inn liste
+          </Button>
+        )}
       </div>
       {pasting && (
         <PasteList
@@ -1170,7 +1237,7 @@ export function Sodas({
             </tr>
           </thead>
           <tbody>
-            {slots.map((slot) => [
+            {shown.map((slot) => [
               line(slot, slot.main, false),
               ...slot.bonus.map((row) => line(slot, row, true)),
             ])}

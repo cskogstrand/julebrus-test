@@ -65,7 +65,7 @@ function PersonStats({ test, stats }: { test: TasteTest; stats: Stats }) {
         <dd>
           {stats.favourite ? (
             <>
-              <Bottle entry={stats.favourite.entry} testId={test.id} size="s" />
+              <Bottle entry={stats.favourite.entry} testId={test.id} size="s" zoom />
               <SodaTitle soda={stats.favourite.entry} />
             </>
           ) : (

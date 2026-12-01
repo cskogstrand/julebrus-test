@@ -201,23 +201,46 @@ export function Bottle({
   size = "m",
   hex,
   shape,
+  zoom,
 }: {
-  entry: Pick<Entry, "color" | "photoId"> & { container?: string };
+  entry: Pick<Entry, "color" | "photoId"> & { container?: string; name?: string };
   testId?: string;
   size?: "s" | "m" | "l";
   // Draw this colour or shape instead of the entry's: previews of options that are not saved yet.
   hex?: string;
   shape?: Container;
+  // A photo opens full screen on click. Not for a bottle inside a link.
+  zoom?: boolean;
 }) {
-  if (entry.photoId && testId)
-    return (
-      <img
-        className={"bottle bottle-" + size}
-        src={photoUrl(testId, entry.photoId)}
-        alt=""
-        loading="lazy"
-      />
+  const [open, setOpen] = useState(false);
+  if (entry.photoId && testId) {
+    const src = photoUrl(testId, entry.photoId);
+    const img = (
+      <img className={"bottle bottle-" + size} src={src} alt="" loading="lazy" />
     );
+    if (!zoom) return img;
+    const title = entry.name ?? "Bilde av brusen";
+    return (
+      <>
+        <button
+          type="button"
+          className="bottle-zoom"
+          aria-label={"Vis bildet i fullskjerm: " + title}
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpen(true);
+          }}
+        >
+          {img}
+        </button>
+        {open && (
+          <Dialog title={title} className="photo-view" onClose={() => setOpen(false)}>
+            <img src={src} alt={title} onClick={() => setOpen(false)} />
+          </Dialog>
+        )}
+      </>
+    );
+  }
   const kind = shape ?? containerKind(entry.container);
   const { label, eyes } = shapes[kind];
   return (

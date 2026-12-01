@@ -365,7 +365,7 @@ export default function Calendar(p: TestPageProps) {
         <>
           <div className="today-head">
             <span className="cell today-portrait" data-pastel="butter">
-              <Bottle entry={entry} testId={test.id} size="l" />
+              <Bottle entry={entry} testId={test.id} size="l" zoom />
             </span>
             <div className="today-title">
               <h2 id="today-title">
@@ -488,7 +488,7 @@ export default function Calendar(p: TestPageProps) {
       <>
         <div className="today-head">
           <span className="cell today-portrait" data-pastel={pastel(index)}>
-            <Bottle entry={main} testId={test.id} size="l" />
+            <Bottle entry={main} testId={test.id} size="l" zoom />
           </span>
           <div className="today-title">
             <h2 id="today-title">
@@ -536,7 +536,7 @@ export default function Calendar(p: TestPageProps) {
               const [action] = scoreLinks(entry)
               return (
                 <li key={entry.id}>
-                  <Bottle entry={entry} testId={test.id} size="s" />
+                  <Bottle entry={entry} testId={test.id} size="s" zoom />
                   <a className="today-bonus-name" href={links.day(test.id, today)}>
                     <b>
                       <SodaTitle soda={entry} />
@@ -626,7 +626,7 @@ export default function Calendar(p: TestPageProps) {
                 return (
                   <li key={row.entryId}>
                     <RankMedal rank={row.rank} />
-                    <Bottle entry={entry} testId={test.id} />
+                    <Bottle entry={entry} testId={test.id} zoom />
                     <a href={links.day(test.id, entry.date)}>
                       <SodaTitle soda={entry} stack />
                     </a>
