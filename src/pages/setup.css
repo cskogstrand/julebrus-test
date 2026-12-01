@@ -605,3 +605,14 @@
     margin-top: 26px;
   }
 }
+
+.setup-photo {
+  width: 120px;
+  height: 64px;
+  border-radius: var(--r-control);
+  object-fit: cover;
+}
+.field-label {
+  font-size: var(--t-13);
+  font-weight: 700;
+}

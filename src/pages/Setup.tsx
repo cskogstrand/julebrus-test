@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, ImagePlus } from 'lucide-react'
+import { photoUrl } from '../../shared/photo'
+import { readPhoto } from '../photo'
 import type { Participant, Reveal } from '../../shared/types'
 import { post } from '../api'
 import { count, dateLabel } from '../format'
@@ -272,6 +274,8 @@ interface Settings {
   startDate: string
   endDate: string
   reveal: Reveal
+  // A new JPEG, or null to remove the picture. Absent keeps it.
+  photo?: string | null
 }
 
 function TestSettings({
@@ -287,6 +291,8 @@ function TestSettings({
   // Only the fields the leader has touched, so the rest keeps following the saved test.
   const [draft, setDraft] = useState<Partial<Settings>>({})
   const { busy, error, run } = useRequest()
+  const [photoError, setPhotoError] = useState('')
+  const file = useRef<HTMLInputElement>(null)
   const values: Settings = {
     name: test.name,
     startDate: test.startDate,
@@ -295,6 +301,20 @@ function TestSettings({
     ...draft,
   }
   const set = (patch: Partial<Settings>) => setDraft({ ...draft, ...patch })
+  const picture =
+    values.photo === undefined ? test.photoId && photoUrl(test.id, test.photoId) : values.photo
+
+  async function pick(input: HTMLInputElement) {
+    const chosen = input.files?.[0]
+    input.value = ''
+    if (!chosen) return
+    setPhotoError('')
+    try {
+      set({ photo: await readPhoto(chosen) })
+    } catch (cause) {
+      setPhotoError(cause instanceof Error ? cause.message : 'Kunne ikke lese bildet. Prøv igjen.')
+    }
+  }
   const dates = test.entries.map((entry) => entry.date).sort()
   const day = (date: string) => dateLabel(date, { day: 'numeric', month: 'long' })
   const doors =
@@ -353,6 +373,30 @@ function TestSettings({
                 : '')}
         </p>
         <RevealField value={values.reveal} onChange={(reveal) => set({ reveal })} />
+        <div className="field">
+          <span className="field-label">Bilde i toppen</span>
+          <p className="field-hint">Vises til høyre i toppen av kalenderen og glir over i fargen.</p>
+          <div className="row">
+            {picture && <img className="setup-photo" src={picture} alt="" />}
+            <input
+              ref={file}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(event) => void pick(event.currentTarget)}
+            />
+            <Button variant="secondary" onClick={() => file.current?.click()}>
+              <ImagePlus size={18} aria-hidden="true" />
+              {picture ? 'Bytt bilde' : 'Velg bilde'}
+            </Button>
+            {picture && (
+              <Button variant="quiet" onClick={() => set({ photo: null })}>
+                Fjern bildet
+              </Button>
+            )}
+          </div>
+          <ErrorNote>{photoError}</ErrorNote>
+        </div>
         <ErrorNote>{error}</ErrorNote>
         <div className="row">
           <Button type="submit" busy={busy && 'Lagrer …'}>

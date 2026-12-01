@@ -73,6 +73,8 @@ export interface TasteTest {
   startDate: string
   endDate: string
   reveal: Reveal
+  // The header picture, stored with the sodas' photos.
+  photoId?: string
   ownerId: string | null
   participants: Participant[]
   entries: Entry[]

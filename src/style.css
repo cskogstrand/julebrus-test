@@ -621,11 +621,24 @@ kbd {
 
 /* Test header: the band and the test's tabs */
 .band {
+  position: relative;
+  overflow: hidden;
   background: var(--band);
   color: var(--band-ink);
 }
 .band > .container {
+  position: relative;
   padding-block: 14px;
+}
+/* The test's picture on the right, fading into the band towards the name. */
+.band-photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(60%, 560px);
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.85) 70%);
+  pointer-events: none;
 }
 .band-title {
   display: flex;

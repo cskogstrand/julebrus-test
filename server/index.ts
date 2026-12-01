@@ -366,7 +366,8 @@ export function createApp(options: ServerOptions) {
       let byteLimit
       if (path === '/api/admin/import') byteLimit = 32 * 1024 * 1024
       if (path === '/api/admin/options') byteLimit = 64 * 1024
-      const large = /^\/api\/(?:tests\/[^/]+\/(entries|calendar)|account|users\/[^/]+)$/.exec(path)
+      // Bodies that can carry a photo: a soda, the test's header picture, an account picture.
+      const large = /^\/api\/(?:tests\/[^/]+(?:\/(entries|calendar))?|account|users\/[^/]+)$/.exec(path)
       if (large) {
         requireValue(sessionUser(db, request), 401, 'Logg inn for å fortsette.')
         byteLimit = large[1] === 'calendar' ? 256 * 1024 : Math.ceil(maxPhotoBytes / 3) * 4 + 16_384
