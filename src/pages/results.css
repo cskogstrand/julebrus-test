@@ -278,7 +278,8 @@
     line-height: 1.3;
     pointer-events: none;
   }
-  .res-standings .res-soda .bottle {
+  /* The zoom button, when the soda has a photo, is what sits in the flow. */
+  .res-standings .res-soda > :is(.bottle, .bottle-zoom) {
     position: absolute;
     top: 17px;
     left: 54px;
