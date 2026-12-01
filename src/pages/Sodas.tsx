@@ -5,7 +5,6 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronsUpDown,
-  Info,
   Search,
   SlidersHorizontal,
   X,
@@ -890,17 +889,7 @@ function Shell({ p, children }: { p: PageProps; children: ReactNode }) {
     <div className="stack sd-page">
       <div className="page-head">
         <h1>Bruser</h1>
-        {p.demo && <span className="chip solid">Eksempel</span>}
       </div>
-      {p.demo && (
-        <div className="banner">
-          <Info size={18} aria-hidden="true" />
-          <span>Dette er brusene i eksempelkalenderen. Logg inn for å se familiens egne.</span>
-          <a className="link" href={links.login}>
-            {p.state.setupRequired ? 'Sett opp appen' : 'Logg inn'}
-          </a>
-        </div>
-      )}
       {children}
     </div>
   )

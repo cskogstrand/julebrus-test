@@ -150,22 +150,18 @@ export const links = {
 
 export interface PageProps {
   state: AppState;
-  // Calendars the viewer can see, newest first. Logged out: the example test only.
+  // Calendars the viewer can see, newest first.
   tests: TasteTest[];
   // The viewer's participant in the current test.
   me?: Participant;
-  // Leader or admin of the current test. Always false in example mode.
+  // Leader or admin of the current test: may also score for every participant.
   canManage: boolean;
-  // May score for every participant: managers, and the visitor in example mode.
-  canScoreAll: boolean;
-  // Logged out: the example test, scores saved in this browser.
-  demo: boolean;
   today: string;
   route: Route;
   go: (hash: string, replace?: boolean) => void;
   reload: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
-  // Saves in the current test (locally in example mode) and resolves when the new state is loaded.
+  // Saves in the current test and resolves when the new state is loaded.
   saveScore: (score: Score) => Promise<void>;
   // Reveals a closed door on this device (peek rule) and re-renders.
   peek: (entryId: string) => void;

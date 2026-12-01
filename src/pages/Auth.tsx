@@ -1,6 +1,5 @@
 import type { FormEvent } from 'react'
 import { post } from '../api'
-import { links } from '../model'
 import type { PageProps } from '../model'
 import { Button, ErrorNote, Field, useRequest } from '../ui'
 
@@ -68,12 +67,7 @@ export default function Auth(p: PageProps) {
           {setup ? 'Opprett administrator' : 'Logg inn'}
         </Button>
       </form>
-      <p className="muted small">
-        {!setup && 'Kontoer opprettes av en administrator. '}
-        <a className="link" href={links.test('example')}>
-          Se eksempelkalenderen
-        </a>
-      </p>
+      {!setup && <p className="muted small">Kontoer opprettes av en administrator.</p>}
     </div>
   )
 }

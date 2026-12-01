@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Check, DoorClosed, DoorOpen, Info, Plus } from 'lucide-react'
+import { ArrowLeft, Check, DoorClosed, DoorOpen, Plus } from 'lucide-react'
 import type { Reveal, TasteTest } from '../../shared/types'
 import { post } from '../api'
 import { count, dateLabel, periodLabel } from '../format'
@@ -52,7 +52,6 @@ function CalendarCard({ test, index, p }: { test: TasteTest; index: number; p: P
             <chip.icon size={14} aria-hidden="true" />
             {statusLabel[status]}
           </span>
-          {p.demo && <span className="chip solid">Eksempel</span>}
         </div>
         <p className="muted">{periodLabel(test, true)}</p>
         <p className="muted">
@@ -172,7 +171,7 @@ export default function Home(p: PageProps) {
       p.go(links.test(id))
     })
   const create = (
-    <a className="button" href={p.demo ? links.login : links.create}>
+    <a className="button" href={links.create}>
       <Plus size={18} aria-hidden="true" />
       Ny kalender
     </a>
@@ -185,17 +184,6 @@ export default function Home(p: PageProps) {
         {create}
       </div>
       <ErrorNote>{error}</ErrorNote>
-      {p.demo && (
-        <div className="banner">
-          <Info size={18} aria-hidden="true" />
-          <span>
-            Dette er et eksempel du kan prøve. Poengene du gir, lagres bare i denne nettleseren.
-          </span>
-          <a className="link" href={links.login}>
-            {p.state.setupRequired ? 'Sett opp appen' : 'Logg inn'}
-          </a>
-        </div>
-      )}
       {p.tests.length ? (
         <ul className="stack">
           {p.tests.map((test, index) => (

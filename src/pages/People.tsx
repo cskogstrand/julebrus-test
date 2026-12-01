@@ -198,7 +198,7 @@ function Sheet({
 }) {
   const { test } = p
   const stats = statsFor(test, entries, person)
-  const mayScore = p.canScoreAll || p.me?.id === person.id
+  const mayScore = p.canManage || p.me?.id === person.id
   const notes = stats.given.some(({ score }) => score.positive || score.negative)
   return (
     <section className="ppl-sheet stack" aria-labelledby="ppl-sheet-name">
