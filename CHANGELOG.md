@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.2
+
+<!-- release-source: 136550a30fa5b83157df725c236617d5a9115c3c -->
+
+- feat: show the header picture on calendar cards
+- feat: list ended tests in their own section
+- feat: add a header picture to each test
+- feat: rename the setup tab Test to Innstillinger
+- feat: show colour, sugar and container in the soda name list
+- feat: let the leader set an unknown soda colour on the day
+- feat: split account names into first and last name
+- feat: send logged-out visitors to the login page
+- feat: make your own score sheet the default
+- fix: keep date fields inside their card on phones
+- feat: show three calendar doors per row on phones
+- fix: keep the setup table from restyling calendar doors
+- feat: add per-key API access levels and ICS calendar feed
+
 ## 0.2.1
 
 <!-- release-source: ded7cca3b4c7b3192ae9108916c879e2ff44109d -->
