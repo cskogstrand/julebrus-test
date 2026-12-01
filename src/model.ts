@@ -401,6 +401,24 @@ export function canManage(test: TasteTest, user: User | null) {
   return !!user && (user.role === "admin" || test.ownerId === user.id);
 }
 
+// Account holders by first name, unless two in the test share it. Guests keep the name they were given.
+export function withFirstNames(
+  test: TasteTest,
+  firstNames: Map<string, string>,
+): TasteTest {
+  const first = (p: Participant) =>
+    (p.userId && firstNames.get(p.userId)) || p.name;
+  const seen = new Map<string, number>();
+  for (const p of test.participants)
+    seen.set(fold(first(p)), (seen.get(fold(first(p))) ?? 0) + 1);
+  return {
+    ...test,
+    participants: test.participants.map((p) =>
+      seen.get(fold(first(p)))! > 1 ? p : { ...p, name: first(p) },
+    ),
+  };
+}
+
 export function viewerParticipant(test: TasteTest, user: User | null) {
   return user ? test.participants.find((p) => p.userId === user.id) : undefined;
 }

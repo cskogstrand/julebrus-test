@@ -922,13 +922,16 @@ test('en bruker endrer eget navn, brukernavn, profilbilde og passord', async () 
     }
 
     assert.equal((await anonymous.send('/account', { name: 'Ukjent' })).status, 401)
-    assert.deepEqual(await member.ok('/account', { name: ' Fornyet ', role: 'admin' }), {
-      id: memberId,
-    })
+    assert.deepEqual(
+      await member.ok('/account', { firstName: ' Ann Kristin ', lastName: 'Fornyet', role: 'admin' }),
+      { id: memberId },
+    )
     // Only the name changed: the role is not the account's own to set.
     assert.deepEqual((await member.state()).user, {
       id: memberId,
-      name: 'Fornyet',
+      name: 'Ann Kristin Fornyet',
+      firstName: 'Ann Kristin',
+      lastName: 'Fornyet',
       username: account.username,
       role: 'user',
     })
@@ -938,7 +941,7 @@ test('en bruker endrer eget navn, brukernavn, profilbilde og passord', async () 
       assert.deepEqual(
         participants.filter((p) => p.userId === memberId || p.name === account.name),
         [
-          { id: participants[1].id, name: 'Fornyet', userId: memberId },
+          { id: participants[1].id, name: 'Ann Kristin Fornyet', userId: memberId },
           { id: participants[2].id, name: account.name, userId: null },
         ],
       )
@@ -1058,6 +1061,8 @@ test('administrator endrer brukere, og minst én administrator består', async (
     assert.deepEqual((await admin.state()).users.find((u) => u.id === memberId), {
       id: memberId,
       name: account.name,
+      firstName: account.name,
+      lastName: '',
       username: account.username,
       role: 'user',
     })

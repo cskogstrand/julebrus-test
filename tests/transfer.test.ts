@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import type { TasteTest, User } from '../shared/types.ts'
 import { importArchive } from '../server/archive.ts'
 import { exportDatabase, importDatabase } from '../server/database-transfer.ts'
@@ -13,14 +16,10 @@ function addUser(
   role: User['role'] = 'user',
   name = username,
 ): User {
-  db.prepare('INSERT INTO users VALUES (?,?,?,?,?)').run(
-    id,
-    name,
-    username,
-    role,
-    'private-hash-fixture',
-  )
-  return { id, name, username, role }
+  db.prepare(
+    'INSERT INTO users (id,name,firstName,lastName,username,role,passwordHash) VALUES (?,?,?,?,?,?,?)',
+  ).run(id, name, name, '', username, role, 'private-hash-fixture')
+  return { id, name, firstName: name, lastName: '', username, role }
 }
 
 function isStatus(status: number) {
@@ -288,4 +287,28 @@ test('reveal følger eksporten, og eldre filer uten feltet leses som hidden', ()
   } finally {
     other.close()
   }
+})
+
+test('kontoer fra før fornavn og etternavn får navnet delt ved første mellomrom', (t) => {
+  const path = join(mkdtempSync(join(tmpdir(), 'julebrus-names-')), 'db.sqlite')
+  t.after(() => rmSync(dirname(path), { recursive: true, force: true }))
+  const old = new DatabaseSync(path)
+  old.exec(`CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, username TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL, passwordHash TEXT NOT NULL);
+    INSERT INTO users VALUES ('a','Ann Kristin Hansen','ann','user','x'), ('b','Ola','ola','user','x');`)
+  old.close()
+  const db = openStore(path)
+  assert.deepEqual(
+    db.prepare('SELECT id, name, firstName, lastName FROM users ORDER BY id').all().map((r) => ({ ...r })),
+    [
+      { id: 'a', name: 'Ann Kristin Hansen', firstName: 'Ann', lastName: 'Kristin Hansen' },
+      { id: 'b', name: 'Ola', firstName: 'Ola', lastName: '' },
+    ],
+  )
+  db.close()
+  // Opening again leaves corrected names alone.
+  const again = openStore(path)
+  again.prepare("UPDATE users SET firstName='Ann Kristin', lastName='Hansen' WHERE id='a'").run()
+  again.close()
+  assert.equal(openStore(path).prepare("SELECT firstName FROM users WHERE id='a'").get()?.firstName, 'Ann Kristin')
 })

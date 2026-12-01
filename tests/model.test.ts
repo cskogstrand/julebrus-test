@@ -220,8 +220,8 @@ test("profilbilder slås opp per konto, og gjester og kontoer uten bilde har ing
   t.after(() => setAvatars([]));
   const hash = "f".repeat(64);
   setAvatars([
-    { id: "a b", name: "Alma", avatar: hash },
-    { id: "c", name: "Carl" },
+    { id: "a b", name: "Alma", firstName: "Alma", lastName: "", avatar: hash },
+    { id: "c", name: "Carl", firstName: "Carl", lastName: "" },
   ]);
   assert.equal(avatarSrc("a b"), "/api/users/a%20b/avatar/" + hash);
   for (const id of ["c", "ukjent", null, undefined])

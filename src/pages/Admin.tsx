@@ -28,7 +28,7 @@ import './account.css'
 const clearPhrase = 'TØM DATABASE'
 const maxFileSize = 32 * 1024 * 1024
 const roleLabel = { admin: 'Administrator', user: 'Bruker' }
-const blankUser = { name: '', username: '', password: '', role: 'user' }
+const blankUser = { firstName: '', lastName: '', username: '', password: '', role: 'user' }
 
 const fileSize = (bytes: number) =>
   bytes < 1024 * 1024
@@ -57,7 +57,8 @@ type Account = PageProps['state']['users'][number]
 
 function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: () => void }) {
   const [draft, setDraft] = useState({
-    name: user.name,
+    firstName: user.firstName,
+    lastName: user.lastName,
     username: user.username ?? '',
     role: user.role ?? 'user',
     password: '',
@@ -73,10 +74,9 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
     event.preventDefault()
     void run(async () => {
       const { password, ...rest } = draft
-      const name = rest.name.trim()
+      const name = (rest.firstName.trim() + ' ' + rest.lastName.trim()).trim()
       await post('users/' + encodeURIComponent(user.id), {
         ...rest,
-        name,
         ...(password && { password }),
         ...(picture !== undefined && { avatar: picture }),
       })
@@ -99,21 +99,26 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
     <Dialog title={'Rediger ' + user.name} onClose={() => !busy && onClose()}>
       <form className="stack" ref={form} onSubmit={save}>
         <PictureField
-          name={draft.name.trim() || user.name}
+          name={draft.firstName.trim() || user.name}
           userId={user.id}
           picture={picture}
           onPicture={setPicture}
         />
-        <Field label="Navn">
-          <input
-            data-autofocus
-            required
-            maxLength={80}
-            autoComplete="off"
-            value={draft.name}
-            onChange={edit('name')}
-          />
-        </Field>
+        <div className="cols-2">
+          <Field label="Fornavn">
+            <input
+              data-autofocus
+              required
+              maxLength={80}
+              autoComplete="off"
+              value={draft.firstName}
+              onChange={edit('firstName')}
+            />
+          </Field>
+          <Field label="Etternavn">
+            <input maxLength={80} autoComplete="off" value={draft.lastName} onChange={edit('lastName')} />
+          </Field>
+        </div>
         <Field
           label="Brukernavn"
           hint="2–64 tegn: bokstaver, tall og tegnene . @ _ -"
@@ -917,8 +922,8 @@ export default function Admin(p: PageProps) {
   function createUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void creating.run(async () => {
-      const name = draft.name.trim()
-      await post('users', { ...draft, name })
+      const name = draft.firstName.trim()
+      await post('users', draft)
       setDraft(blankUser)
       await p.reload()
       p.notify('Brukerkontoen til ' + name + ' er opprettet.')
@@ -1044,13 +1049,21 @@ export default function Admin(p: PageProps) {
             </p>
           </div>
           <div className="user-form">
-            <Field label="Navn">
+            <Field label="Fornavn">
               <input
                 required
                 maxLength={80}
                 autoComplete="off"
-                value={draft.name}
-                onChange={edit('name')}
+                value={draft.firstName}
+                onChange={edit('firstName')}
+              />
+            </Field>
+            <Field label="Etternavn">
+              <input
+                maxLength={80}
+                autoComplete="off"
+                value={draft.lastName}
+                onChange={edit('lastName')}
               />
             </Field>
             <Field

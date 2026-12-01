@@ -139,10 +139,11 @@ function state(db: DatabaseSync, user: User | undefined): AppState {
   const options = sodaOptions(db)
   if (!user)
     return { user: null, setupRequired, options, products: [], tests: [], users: [], tokens: [] }
-  const columns = user.role === 'admin' ? 'u.id, name, username, role' : 'u.id, name, username'
+  const columns =
+    'u.id, name, firstName, lastName, username' + (user.role === 'admin' ? ', role' : '')
   const users = db
     .prepare(
-      `SELECT ${columns}, a.id AS avatar FROM users u LEFT JOIN avatars a ON a.userId=u.id ORDER BY name`,
+      `SELECT ${columns}, a.id AS avatar FROM users u LEFT JOIN avatars a ON a.userId=u.id ORDER BY firstName, lastName`,
     )
     .all()
     .map(({ avatar, ...row }) => (avatar ? { ...row, avatar } : row)) as unknown as AppState['users']

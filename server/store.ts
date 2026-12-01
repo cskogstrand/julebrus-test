@@ -125,6 +125,16 @@ export function openStore(path: string): DatabaseSync {
       color TEXT NOT NULL, sugar TEXT NOT NULL, container TEXT NOT NULL
     );
   `)
+  // Names were one field before. Split at the first space; administrators correct the rest.
+  const columns = db.prepare('PRAGMA table_info(users)').all()
+  if (!columns.some((column) => column.name === 'firstName')) {
+    db.exec(`
+      ALTER TABLE users ADD COLUMN firstName TEXT NOT NULL DEFAULT '';
+      ALTER TABLE users ADD COLUMN lastName TEXT NOT NULL DEFAULT '';
+      UPDATE users SET firstName = substr(name, 1, instr(name || ' ', ' ') - 1),
+        lastName = trim(substr(name, instr(name || ' ', ' ') + 1));
+    `)
+  }
   // Keys from before access levels read as much as their account.
   if (!db.prepare('PRAGMA table_info(tokens)').all().some((column) => column.name === 'access')) {
     db.exec(
@@ -132,6 +142,23 @@ export function openStore(path: string): DatabaseSync {
     )
   }
   return db
+}
+
+// First and last name from `firstName`/`lastName`, or from a single `name` split at its first space.
+// Null when the body has none of them.
+export function nameFields(data: Body) {
+  let firstName: string
+  let lastName: string
+  if (data.firstName !== undefined) {
+    firstName = field(data.firstName, 'fornavn', 80)
+    lastName = field(data.lastName ?? '', 'etternavn', 80, true)
+  } else if (data.name !== undefined) {
+    const name = field(data.name, 'navn', 80).replace(/\s+/g, ' ')
+    const space = name.indexOf(' ')
+    firstName = space < 0 ? name : name.slice(0, space)
+    lastName = space < 0 ? '' : name.slice(space + 1)
+  } else return null
+  return { firstName, lastName, name: (firstName + ' ' + lastName).trim() }
 }
 
 // No asynchronous work inside a mutation. BEGIN IMMEDIATE serializes writers across processes.

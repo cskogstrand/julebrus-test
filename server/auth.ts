@@ -2,11 +2,11 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'no
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TokenAccess, User } from '../shared/types.ts'
-import { decodePhoto, field, renameParticipants, requireValue, transaction } from './store.ts'
+import { decodePhoto, field, nameFields, renameParticipants, requireValue, transaction } from './store.ts'
 import type { Body } from './store.ts'
 
 const sessionLifetime = 14 * 24 * 60 * 60
-const publicColumns = 'u.id,u.name,u.username,u.role'
+const publicColumns = 'u.id,u.name,u.firstName,u.lastName,u.username,u.role'
 
 export function digest(secret: string) {
   return createHash('sha256').update(secret).digest('hex')
@@ -68,12 +68,13 @@ export async function createAccount(
   setup: boolean,
   authorize?: () => void,
 ): Promise<User> {
-  const name = field(data.name, 'navn', 80)
+  const names = nameFields(data)
+  requireValue(names, 400, 'Mangler fornavn.')
   const username = usernameField(data.username)
   const password = passwordField(data.password)
   const role = setup ? 'admin' : roleField(data.role ?? 'user')
   const hash = await passwordHash(password)
-  const user: User = { id: randomUUID(), name, username, role }
+  const user: User = { id: randomUUID(), ...names, username, role }
   return transaction(db, () => {
     // A reset can invalidate the administrator's session while scrypt is running.
     authorize?.()
@@ -83,9 +84,13 @@ export async function createAccount(
       409,
       'Brukernavnet er opptatt.',
     )
-    db.prepare('INSERT INTO users (id,name,username,role,passwordHash) VALUES (?,?,?,?,?)').run(
+    db.prepare(
+      'INSERT INTO users (id,name,firstName,lastName,username,role,passwordHash) VALUES (?,?,?,?,?,?,?)',
+    ).run(
       user.id,
-      name,
+      user.name,
+      user.firstName,
+      user.lastName,
       username,
       role,
       hash,
@@ -120,6 +125,8 @@ export async function checkPassword(db: DatabaseSync, data: Body): Promise<User>
   return {
     id: String(row.id),
     name: String(row.name),
+    firstName: String(row.firstName),
+    lastName: String(row.lastName),
     username: String(row.username),
     role: row.role as User['role'],
   }
@@ -138,7 +145,7 @@ export async function updateAccount(
 ) {
   const stored = db.prepare('SELECT passwordHash FROM users WHERE id=?').get(id)
   requireValue(stored, 404, 'Fant ikke brukeren.')
-  const name = data.name === undefined ? null : field(data.name, 'navn', 80)
+  const names = nameFields(data)
   const username = data.username === undefined ? null : usernameField(data.username)
   const role = admin && data.role !== undefined ? roleField(data.role) : null
   const avatar = data.avatar == null ? data.avatar : decodePhoto(data.avatar)
@@ -171,10 +178,10 @@ export async function updateAccount(
       'Appen må ha minst én administrator.',
     )
     db.prepare(
-      `UPDATE users SET name=COALESCE(?,name), username=COALESCE(?,username), role=COALESCE(?,role),
-        passwordHash=COALESCE(?,passwordHash) WHERE id=?`,
-    ).run(name, username, role, hash, id)
-    if (name !== null && name !== account.name) renameParticipants(db, id, name)
+      `UPDATE users SET name=COALESCE(?,name), firstName=COALESCE(?,firstName), lastName=COALESCE(?,lastName),
+        username=COALESCE(?,username), role=COALESCE(?,role), passwordHash=COALESCE(?,passwordHash) WHERE id=?`,
+    ).run(names?.name ?? null, names?.firstName ?? null, names?.lastName ?? null, username, role, hash, id)
+    if (names && names.name !== account.name) renameParticipants(db, id, names.name)
     // A new password ends the account's sessions. The one making the change stays logged in.
     if (hash) {
       db.prepare('DELETE FROM sessions WHERE userId=? AND hash<>?').run(id, sessionHash(request))

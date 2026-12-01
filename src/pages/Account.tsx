@@ -90,7 +90,8 @@ function useInvalidFocus(error: unknown) {
 }
 
 function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: () => void }) {
-  const [name, setName] = useState(user.name)
+  const [firstName, setFirstName] = useState(user.firstName)
+  const [lastName, setLastName] = useState(user.lastName)
   const [username, setUsername] = useState(user.username)
   const [picture, setPicture] = useState<string | null>()
   const { busy, error, run } = useRequest()
@@ -100,7 +101,7 @@ function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void run(async () => {
-      await post('account', { name, username, ...(picture !== undefined && { avatar: picture }) })
+      await post('account', { firstName, lastName, username, ...(picture !== undefined && { avatar: picture }) })
       await p.reload()
       p.notify('Profilen er lagret.')
       onClose()
@@ -111,20 +112,28 @@ function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: 
     <form className="stack" ref={form} onSubmit={save}>
       <h2 id="account-profile">Rediger profil</h2>
       <PictureField
-        name={name.trim() || user.name}
+        name={firstName.trim() || user.name}
         userId={user.id}
         picture={picture}
         onPicture={setPicture}
       />
       <div className="user-form">
-        <Field label="Navn">
+        <Field label="Fornavn">
           <input
             required
             autoFocus
             maxLength={80}
-            autoComplete="name"
-            value={name}
-            onChange={(event) => setName(event.currentTarget.value)}
+            autoComplete="given-name"
+            value={firstName}
+            onChange={(event) => setFirstName(event.currentTarget.value)}
+          />
+        </Field>
+        <Field label="Etternavn">
+          <input
+            maxLength={80}
+            autoComplete="family-name"
+            value={lastName}
+            onChange={(event) => setLastName(event.currentTarget.value)}
           />
         </Field>
         <Field
