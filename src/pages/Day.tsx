@@ -53,8 +53,9 @@ interface Draft {
 }
 
 const decimal = (n: number) => n.toLocaleString('nb-NO', { maximumFractionDigits: 2 })
+// Everyone at the table, including those sitting the soda out.
 const mineFirst = (test: TestPageProps['test'], entryId: string, meId?: string) =>
-  roundTable(test, entryId).sort(
+  roundTable(test, entryId, true).sort(
     (a, b) => Number(b.participant.id === meId) - Number(a.participant.id === meId),
   )
 
@@ -318,9 +319,12 @@ function Scoring({
   const at = table.findIndex((row) => row.participant.id === person.id)
   // Pass the phone on: the next person down the list who is still waiting, wrapping round.
   const next = p.canManage
-    ? [...table.slice(at + 1), ...table.slice(0, at)].find((row) => !row.score)?.participant
+    ? [...table.slice(at + 1), ...table.slice(0, at)].find((row) => !row.score && !row.skipped)
+        ?.participant
     : undefined
   const value = (score?: Score) => (score ? points(scoreAverage(score)) : undefined)
+  // Waiting first, then those done, then those sitting out.
+  const order = (row: (typeof table)[number]) => (row.score ? 1 : row.skipped ? 2 : 0)
 
   return (
     <div className="scoring">
@@ -358,8 +362,8 @@ function Scoring({
             p.canManage &&
             table.length > 1 && (
               <div className="scorers" role="group" aria-label="Hvem gir poeng?">
-                {[...table.filter((row) => !row.score), ...table.filter((row) => row.score)].map(
-                  ({ participant, score }) => (
+                {[...table].sort((a, b) => order(a) - order(b)).map(
+                  ({ participant, score, skipped }) => (
                     <button
                       key={participant.id}
                       type="button"
@@ -376,6 +380,8 @@ function Scoring({
                           <span className="num">{value(score)}</span>
                           <Check size={14} strokeWidth={3} aria-hidden="true" />
                         </>
+                      ) : skipped ? (
+                        <span className="muted">står over</span>
                       ) : (
                         <span className="sr-only">, venter</span>
                       )}
@@ -391,11 +397,13 @@ function Scoring({
       <section className="table-now" aria-labelledby="table-now">
         <h2 id="table-now">Rundt bordet</h2>
         <ul>
-          {table.map(({ participant, score }) => {
+          {table.map(({ participant, score, skipped }) => {
             const line = (
               <>
                 <span>{participant.name}</span>
-                <span className={score ? 'num' : 'muted'}>{value(score) ?? 'venter'}</span>
+                <span className={score ? 'num' : 'muted'}>
+                  {value(score) ?? (skipped ? 'står over' : 'venter')}
+                </span>
               </>
             )
             const current = participant.id === person.id
@@ -449,8 +457,20 @@ function Soda({
   const future = entry.date > today
   const mayScore = !future || p.canManage
   const table = mineFirst(test, entry.id, me?.id)
-  const done = table.filter((row) => row.score).length
-  const complete = table.length > 0 && done === table.length
+  const seated = table.filter((row) => !row.skipped)
+  const done = seated.filter((row) => row.score).length
+  const complete = seated.length > 0 && done === seated.length
+  const skipping = useRequest()
+  const skip = (person: Participant, on: boolean) =>
+    skipping.run(async () => {
+      await post('tests/' + encodeURIComponent(test.id) + '/scores', {
+        entryId: entry.id,
+        participantId: person.id,
+        skip: on,
+      })
+      await p.reload()
+      p.notify(on ? `${person.name} står over denne brusen.` : `${person.name} er tilbake ved bordet.`)
+    })
 
   return (
     <section className="soda" aria-labelledby={id}>
@@ -507,7 +527,7 @@ function Soda({
                     Alle har gitt poeng
                   </>
                 ) : (
-                  `${done} av ${table.length} har gitt poeng`
+                  `${done} av ${seated.length} har gitt poeng`
                 )}
               </span>
             </p>
@@ -527,8 +547,9 @@ function Soda({
               <span>Poeng</span>
             </div>
             <ul>
-              {table.map(({ participant, score }) => {
+              {table.map(({ participant, score, skipped }) => {
                 const mine = participant.id === me?.id
+                const may = mayScore && (p.canManage || mine)
                 return (
                   <li key={participant.id} className="who" data-person={participant.id}>
                     <div className="who-line">
@@ -552,21 +573,45 @@ function Soda({
                             <ScoreBadge value={scoreAverage(score)} color={entry.color} small />
                           </span>
                         </>
+                      ) : skipped ? (
+                        <span className="who-wait">Står over</span>
                       ) : (
-                        !(mayScore && (p.canManage || mine)) && (
-                          <span className="who-wait">Venter</span>
-                        )
+                        !may && <span className="who-wait">Venter</span>
                       )}
-                      {mayScore && (p.canManage || mine) && (
+                      {may && skipped && (
                         <Button
-                          variant={score || !mine ? 'secondary' : undefined}
+                          variant="secondary"
                           compact
                           className="who-act"
-                          onClick={() => onShow(participant)}
+                          disabled={skipping.busy}
+                          onClick={() => skip(participant, false)}
                         >
-                          {score ? 'Endre' : 'Gi poeng'}
-                          <span className="sr-only"> for {participant.name}</span>
+                          Angre
+                          <span className="sr-only"> at {participant.name} står over</span>
                         </Button>
+                      )}
+                      {may && !skipped && (
+                        <span className="who-act who-acts">
+                          {!score && (
+                            <Button
+                              variant="quiet"
+                              compact
+                              disabled={skipping.busy}
+                              onClick={() => skip(participant, true)}
+                            >
+                              Står over
+                              <span className="sr-only"> ({participant.name})</span>
+                            </Button>
+                          )}
+                          <Button
+                            variant={score || !mine ? 'secondary' : undefined}
+                            compact
+                            onClick={() => onShow(participant)}
+                          >
+                            {score ? 'Endre' : 'Gi poeng'}
+                            <span className="sr-only"> for {participant.name}</span>
+                          </Button>
+                        </span>
                       )}
                     </div>
                     {score && (score.positive || score.negative) && (
@@ -611,6 +656,7 @@ function Soda({
             )}
           </p>
         )}
+        <ErrorNote>{skipping.error}</ErrorNote>
         {mayScore && !me && !p.canManage && table.length > 0 && (
           <p className="muted small">
             Du er ikke deltaker i denne kalenderen. Be testlederen legge deg til, så kan du gi poeng.

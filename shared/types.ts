@@ -54,6 +54,13 @@ export interface Score {
   negative: string
 }
 
+// A participant who sits a soda out: not asked for points, and counted as done. Undone by
+// removing it, or by the participant scoring the soda after all.
+export interface Skip {
+  entryId: string
+  participantId: string
+}
+
 export interface Activity {
   id: string
   at: string
@@ -79,6 +86,8 @@ export interface TasteTest {
   participants: Participant[]
   entries: Entry[]
   scores: Score[]
+  // Absent in tests saved before skips existed.
+  skips?: Skip[]
   activity: Activity[]
 }
 

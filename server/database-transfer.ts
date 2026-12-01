@@ -99,7 +99,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       'activity',
     ],
     'test',
-    ['reveal', 'photoId'],
+    ['reveal', 'photoId', 'skips'],
   )
   const ownerId = t.ownerId === null ? null : id(t.ownerId)
   checked(
@@ -187,6 +187,25 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
     'vurderinger for samme deltaker og brus',
   )
 
+  const skips =
+    t.skips === undefined
+      ? undefined
+      : array(t.skips, 'står over').map((raw) => {
+          const s = object(raw, ['entryId', 'participantId'], 'står over')
+          const entryId = id(s.entryId)
+          const participantId = id(s.participantId)
+          checked(
+            entryIds.has(entryId) && participantIds.has(participantId),
+            'En «står over» tilhører en ukjent brus eller deltaker.',
+          )
+          return { entryId, participantId }
+        })
+  if (skips)
+    unique(
+      skips.map((s) => s.entryId + ':' + s.participantId),
+      '«står over» for samme deltaker og brus',
+    )
+
   const activity = array(t.activity, 'logghendelser').map((raw) => {
     const a = object(raw, ['id', 'at', 'text'], 'logghendelse')
     return { id: id(a.id), at: timestamp(a.at), text: string(a.text, 'loggtekst', 1500) }
@@ -206,6 +225,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
     participants,
     entries,
     scores,
+    ...(skips && { skips }),
     activity,
   }
 }

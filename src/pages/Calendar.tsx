@@ -59,8 +59,11 @@ export default function Calendar(p: TestPageProps) {
   const list = days(test)
   const standings = ranking(test, manage, today)
   const standing = (entry: Entry) => standings.find((row) => row.entryId === entry.id)
+  // Scored, or sitting the soda out.
   const scored = (entryId: string, participantId: string) =>
-    test.scores.some((s) => s.entryId === entryId && s.participantId === participantId)
+    [...test.scores, ...(test.skips ?? [])].some(
+      (s) => s.entryId === entryId && s.participantId === participantId,
+    )
   const sheet = (entry: Entry, participantId: string) =>
     links.day(test.id, entry.date, { participantId, entryId: entry.id })
 
