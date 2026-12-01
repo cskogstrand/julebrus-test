@@ -462,6 +462,7 @@ En luke som åpnes eller får tastaturfokus gjør ett lite sprett (skala fra 0.9
 
 ### Navneskilt, lukemerke, medalje og poengmerke
 - **Navneskilt:** hvit pille med 1 px `line`. Brusens merke i vekt 700 (0.875rem) og produktnavnet under i 0.75rem `ink-2`. En brus uten produkt deles foran ordet som begynner med «jule».
+- **Brusnavn:** overalt ellers står merket og produktnavnet hver for seg: merket i lenkens eller overskriftens vekt, produktnavnet i vekt 500 og `ink-2` på samme linje i rader og lister. I overskrifter og luker står produktnavnet på egen linje under merket, i 0.6 em (minst 0.75rem) vekt 700.
 - **Lukemerke:** lite avrundet rektangel (26 px høyt) med lukens nummer. Følger brusen i lister, tabeller og nabolenker.
 - **Medalje:** 28 px sirkel med plassering. Gull for 1, himmel for 2, rosa for 3, `surface-2` ellers, tankestrek uten plassering.
 - **Poengmerke:** pille på 30 px med poeng i 1.375rem vekt 800 på brusens farge. Liten variant er 24 px på `-small`-fargen. Uten poeng er merket `surface-2` med en tankestrek.

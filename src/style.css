@@ -1045,6 +1045,24 @@ input[type='date'] {
   font-size: var(--t-14);
   line-height: 16px;
 }
+/* Brand first, product name muted. Inline in rows; stacked in headings and cells. */
+.soda-title-name .soda-product {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.soda-title-name.stack {
+  display: block;
+}
+.soda-title-name.stack > span {
+  display: block;
+}
+.soda-title-name.stack .soda-product {
+  margin-top: 0.15em;
+  font-size: clamp(var(--t-12), 0.6em, 1em);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
 .door-tab {
   position: relative;
   display: inline-grid;

@@ -38,6 +38,7 @@ import {
   SodaMeta,
   cls,
   useRequest,
+  SodaTitle,
 } from '../ui'
 import './day.css'
 
@@ -327,7 +328,9 @@ function Scoring({
         <div className="scoring-head">
           <Bottle entry={entry} testId={test.id} />
           <div>
-            <h1>{entry.name}</h1>
+            <h1>
+              <SodaTitle soda={entry} stack />
+            </h1>
             <p className="scoring-facts">
               <span>Luke {door.door}</span>
               {entry.date === p.today && <span>I dag</span>}
@@ -456,7 +459,9 @@ function Soda({
           <Bottle entry={entry} testId={test.id} size="l" />
         </span>
         <div className="soda-title">
-          <Name id={id}>{entry.name}</Name>
+          <Name id={id}>
+            <SodaTitle soda={entry} stack />
+          </Name>
           {(first || entry.bonus) && (
             <p className="soda-when">
               {first && (
@@ -849,14 +854,14 @@ export default function Day(p: TestPageProps) {
               <ArrowLeft size={18} aria-hidden="true" />
               <span className="sr-only">Forrige luke: </span>
               <DoorTab n={previous.door} />
-              <span>{previous.entries.find(seen)!.name}</span>
+              <SodaTitle soda={previous.entries.find(seen)!} />
             </a>
           )}
           {following && (
             <a className="day-next" href={links.day(test.id, following.date)}>
               <span className="sr-only">Neste luke: </span>
               <DoorTab n={following.door} />
-              <span>{following.entries.find(seen)!.name}</span>
+              <SodaTitle soda={following.entries.find(seen)!} />
               <ArrowRight size={18} aria-hidden="true" />
             </a>
           )}

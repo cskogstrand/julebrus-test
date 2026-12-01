@@ -12,7 +12,7 @@ import {
   visibleEntries,
 } from '../model'
 import type { TestPageProps } from '../model'
-import { Avatar, Bottle, Button, DoorTab, EmptyState, cls } from '../ui'
+import { Avatar, Bottle, Button, DoorTab, EmptyState, SodaTitle, cls } from '../ui'
 import { Crit, Missing, Soda, tasted } from './Results'
 import './people.css'
 
@@ -66,7 +66,7 @@ function PersonStats({ test, stats }: { test: TasteTest; stats: Stats }) {
           {stats.favourite ? (
             <>
               <Bottle entry={stats.favourite.entry} testId={test.id} size="s" />
-              {stats.favourite.entry.name}
+              <SodaTitle soda={stats.favourite.entry} />
             </>
           ) : (
             <Missing text="ingen ennå" />

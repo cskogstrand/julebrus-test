@@ -307,6 +307,24 @@ export function NamePlate({ name }: { name: string | SodaName }) {
   );
 }
 
+// A soda's name as brand and product name: the brand carries the weight, the product name is muted.
+// `stack` puts the product name on its own line under the brand, for headings and narrow cells.
+export function SodaTitle({
+  soda,
+  stack,
+}: {
+  soda: string | SodaName;
+  stack?: boolean;
+}) {
+  const [brand, rest] = splitName(soda);
+  return (
+    <span className={cls("soda-title-name", stack && "stack")}>
+      <span className="soda-brand">{brand}</span>
+      {rest && <span className="soda-product">{" " + rest}</span>}
+    </span>
+  );
+}
+
 export function DoorTab({ n }: { n: number }) {
   return (
     <span className="door-tab">

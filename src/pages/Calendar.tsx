@@ -11,11 +11,20 @@ import {
   ribbon,
   roundTable,
   scoreAverage,
-  splitName,
   testStatus,
 } from '../model'
 import type { Day, TestPageProps } from '../model'
-import { Bottle, DoorTab, NamePlate, PersonChip, RankMedal, ScoreBadge, SodaMeta, cls } from '../ui'
+import {
+  Bottle,
+  DoorTab,
+  NamePlate,
+  PersonChip,
+  RankMedal,
+  ScoreBadge,
+  SodaMeta,
+  SodaTitle,
+  cls,
+} from '../ui'
 import './calendar.css'
 
 const noPeeks: ReadonlySet<string> = new Set()
@@ -204,7 +213,9 @@ export default function Calendar(p: TestPageProps) {
           <span className="door-plan">
             <span>
               <Bottle entry={main} testId={test.id} size="s" />
-              <span className="door-plan-name">{main.name}</span>
+              <span className="door-plan-name">
+                <SodaTitle soda={main} stack />
+              </span>
             </span>
             {bonus()}
           </span>
@@ -237,7 +248,6 @@ export default function Calendar(p: TestPageProps) {
       </span>
     )
     const first = row?.rank === 1 && <RankMedal rank={1} />
-    const [shortName, restName] = splitName(main)
 
     if (isToday)
       return (
@@ -257,7 +267,7 @@ export default function Calendar(p: TestPageProps) {
             {value}
           </span>
           <span className="door-today-name">
-            {shortName} {restName && <span>{restName}</span>}
+            <SodaTitle soda={main} stack />
           </span>
         </a>
       )
@@ -356,7 +366,9 @@ export default function Calendar(p: TestPageProps) {
             </span>
             <div className="today-title">
               <h2 id="today-title">
-                <a href={links.day(test.id, entry.date)}>{entry.name}</a>
+                <a href={links.day(test.id, entry.date)}>
+                  <SodaTitle soda={entry} stack />
+                </a>
               </h2>
               <p className="today-when">
                 <RankMedal rank={1} />
@@ -477,7 +489,9 @@ export default function Calendar(p: TestPageProps) {
           </span>
           <div className="today-title">
             <h2 id="today-title">
-              <a href={links.day(test.id, today)}>{main.name}</a>
+              <a href={links.day(test.id, today)}>
+                <SodaTitle soda={main} stack />
+              </a>
             </h2>
             <p className="today-when">
               <DoorTab n={day.door} /> I dag,{' '}
@@ -521,7 +535,9 @@ export default function Calendar(p: TestPageProps) {
                 <li key={entry.id}>
                   <Bottle entry={entry} testId={test.id} size="s" />
                   <a className="today-bonus-name" href={links.day(test.id, today)}>
-                    <b>{entry.name}</b>
+                    <b>
+                      <SodaTitle soda={entry} />
+                    </b>
                     <small>Bonusbrus</small>
                   </a>
                   {action ? (
@@ -608,7 +624,9 @@ export default function Calendar(p: TestPageProps) {
                   <li key={row.entryId}>
                     <RankMedal rank={row.rank} />
                     <Bottle entry={entry} testId={test.id} />
-                    <a href={links.day(test.id, entry.date)}>{row.name}</a>
+                    <a href={links.day(test.id, entry.date)}>
+                      <SodaTitle soda={entry} stack />
+                    </a>
                     <b className="num">{points(row.average)}</b>
                   </li>
                 )
