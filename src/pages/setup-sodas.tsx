@@ -761,7 +761,7 @@ export function Sodas({
           }}
         >
           <td className="c-door">
-            <div className="door">
+            <div className="slot-door">
               {bonus ? (
                 <>
                   <CornerDownRight className="bonus-mark" size={16} aria-hidden="true" />
@@ -809,7 +809,7 @@ export function Sodas({
                     </span>
                   )}
                   <DoorTab n={slot.door} />
-                  <label className={cls('door-date', today && 'today')} htmlFor={id}>
+                  <label className={cls('slot-date', today && 'today')} htmlFor={id}>
                     {today ? 'I dag ' + dateLabel(slot.date) : when(slot.date)}
                   </label>
                 </>
