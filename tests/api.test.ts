@@ -1015,7 +1015,7 @@ test('en bruker endrer eget navn, brukernavn, profilbilde og passord', async () 
     assert.deepEqual(Buffer.from(await picture.arrayBuffer()), bytes)
     assert.deepEqual(
       ['content-type', 'cache-control', 'content-security-policy'].map((h) => picture.headers.get(h)),
-      ['image/jpeg', 'private, no-store', "default-src 'none'; sandbox"],
+      ['image/jpeg', 'private, max-age=31536000, immutable', "default-src 'none'; sandbox"],
     )
     assert.equal((await anonymous.avatar(memberId, hash)).status, 401)
     assert.equal((await owner.avatar('ukjent', hash)).status, 404)
