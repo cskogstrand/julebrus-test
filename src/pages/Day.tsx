@@ -69,6 +69,7 @@ function Sheet({
   onDraft,
   onClose,
   onSave,
+  onSkip,
 }: {
   p: TestPageProps
   person: Participant
@@ -81,6 +82,8 @@ function Sheet({
   onDraft: (draft: Draft | null) => void
   onClose: () => void
   onSave: (score: Omit<Score, 'entryId' | 'participantId'>, next?: Participant) => Promise<void>
+  // Present while the person has no score: they sit this soda out instead.
+  onSkip?: () => Promise<void>
 }) {
   const [state, setState] = useState<Draft>(
     () =>
@@ -228,25 +231,32 @@ function Sheet({
       </details>
       <div className="sheet-actions">
         <ErrorNote>{error && error + ' Poengene står her fortsatt.'}</ErrorNote>
-        <Button
-          type="submit"
-          className="wide"
-          data-stay="true"
-          busy={busy && plain && 'Lagrer …'}
-          disabled={busy}
-        >
-          Lagre
-        </Button>
+        {/* Passing the phone on is the leader's main move, so it leads; Enter submits the first button. */}
+        <div className="sheet-buttons">
+          {next && (
+            <Button type="submit" busy={busy && !plain && 'Lagrer …'} disabled={busy}>
+              Lagre og neste: {next.name}
+            </Button>
+          )}
+          <Button
+            type="submit"
+            variant={next ? 'secondary' : undefined}
+            data-stay="true"
+            busy={busy && plain && 'Lagrer …'}
+            disabled={busy}
+          >
+            Lagre
+          </Button>
+        </div>
       </div>
-      {next && (
+      {onSkip && (
         <Button
-          type="submit"
           variant="quiet"
           className="wide"
-          busy={busy && !plain && 'Lagrer …'}
           disabled={busy}
+          onClick={() => void run(onSkip)}
         >
-          Lagre og neste: {next.name}
+          {person.name} står over denne brusen
         </Button>
       )}
     </form>
@@ -323,6 +333,8 @@ function Scoring({
         ?.participant
     : undefined
   const value = (score?: Score) => (score ? points(scoreAverage(score)) : undefined)
+  // Someone else's sheet that was started and left unsaved.
+  const drafted = (id: string) => id !== person.id && !!draftOf(id)
   // Waiting first, then those done, then those sitting out.
   const order = (row: (typeof table)[number]) => (row.score ? 1 : row.skipped ? 2 : 0)
 
@@ -358,6 +370,22 @@ function Scoring({
             onDraft(person.id, null)
             onSaved(person, to)
           }}
+          onSkip={
+            table[at]?.score || table[at]?.skipped
+              ? undefined
+              : async () => {
+                  await post('tests/' + encodeURIComponent(test.id) + '/scores', {
+                    entryId: entry.id,
+                    participantId: person.id,
+                    skip: true,
+                  })
+                  await p.reload()
+                  onDraft(person.id, null)
+                  p.notify(`${person.name} står over denne brusen.`)
+                  if (next) onShow(next)
+                  else onClose()
+                }
+          }
           scorers={
             p.canManage &&
             table.length > 1 && (
@@ -382,6 +410,11 @@ function Scoring({
                         </>
                       ) : skipped ? (
                         <span className="muted">står over</span>
+                      ) : drafted(participant.id) ? (
+                        <span className="muted">
+                          <Pencil size={12} strokeWidth={3} aria-hidden="true" />
+                          <span className="sr-only">, </span>ikke lagret
+                        </span>
                       ) : (
                         <span className="sr-only">, venter</span>
                       )}
@@ -402,7 +435,8 @@ function Scoring({
               <>
                 <span>{participant.name}</span>
                 <span className={score ? 'num' : 'muted'}>
-                  {value(score) ?? (skipped ? 'står over' : 'venter')}
+                  {value(score) ??
+                    (skipped ? 'står over' : drafted(participant.id) ? 'ikke lagret' : 'venter')}
                 </span>
               </>
             )
@@ -461,15 +495,16 @@ function Soda({
   const done = seated.filter((row) => row.score).length
   const complete = seated.length > 0 && done === seated.length
   const skipping = useRequest()
-  const skip = (person: Participant, on: boolean) =>
+  // Sitting out is chosen on the score sheet; here it can be undone.
+  const rejoin = (person: Participant) =>
     skipping.run(async () => {
       await post('tests/' + encodeURIComponent(test.id) + '/scores', {
         entryId: entry.id,
         participantId: person.id,
-        skip: on,
+        skip: false,
       })
       await p.reload()
-      p.notify(on ? `${person.name} står over denne brusen.` : `${person.name} er tilbake ved bordet.`)
+      p.notify(`${person.name} er tilbake ved bordet.`)
     })
 
   return (
@@ -574,7 +609,7 @@ function Soda({
                           </span>
                         </>
                       ) : skipped ? (
-                        <span className="who-wait">Står over</span>
+                        <span className="who-wait chip waiting">Står over</span>
                       ) : (
                         !may && <span className="who-wait">Venter</span>
                       )}
@@ -584,34 +619,22 @@ function Soda({
                           compact
                           className="who-act"
                           disabled={skipping.busy}
-                          onClick={() => skip(participant, false)}
+                          onClick={() => rejoin(participant)}
                         >
                           Angre
                           <span className="sr-only"> at {participant.name} står over</span>
                         </Button>
                       )}
                       {may && !skipped && (
-                        <span className="who-act who-acts">
-                          {!score && (
-                            <Button
-                              variant="quiet"
-                              compact
-                              disabled={skipping.busy}
-                              onClick={() => skip(participant, true)}
-                            >
-                              Står over
-                              <span className="sr-only"> ({participant.name})</span>
-                            </Button>
-                          )}
-                          <Button
-                            variant={score || !mine ? 'secondary' : undefined}
-                            compact
-                            onClick={() => onShow(participant)}
-                          >
-                            {score ? 'Endre' : 'Gi poeng'}
-                            <span className="sr-only"> for {participant.name}</span>
-                          </Button>
-                        </span>
+                        <Button
+                          variant={score || !mine ? 'secondary' : undefined}
+                          compact
+                          className="who-act"
+                          onClick={() => onShow(participant)}
+                        >
+                          {score ? 'Endre' : 'Gi poeng'}
+                          <span className="sr-only"> for {participant.name}</span>
+                        </Button>
                       )}
                     </div>
                     {score && (score.positive || score.negative) && (
