@@ -33,6 +33,7 @@ import {
   setSodaOptions,
   testStatus,
   viewerParticipant,
+  withFirstNames,
 } from './model'
 import type { PageProps, Route } from './model'
 import { Avatar, Button, Dialog } from './ui'
@@ -552,7 +553,11 @@ function App() {
 
   const today = osloToday()
   const user = state.user
-  const tests = user ? state.tests : []
+  const named = useMemo(() => {
+    const firstNames = new Map(state.users.map((u) => [u.id, u.firstName]))
+    return state.tests.map((t) => withFirstNames(t, firstNames))
+  }, [state.tests, state.users])
+  const tests = user ? named : []
   const test = tests.find((t) => t.id === route.testId)
   const manage = !!test && canManage(test, user)
   const isAdmin = user?.role === 'admin'
@@ -688,7 +693,7 @@ function App() {
               trigger={
                 <>
                   <Avatar name={user.name} userId={user.id} />
-                  <span>{user.name}</span>
+                  <span>{user.firstName || user.name}</span>
                   <ChevronDown className="chevron" size={16} aria-hidden="true" />
                 </>
               }

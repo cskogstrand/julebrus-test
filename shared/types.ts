@@ -1,6 +1,9 @@
 export interface User {
   id: string
+  // firstName and lastName joined.
   name: string
+  firstName: string
+  lastName: string
   username: string
   role: 'user' | 'admin'
   // The sha256 of the account's picture. Absent without a picture.
@@ -92,6 +95,6 @@ export interface AppState {
   // Every product for admins and test leaders, otherwise those behind the sodas the viewer can see.
   products: Product[]
   tests: TasteTest[]
-  users: (Pick<User, 'id' | 'name'> & Partial<Pick<User, 'username' | 'role' | 'avatar'>>)[]
+  users: (Pick<User, 'id' | 'name' | 'firstName' | 'lastName'> & Partial<Pick<User, 'username' | 'role' | 'avatar'>>)[]
   tokens: { id: string; name: string; access: TokenAccess; createdAt: string }[]
 }

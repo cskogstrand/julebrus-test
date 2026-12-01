@@ -480,10 +480,10 @@ test('eksport tar med produktene, og import kobler både nye og gamle filer', as
   assert.equal(advent.entries[0].name, 'Nidar Bryggeri Julebrus')
   assert.equal(advent.entries[1].productId, undefined)
 
-  const actor = { id: 'lokal', name: 'Lokal', username: 'lokal', role: 'admin' as const }
+  const actor = { id: 'lokal', name: 'Lokal', firstName: 'Lokal', lastName: '', username: 'lokal', role: 'admin' as const }
   const addAdmin = (db: ReturnType<typeof openStore>) =>
     db
-      .prepare('INSERT INTO users VALUES (?,?,?,?,?)')
+      .prepare('INSERT INTO users (id,name,username,role,passwordHash) VALUES (?,?,?,?,?)')
       .run(actor.id, actor.name, actor.username, 'admin', 'hash')
 
   // A file with products: the same products come back, under the file's ids.

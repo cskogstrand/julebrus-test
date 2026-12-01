@@ -29,9 +29,14 @@ export default function Auth(p: PageProps) {
       </p>
       <form className="card stack" onSubmit={submit}>
         {setup && (
-          <Field label="Navn">
-            <input name="name" required autoComplete="name" maxLength={80} />
-          </Field>
+          <div className="cols-2">
+            <Field label="Fornavn">
+              <input name="firstName" required autoComplete="given-name" maxLength={80} />
+            </Field>
+            <Field label="Etternavn">
+              <input name="lastName" autoComplete="family-name" maxLength={80} />
+            </Field>
+          </div>
         )}
         <Field label="Brukernavn">
           <input
