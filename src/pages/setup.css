@@ -67,18 +67,18 @@
 .soda-row.dragging {
   opacity: 0.5;
 }
-.door {
+.slot-door {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
-.door-date {
+.slot-date {
   color: var(--ink-2);
   font-size: var(--t-14);
   white-space: nowrap;
 }
-.door-date.today {
+.slot-date.today {
   color: var(--ink);
   font-weight: 700;
 }
@@ -228,24 +228,24 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .door {
+  .slot-door {
     grid-template-columns: 16px auto minmax(0, 1fr) auto;
   }
   /* Explicit columns, so the door numbers line up whether or not the row has a handle. */
-  .door > .grip,
-  .door > .bonus-mark {
+  .slot-door > .grip,
+  .slot-door > .bonus-mark {
     grid-column: 1;
   }
-  .door > .door-tab {
+  .slot-door > .door-tab {
     grid-column: 2;
   }
-  .door > .door-date {
+  .slot-door > .slot-date {
     grid-column: 3;
   }
-  .door > .bonus-date {
+  .slot-door > .bonus-date {
     grid-column: 2 / 4;
   }
-  .door > .lock-mark {
+  .slot-door > .lock-mark {
     grid-column: 4;
   }
   .grip {
@@ -415,7 +415,7 @@
   .soda-row.bonus .c-name {
     padding-left: 30px;
   }
-  .door {
+  .slot-door {
     gap: 6px;
   }
   .cell-label,
