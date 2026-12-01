@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5
+
+<!-- release-source: 0e164d11f47e9a8923f7c5068a45de04723e4604 -->
+
+- docs: make README an inviting app page with screenshots
+
 ## 0.2.4
 
 <!-- release-source: 65217efa6e9c71d870cc3c114706cfb0b9d9b77a -->
