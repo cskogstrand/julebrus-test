@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Check, DoorClosed, DoorOpen, Plus } from 'lucide-react'
 import type { Reveal, TasteTest } from '../../shared/types'
+import { photoUrl } from '../../shared/photo'
 import { post } from '../api'
 import { count, dateLabel, periodLabel } from '../format'
 import {
@@ -54,6 +55,9 @@ function CalendarCard({
   return (
     <li className="card calendar-card">
       <div className="calendar-info">
+        {test.photoId && (
+          <img className="calendar-photo" src={photoUrl(test.id, test.photoId)} alt="" />
+        )}
         <div className="row">
           <Heading>
             <a href={links.test(test.id)}>{test.name}</a>
