@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.9
+
+<!-- release-source: b09449559237a1412ddb53e805c3bdf3ebca5bed -->
+
+- feat: zoom soda photos, edit one soda, compact soda table on phones
+
 ## 0.2.8
 
 <!-- release-source: ee85599131c93c438d931e9928bfcabc6bd23ec8 -->
