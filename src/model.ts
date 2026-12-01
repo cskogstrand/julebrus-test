@@ -492,12 +492,22 @@ export const scoresFor = (test: TasteTest, entryId: string) =>
   test.scores.filter((score) => score.entryId === entryId);
 
 // Every participant with their score for the entry, or undefined while they are waiting.
-export function roundTable(test: TasteTest, entryId: string) {
+// People sitting the soda out are left out, unless `withSkipped` lists them with `skipped`.
+export function roundTable(
+  test: TasteTest,
+  entryId: string,
+  withSkipped = false,
+) {
   const scores = scoresFor(test, entryId);
-  return test.participants.map((participant) => ({
-    participant,
-    score: scores.find((score) => score.participantId === participant.id),
-  }));
+  const out = new Set(
+    test.skips?.filter((s) => s.entryId === entryId).map((s) => s.participantId),
+  );
+  return test.participants.flatMap((participant) => {
+    const skipped = out.has(participant.id);
+    if (skipped && !withSkipped) return [];
+    const score = scores.find((s) => s.participantId === participant.id);
+    return [{ participant, score, skipped }];
+  });
 }
 
 export type Standing = ReturnType<typeof standings>[number];

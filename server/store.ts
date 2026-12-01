@@ -315,6 +315,7 @@ export function forViewer(
       return { id, date, bonus, name: '', color: '', sugar: '', container: '', hidden: true }
     }),
     scores: test.scores.filter((s) => !ids.has(s.entryId)),
+    skips: test.skips?.filter((s) => !ids.has(s.entryId)),
     activity: test.activity.filter((a) => {
       const text = a.text.toLocaleLowerCase('nb')
       return !secret.some((e) => text.includes(e.name.toLocaleLowerCase('nb')))
@@ -517,6 +518,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         ].flatMap(([count, word]) => (count ? [`${count} ${word}`] : []))
         if (!parts.length) return { id, ids }
         test.entries = entries.sort(byDate)
+        test.skips = test.skips?.filter((s) => kept.has(s.entryId))
         for (const { photoId } of removed) if (photoId) dropPhoto(db, test, photoId)
         record(test, `${user.name} oppdaterte kalenderen: ${parts.join(', ')}.`)
         break
@@ -533,6 +535,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
             `${previous.name} har gitt poeng og kan ikke fjernes.`,
           )
           test.participants.splice(test.participants.indexOf(previous), 1)
+          test.skips = test.skips?.filter((s) => s.participantId !== previous.id)
           record(test, `${user.name} fjernet deltakeren ${previous.name}.`)
           resultId = previous.id
           break
@@ -586,6 +589,30 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           403,
           'Luken er ikke åpnet ennå.',
         )
+        const previous = test.scores.find(
+          (s) => s.participantId === participant.id && s.entryId === entry.id,
+        )
+        const skips = (test.skips ??= [])
+        const skipped = skips.findIndex(
+          (s) => s.participantId === participant.id && s.entryId === entry.id,
+        )
+        resultId = entry.id
+        // `skip` true or false marks the participant as sitting the soda out, or undoes it.
+        if (data.skip !== undefined) {
+          requireValue(typeof data.skip === 'boolean', 400, 'Ugyldig «står over».')
+          requireValue(!previous, 409, `${participant.name} har allerede gitt poeng for ${entry.name}.`)
+          if (data.skip === (skipped >= 0)) break
+          if (data.skip) skips.push({ entryId: entry.id, participantId: participant.id })
+          else skips.splice(skipped, 1)
+          record(
+            test,
+            data.skip
+              ? `${user.name} markerte at ${participant.name} står over ${entry.name}.`
+              : `${user.name} angret at ${participant.name} står over ${entry.name}.`,
+          )
+          break
+        }
+        if (skipped >= 0) skips.splice(skipped, 1)
         const score = {
           entryId: entry.id,
           participantId: participant.id,
@@ -595,16 +622,12 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           positive: field(data.positive, 'positiv kommentar', 1500, true),
           negative: field(data.negative, 'negativ kommentar', 1500, true),
         }
-        const previous = test.scores.find(
-          (s) => s.participantId === participant.id && s.entryId === entry.id,
-        )
         if (previous) Object.assign(previous, score)
         else test.scores.push(score)
         record(
           test,
           `${user.name} ${previous ? 'oppdaterte' : 'registrerte'} poeng for ${entry.name}${user.id === participant.userId ? '' : ' på vegne av ' + participant.name}.`,
         )
-        resultId = entry.id
         break
       }
       default:

@@ -241,7 +241,21 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     )
     assert.equal((await member.send(path + '/scores', { ...score, christmas: null })).status, 400)
     assert.equal((await member.send(path + '/scores', { ...score, taste: 10.1 })).status, 400)
+    // Sitting out: a participant for themselves, the leader for anyone; undone, or cleared by scoring.
+    const seat = { entryId, participantId: pid }
+    const skips = async () => (await member.state()).tests[0].skips ?? []
+    const skip = (who: typeof member, body: object) => who.send(path + '/scores', body)
+    assert.equal((await skip(member, { ...seat, participantId: guestId, skip: true })).status, 403)
+    assert.equal((await skip(member, { ...seat, skip: 'ja' })).status, 400)
+    await member.ok(path + '/scores', { ...seat, skip: true })
+    await member.ok(path + '/scores', { ...seat, skip: true })
+    assert.deepEqual(await skips(), [seat])
+    await owner.ok(path + '/scores', { ...seat, skip: false })
+    assert.deepEqual(await skips(), [])
+    await member.ok(path + '/scores', { ...seat, skip: true })
     await member.ok(path + '/scores', { ...score, taste: 0 })
+    assert.deepEqual(await skips(), [])
+    assert.equal((await skip(member, { ...seat, skip: true })).status, 409)
     await member.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5 })
     await owner.ok(path + '/scores', { ...score, participantId: guestId })
     await owner.ok(path + '/scores', { ...score, entryId: bonusId, participantId: guestId })
