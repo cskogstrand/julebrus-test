@@ -595,6 +595,11 @@ kbd {
 .menu-group {
   padding: 8px 12px 10px;
 }
+.menu-version {
+  padding: 6px 12px 4px;
+  color: var(--ink-2);
+  font-size: var(--t-13);
+}
 .menu-group legend {
   float: left;
   width: 100%;

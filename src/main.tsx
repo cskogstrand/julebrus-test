@@ -8,6 +8,7 @@ import {
   CircleCheck,
   CupSoda,
   EllipsisVertical,
+  RefreshCw,
   Search as SearchIcon,
   Settings2,
   Share,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react'
 import type { AppState, Score, SodaOptions, TasteTest, User } from '../shared/types'
 import { post } from './api'
+import { appVersion } from './version'
 import { count, dateLabel, osloToday, periodLabel } from './format'
 import {
   canManage,
@@ -457,6 +459,17 @@ class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 }
 
+// The version the server now serves, or null when it can't be read.
+async function servedVersion() {
+  try {
+    const response = await fetch('/version.json', { cache: 'no-store' })
+    const json: { version?: unknown } = await response.json()
+    return typeof json.version === 'string' ? json.version : null
+  } catch {
+    return null
+  }
+}
+
 // ---- App ----
 
 function App() {
@@ -468,6 +481,7 @@ function App() {
   const [search, setSearch] = useState(false)
   const [leave, setLeave] = useState<{ to: string; message: string } | null>(null)
   const [install, setInstall] = useState(false)
+  const [update, setUpdate] = useState('')
   const [, setPeeks] = useState(0)
 
   const generation = useRef(0)
@@ -553,8 +567,16 @@ function App() {
 
   useEffect(() => {
     void reload()
+    // Development has Vite's live updates instead. A failed check keeps a known update.
+    const check = () => {
+      if (import.meta.env.PROD)
+        void servedVersion().then((v) => v && setUpdate(v === appVersion ? '' : v))
+    }
+    check()
     const refresh = () => {
-      if (!document.hidden) void reload()
+      if (document.hidden) return
+      void reload()
+      check()
     }
     document.addEventListener('visibilitychange', refresh)
     const timer = window.setInterval(refresh, 60000)
@@ -787,6 +809,7 @@ function App() {
               <button type="button" className="menu-item" onClick={() => void logOut()}>
                 Logg ut
               </button>
+              <p className="menu-version">Versjon {appVersion}</p>
             </Menu>
           ) : (
             ready && (
@@ -800,6 +823,7 @@ function App() {
                   </a>
                   <ThemeSwitch />
                   <InstallItem onManual={() => setInstall(true)} />
+                  <p className="menu-version">Versjon {appVersion}</p>
                 </Menu>
                 {route.page !== 'login' && (
                   <a className="button" href={links.login}>
@@ -816,6 +840,15 @@ function App() {
           <TestHeader test={test} route={route} manage={manage} today={today} />
         )}
         <div className="container page">
+          {update && (
+            <div className="banner" role="status">
+              <RefreshCw size={18} aria-hidden="true" />
+              <span>Versjon {update} av appen er installert. Last inn på nytt for å oppdatere.</span>
+              <Button variant="secondary" compact onClick={() => location.reload()}>
+                Last inn på nytt
+              </Button>
+            </div>
+          )}
           {error && (
             <div className="banner error" role="alert">
               <CircleAlert size={18} aria-hidden="true" />
