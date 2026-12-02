@@ -216,6 +216,9 @@
   min-height: 36px;
 }
 .sheet-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: var(--t-18);
 }
 .sheet-head .icon-button {

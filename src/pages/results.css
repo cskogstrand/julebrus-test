@@ -394,12 +394,23 @@
   padding-block: 0;
 }
 .res-matrix thead a {
-  display: block;
-  max-width: 7rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 9rem;
   margin-left: auto;
-  overflow: hidden;
   line-height: 44px;
+}
+.res-matrix thead a > span {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+.res-matrix thead .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: var(--t-12);
 }
 .res-matrix thead a:hover {
   color: var(--ink);
@@ -465,6 +476,7 @@
     text-align: left;
   }
   .res-matrix thead a {
+    justify-content: flex-start;
     margin-left: 0;
   }
 }
