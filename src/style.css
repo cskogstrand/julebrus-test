@@ -1141,6 +1141,10 @@ input[type='date'] {
   font-weight: 700;
   line-height: 1;
 }
+.score.starred {
+  display: inline-flex;
+  gap: 0.2em;
+}
 .medal-1 {
   background: var(--gold);
   color: var(--gold-ink);

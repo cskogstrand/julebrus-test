@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, Circle, CircleCheck, Eye, Pencil, Plus } from 'lucide-react'
+import { Check, ChevronRight, Circle, CircleCheck, Eye, Pencil, Plus, Trophy, Users } from 'lucide-react'
 import type { Entry } from '../../shared/types'
 import { count, dateLabel, longDate, points } from '../format'
 import {
@@ -246,13 +246,19 @@ export default function Calendar(p: TestPageProps) {
         ) : (
           <>
             <span className="sr-only">Snitt </span>
-            <ScoreBadge value={row?.average} color={main.color} />
+            <ScoreBadge value={row?.average} color={main.color} star />
           </>
         )}
         {bonus(missing.some((entry) => entry !== main))}
       </span>
     )
-    const first = row?.rank === 1 && <RankMedal rank={1} />
+    // ponytail: only first place shows on a door, so a trophy replaces the digit that read like a door number
+    const first = row?.rank === 1 && (
+      <span className="medal medal-1" title="1. plass totalt">
+        <Trophy size={12} strokeWidth={2.5} aria-hidden="true" />
+        <span className="sr-only">1. plass</span>
+      </span>
+    )
 
     if (isToday)
       return (
@@ -286,12 +292,13 @@ export default function Calendar(p: TestPageProps) {
           {date}
           {table.length > 0 &&
             (done === table.length ? (
-              <span className="door-state all">
+              <span className="door-state all" title="Alle har gitt poeng">
                 <Check size={14} strokeWidth={3} aria-hidden="true" />
                 <span className="sr-only">Alle har gitt poeng</span>
               </span>
             ) : (
-              <span className="door-state">
+              <span className="door-state" title={`${done} av ${table.length} har gitt poeng`}>
+                <Users size={12} strokeWidth={2.5} aria-hidden="true" />
                 {done}/{table.length}
                 <span className="sr-only"> har gitt poeng</span>
               </span>
