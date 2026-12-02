@@ -798,6 +798,7 @@ function Soda({
 
 export default function Day(p: TestPageProps) {
   const { test, today, me, guardLeave } = p
+  const back = p.back ?? { href: links.test(test.id), label: 'Kalender' }
   const date = p.route.date ?? ''
   const query = p.route.query
   const list = days(test)
@@ -876,9 +877,9 @@ export default function Day(p: TestPageProps) {
   if (!door)
     return (
       <div className="day">
-        <a className="back-link" href={links.test(test.id)}>
+        <a className="back-link" href={back.href}>
           <ArrowLeft size={18} aria-hidden="true" />
-          Kalender
+          {back.label}
         </a>
         <div className="empty">
           <Bottle entry={{ color: '' }} size="l" />
@@ -930,9 +931,9 @@ export default function Day(p: TestPageProps) {
 
   return (
     <div className="day" ref={page}>
-      <a className="back-link" href={links.test(test.id)}>
+      <a className="back-link" href={back.href}>
         <ArrowLeft size={18} aria-hidden="true" />
-        Kalender
+        {back.label}
       </a>
 
       {date > today && visible.length > 0 && (

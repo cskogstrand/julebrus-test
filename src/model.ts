@@ -171,6 +171,8 @@ export interface PageProps {
   peek: (entryId: string) => void;
   // While a message is set, leaving the page (or closing the tab) asks for confirmation first.
   guardLeave: (message: string | null) => void;
+  // Where a door's back link leads: the page the viewer opened it from, if any.
+  back?: { href: string; label: string };
 }
 
 export type TestPageProps = PageProps & { test: TasteTest };

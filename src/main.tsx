@@ -96,6 +96,12 @@ const titles: Record<Route['page'], string> = {
   setup: 'Oppsett',
 }
 
+function backTo(from: Route | null) {
+  if (!from || from.page === 'entry' || from.page === 'login' || from.page === 'day') return undefined
+  const query = new URLSearchParams(from.query).toString()
+  return { href: from.path + (query ? '?' + query : ''), label: titles[from.page] }
+}
+
 function readRoute() {
   const current = legacyHash(location.hash)
   if (current) history.replaceState(history.state, '', current)
@@ -489,6 +495,8 @@ function App() {
   const live = useRef({ route })
   live.current = { route }
   const guard = useRef<string | null>(null)
+  // The page a door was opened from. Stepping between doors keeps it.
+  const origin = useRef<Route | null>(null)
   // Our own numbering of history entries, to tell back from forward when a navigation is called off.
   const position = useRef(0)
   const reverting = useRef(false)
@@ -522,6 +530,7 @@ function App() {
   const show = useCallback((next: Route) => {
     const from = live.current.route
     live.current.route = next
+    if (next.page === 'day' && from.page !== 'day') origin.current = from
     setRoute(next)
     setSearch(false)
     setLeave(null)
@@ -711,6 +720,7 @@ function App() {
     saveScore,
     peek: peekAt,
     guardLeave,
+    back: backTo(origin.current),
   }
 
   function page() {
