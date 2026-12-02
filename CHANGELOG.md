@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.15
+
+<!-- release-source: 637973644a76110d45117ac9b01b119c14723edb -->
+
+- style(day): give skip button a border like cancel
+- feat(sync): push changes to open screens over SSE
+
 ## 0.2.14
 
 <!-- release-source: 938b2470d2f8e6c2aa6342c97e528591a789c5f7 -->
