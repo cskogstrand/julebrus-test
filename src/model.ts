@@ -10,7 +10,8 @@ import type {
 } from "../shared/types.ts";
 import { osloToday } from "../shared/date.ts";
 import { defaultSodaOptions } from "../shared/options.ts";
-import { avatarUrl } from "../shared/photo.ts";
+import { avatarUrl, photoUrl, productPhotoUrl } from "../shared/photo.ts";
+import { dateLabel } from "./format.ts";
 import { scoreAverage, standings } from "../shared/ranking.ts";
 
 // ---- Routes ----
@@ -523,4 +524,60 @@ export function ranking(
   today = osloToday(),
 ): Standing[] {
   return standings({ ...test, entries: visibleEntries(test, manage, today) });
+}
+
+// ---- Product photos ----
+
+// The latest state, kept here like the account pictures: a soda's portrait anywhere in the app falls back on
+// its product's photo, and opens the product's photos, without props.
+let photoState: Pick<AppState, "products" | "tests" | "user"> = {
+  products: [],
+  tests: [],
+  user: null,
+};
+export function setPhotoState(state: AppState) {
+  photoState = state;
+}
+
+export interface PhotoItem {
+  id: string;
+  src: string;
+  // Where the photo came from: "Julebrustesten 2025 · luke 8", or "Lagt til 2. des. 2026".
+  caption: string;
+  entryId?: string;
+}
+
+// The product's photos newest first, the first being the product photo. Photos from doors this device keeps
+// closed are left out, like the doors.
+export function productPhotos(productId: string): PhotoItem[] {
+  const product = photoState.products.find((p) => p.id === productId);
+  return (product?.photos ?? []).flatMap((photo) => {
+    // Without a soda of its own, a photo from an older database is placed by a soda showing it.
+    const test = photoState.tests.find((t) =>
+      photo.testId
+        ? t.id === photo.testId
+        : t.entries.some((e) => e.productId === productId && e.photoId === photo.id),
+    );
+    const entry = test?.entries.find((e) =>
+      photo.entryId ? e.id === photo.entryId : e.productId === productId && e.photoId === photo.id,
+    );
+    if (test && entry && !isVisible(test, entry, canManage(test, photoState.user))) return [];
+    return [
+      {
+        id: photo.id,
+        src: productPhotoUrl(productId, photo.id),
+        caption: test
+          ? test.name + " · luke " + doorNumber(test, entry?.date ?? photo.date)
+          : "Lagt til " + dateLabel(photo.date, { day: "numeric", month: "short", year: "numeric" }),
+        entryId: entry?.id,
+      },
+    ];
+  });
+}
+
+// Where a soda's own photo is served: from its product, or for a soda without one from its test.
+export function sodaPhotoSrc(entry: Pick<Entry, "photoId" | "productId">, testId?: string) {
+  if (!entry.photoId) return undefined;
+  if (entry.productId) return productPhotoUrl(entry.productId, entry.photoId);
+  return testId ? photoUrl(testId, entry.photoId) : undefined;
 }

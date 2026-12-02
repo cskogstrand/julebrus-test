@@ -30,7 +30,9 @@ import {
   forViewer,
   HttpError,
   openStore,
-  testPhoto,
+  productPhoto,
+  productPhotos,
+  sodaPhoto,
   readTest,
   record,
   requireValue,
@@ -199,9 +201,10 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
   const todays = test.entries
     .filter((entry) => entry.date === today)
     .sort((a, b) => Number(a.bonus) - Number(b.bonus))
-  const photoId = todays.find((entry) => entry.photoId)?.photoId
+  // The first of today's sodas with a photo of its own or a product photo.
+  const tests = todays.length ? visibleTests(db, user).map(view) : []
+  const jpeg = todays.map((entry) => sodaPhoto(db, test, entry, tests)).find(Boolean)
   if (match[2] === 'today.jpg') {
-    const jpeg = photoId && testPhoto(db, test, photoId)
     requireValue(jpeg, 404, 'Dagens brus har ikke bilde.')
     return jpeg
   }
@@ -216,7 +219,7 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
       const row = ranking.get(entry.id)
       return { ...entry, average: row?.average ?? null, count: row?.count ?? 0, rank: row?.rank ?? null }
     })
-    return { date: today, photo: Boolean(photoId), entries }
+    return { date: today, photo: Boolean(jpeg), entries }
   }
   return {
     ...summary(test),
@@ -352,7 +355,21 @@ export function createApp(options: ServerOptions) {
       if (request.method === 'GET' && photo) {
         const user = sessionUser(db, request)
         requireValue(user, 401, 'Logg inn for å fortsette.')
-        const bytes = testPhoto(db, readTest(db, user, photo[1]), photo[2])
+        readTest(db, user, photo[1])
+        const row = db
+          .prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?')
+          .get(photo[1], photo[2])
+        requireValue(row, 404, 'Fant ikke bildet.')
+        jpeg(response, row.jpeg, true)
+        return
+      }
+      const shot = /^\/api\/products\/([^/]+)\/photos\/([a-f0-9]{64})$/.exec(path)
+      if (request.method === 'GET' && shot) {
+        const user = sessionUser(db, request)
+        requireValue(user, 401, 'Logg inn for å fortsette.')
+        const tests = visibleTests(db, user).map((test) => forViewer(test, user))
+        const seen = productPhotos(db, tests).get(shot[1])?.some((photo) => photo.id === shot[2])
+        const bytes = seen && productPhoto(db, shot[1], shot[2])
         requireValue(bytes, 404, 'Fant ikke bildet.')
         jpeg(response, bytes, true)
         return
@@ -391,8 +408,12 @@ export function createApp(options: ServerOptions) {
       let byteLimit
       if (path === '/api/admin/import') byteLimit = 32 * 1024 * 1024
       if (path === '/api/admin/options') byteLimit = 64 * 1024
-      // Bodies that can carry a photo: a soda, the test's header picture, an account picture.
-      const large = /^\/api\/(?:tests\/[^/]+(?:\/(entries|calendar))?|account|users\/[^/]+)$/.exec(path)
+      // Bodies that can carry a photo: a soda, the test's header picture, an account picture, a
+      // product photo.
+      const large =
+        /^\/api\/(?:tests\/[^/]+(?:\/(entries|calendar))?|account|users\/[^/]+|admin\/products\/[^/]+)$/.exec(
+          path,
+        )
       if (large) {
         requireValue(sessionUser(db, request), 401, 'Logg inn for å fortsette.')
         byteLimit = large[1] === 'calendar' ? 256 * 1024 : Math.ceil(maxPhotoBytes / 3) * 4 + 16_384

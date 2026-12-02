@@ -35,6 +35,8 @@ interface Row extends Fields {
   key: string
   id?: string
   photoId?: string
+  // The saved soda's product, which keeps its photos.
+  productId?: string
   // Unsaved photo choice: a new JPEG, or null to remove the saved one.
   photo?: Photo
 }
@@ -98,6 +100,7 @@ function rowsOf(test: TasteTest, draft: Draft, brands: string[]): Row[] {
         key: entry.id,
         id: entry.id,
         photoId: entry.photoId,
+        productId: entry.productId,
       })),
     ...draft.added,
   ]
@@ -844,6 +847,7 @@ export function Sodas({
                     color: row?.color ?? '',
                     container: row?.container,
                     photoId: row?.photo === null ? undefined : row?.photoId,
+                    productId: row?.productId,
                   }}
                   testId={test.id}
                   size="s"
@@ -1053,6 +1057,7 @@ export function Sodas({
                   color={row.color}
                   container={row.container}
                   photoId={row.photoId}
+                  productId={row.productId}
                   photo={row.photo}
                   about={about}
                   onPhoto={(photo) => update(row.key, { photo })}

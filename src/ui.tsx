@@ -5,20 +5,21 @@ import type {
   ReactElement,
   ReactNode,
 } from "react";
-import { CandyOff, CircleAlert, X } from "lucide-react";
+import { CandyOff, ChevronLeft, ChevronRight, CircleAlert, History, X } from "lucide-react";
 import type { Entry, Reveal, SodaOptions } from "../shared/types";
-import { photoUrl } from "../shared/photo";
 import { points } from "./format";
 import {
   avatarSrc,
   containerShape,
   faint,
   isSugarFree,
+  productPhotos,
   revealOptions,
   ribbon,
+  sodaPhotoSrc,
   splitName,
 } from "./model";
-import type { SodaName } from "./model";
+import type { PhotoItem, SodaName } from "./model";
 
 export const cls = (...parts: (string | false | null | undefined)[]) =>
   parts.filter(Boolean).join(" ");
@@ -193,8 +194,8 @@ export function Drop() {
   );
 }
 
-// The soda's portrait: its photo, or the mascot drawn as the soda's container (glass bottle, plastic bottle or
-// can) in the soda's ribbon colour. Sizes: s 28, m 44, l 96px.
+// The soda's portrait: its own photo, else its product photo, else the mascot drawn as the soda's container
+// (glass bottle, plastic bottle or can) in the soda's ribbon colour. Sizes: s 28, m 44, l 96px.
 export function Bottle({
   entry,
   testId,
@@ -203,40 +204,60 @@ export function Bottle({
   shape,
   zoom,
 }: {
-  entry: Pick<Entry, "color" | "photoId"> & { container?: string; name?: string };
+  entry: Pick<Entry, "color" | "photoId"> &
+    Partial<Pick<Entry, "id" | "productId" | "container" | "name">>;
   testId?: string;
   size?: "s" | "m" | "l";
   // Draw this colour or shape instead of the entry's: previews of options that are not saved yet.
   hex?: string;
   shape?: Container;
-  // A photo opens full screen on click. Not for a bottle inside a link.
+  // A photo opens full screen on click, with all the product's photos to browse. Not for a bottle inside a
+  // link.
   zoom?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  if (entry.photoId && testId) {
-    const src = photoUrl(testId, entry.photoId);
+  const own = sodaPhotoSrc(entry, testId);
+  const history = entry.productId ? productPhotos(entry.productId) : [];
+  const src = own ?? history[0]?.src;
+  if (src) {
+    // The soda shows its own photo while its product has a newer one.
+    const older = !!own && !!history[0] && history[0].id !== entry.photoId;
+    const note = older ? "Eget bilde for luken. Produktbildet er nyere." : undefined;
     const img = (
       <img className={"bottle bottle-" + size} src={src} alt="" loading="lazy" />
     );
     if (!zoom) return img;
     const title = entry.name ?? "Bilde av brusen";
+    const photos = history.some((photo) => photo.src === src)
+      ? history
+      : [{ id: entry.photoId ?? "", src, caption: "Denne luken", entryId: entry.id }, ...history];
     return (
       <>
         <button
           type="button"
           className="bottle-zoom"
-          aria-label={"Vis bildet i fullskjerm: " + title}
+          aria-label={"Vis bildet i fullskjerm: " + title + (note ? ". " + note : "")}
+          title={note}
           onClick={(event) => {
             event.stopPropagation();
             setOpen(true);
           }}
         >
           {img}
+          {older && size !== "s" && (
+            <span className="photo-older" aria-hidden="true">
+              <History size={14} />
+            </span>
+          )}
         </button>
         {open && (
-          <Dialog title={title} className="photo-view" onClose={() => setOpen(false)}>
-            <img src={src} alt={title} onClick={() => setOpen(false)} />
-          </Dialog>
+          <PhotoView
+            title={title}
+            photos={photos}
+            start={Math.max(0, photos.findIndex((photo) => photo.src === src))}
+            entryId={entry.id}
+            onClose={() => setOpen(false)}
+          />
         )}
       </>
     );
@@ -284,6 +305,76 @@ export function Bottle({
         stroke="none"
       />
     </svg>
+  );
+}
+
+// A soda's photo full screen, with the product's other photos to browse: buttons, arrow keys, or a click on the
+// photo to close. The first is the product photo.
+function PhotoView({
+  title,
+  photos,
+  start,
+  entryId,
+  onClose,
+}: {
+  title: string;
+  photos: PhotoItem[];
+  start: number;
+  // The soda the photos were opened from, to mark its own photo.
+  entryId?: string;
+  onClose: () => void;
+}) {
+  const [index, setIndex] = useState(start);
+  const photo = photos[index];
+  const many = photos.length > 1;
+  const step = (by: number) =>
+    setIndex((current) => (current + by + photos.length) % photos.length);
+  useEffect(() => {
+    if (!many) return;
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === "ArrowLeft") step(-1);
+      if (event.key === "ArrowRight") step(1);
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  });
+  const tags = [
+    index === 0 && "Produktbilde",
+    entryId && photo.entryId === entryId && "Bildet til denne luken",
+  ].filter(Boolean);
+  return (
+    <Dialog title={title} className="photo-view" onClose={onClose}>
+      <img src={photo.src} alt={title + ", " + photo.caption} onClick={onClose} />
+      <div className="photo-strip">
+        {many && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Forrige bilde"
+            onClick={() => step(-1)}
+          >
+            <ChevronLeft size={22} aria-hidden="true" />
+          </button>
+        )}
+        <p aria-live="polite">
+          <b>{photo.caption}</b>
+          <span>
+            {[...tags, many && `${index + 1} av ${photos.length}`].filter(Boolean).join(" · ")}
+          </span>
+        </p>
+        {many && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Neste bilde"
+            data-autofocus
+            onClick={() => step(1)}
+          >
+            <ChevronRight size={22} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    </Dialog>
   );
 }
 

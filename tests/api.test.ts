@@ -12,7 +12,13 @@ import type { AppState, TasteTest } from '../shared/types.ts'
 import { osloToday } from '../shared/date.ts'
 import { defaultSodaOptions } from '../shared/options.ts'
 import { standings } from '../shared/ranking.ts'
-import { avatarUrl, jpegPrefix, maxPhotoBytes, photoUrl } from '../shared/photo.ts'
+import {
+  avatarUrl,
+  jpegPrefix,
+  maxPhotoBytes,
+  photoUrl,
+  productPhotoUrl,
+} from '../shared/photo.ts'
 
 async function start(databasePath: string) {
   const { server } = createApp({ databasePath, setupKey: 'local-test-key' })
@@ -63,6 +69,8 @@ function client(base: string) {
     state: async () => (await ok('/state')) as AppState,
     photo: (testId: string, photoId: string) =>
       fetch(base + photoUrl(testId, photoId), { headers: { cookie } }),
+    productPhoto: (productId: string, photoId: string) =>
+      fetch(base + productPhotoUrl(productId, photoId), { headers: { cookie } }),
     avatar: (userId: string, hash: string) =>
       fetch(base + avatarUrl(userId, hash), { headers: { cookie } }),
   }
@@ -105,7 +113,7 @@ function day(offset: number) {
   return date.toISOString().slice(0, 10)
 }
 
-test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
+test('brusbilder hører til produktet, med luken som peker på et av dem', async () => {
   const { server, base } = await start(':memory:')
   try {
     const owner = client(base),
@@ -114,19 +122,61 @@ test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
     await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
     const user = await owner.ok('/users', account)
     await member.ok('/login', account)
+    const soda = { brand: 'Oskar Sylte', productName: 'Julebrus', color: 'Lilla' }
+    const old = await owner.ok('/tests', {
+      name: '2025',
+      startDate: '2025-12-01',
+      endDate: '2025-12-24',
+    })
     const { id } = await owner.ok('/tests', testData)
+    const oldPath = '/tests/' + old.id + '/entries'
     const path = '/tests/' + id + '/entries'
-    const entry = { name: 'Rød', date: testData.startDate }
-    const first = await owner.ok(path, { ...entry, photo })
-    const photoId = (await owner.state()).tests[0].entries[0].photoId!
-    assert.deepEqual(Buffer.from(await (await owner.photo(id, photoId)).arrayBuffer()), bytes)
-    assert.equal((await anonymous.photo(id, photoId)).status, 401)
-    assert.equal((await member.photo(id, photoId)).status, 404)
+    const sodaIn = async (testId: string, who = owner) =>
+      (await who.state()).tests.find((t) => t.id === testId)!.entries[0]
+    const productOf = async (who = owner) =>
+      (await who.state()).products.find((p) => p.brand === 'Oskar Sylte')!
+
+    // A door's photo joins its product's photos, dated by the door.
+    const before = await owner.ok(oldPath, { ...soda, date: '2025-12-08', photo })
+    let product = await productOf()
+    const photoId = (await sodaIn(old.id)).photoId!
+    assert.deepEqual(product.photos, [
+      { id: photoId, date: '2025-12-08', testId: old.id, entryId: before.id },
+    ])
+    const fetched = await owner.productPhoto(product.id, photoId)
+    assert.deepEqual(Buffer.from(await fetched.arrayBuffer()), bytes)
+    assert.equal((await anonymous.productPhoto(product.id, photoId)).status, 401)
+    assert.equal((await member.productPhoto(product.id, photoId)).status, 404)
+
+    // The same soda in a newer calendar has no photo of its own until it gets one, which is then
+    // the product photo. The older door keeps pointing at its own.
+    const now = await owner.ok(path, { ...soda, date: testData.startDate })
+    assert.equal((await sodaIn(id)).photoId, undefined)
+    const edit = { ...soda, id: now.id, date: testData.startDate }
+    await owner.ok(path, { ...edit, photo: replacement })
+    const replacementId = (await sodaIn(id)).photoId!
+    product = await productOf()
+    assert.deepEqual(
+      product.photos!.map((p) => p.id),
+      [replacementId, photoId],
+    )
+    assert.equal((await sodaIn(old.id)).photoId, photoId)
+
+    // A participant sees only the photos of sodas they can see: not the 2025 calendar's, and not a
+    // door that has not opened yet.
     await owner.ok('/tests/' + id + '/participants', { userId: user.id })
-    assert.equal((await member.photo(id, photoId)).headers.get('content-type'), 'image/jpeg')
-    const edit = { ...entry, id: first.id }
+    assert.deepEqual(
+      (await productOf(member)).photos!.map((p) => p.id),
+      [replacementId],
+    )
+    assert.equal((await member.productPhoto(product.id, replacementId)).status, 200)
+    assert.equal((await member.productPhoto(product.id, photoId)).status, 404)
+    await owner.ok(path, { brand: 'Hemmelig', productName: 'Brus', date: '2026-12-20', photo })
+    const secret = (await owner.state()).products.find((p) => p.brand === 'Hemmelig')!
+    assert.ok(!(await member.state()).products.some((p) => p.id === secret.id))
+    assert.equal((await member.productPhoto(secret.id, photoId)).status, 404)
+
     assert.equal((await member.send(path, { ...edit, photo: null })).status, 403)
-    await owner.ok(path, { ...edit, name: 'Rød flaske' })
     for (const invalid of ['https://invalid.test', jpegPrefix + 'bmVp']) {
       assert.equal((await owner.send(path, { ...edit, photo: invalid })).status, 400)
     }
@@ -135,100 +185,113 @@ test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
         .status,
       413,
     )
+
+    // The export carries the product photos, and the doors find theirs again after an import.
     const backup = await owner.ok('/admin/export')
-    assert.equal(backup.tests[0].photos[photoId], photo)
-    assert.equal((await owner.ok('/admin/import', backup)).skippedTests, 1)
+    assert.equal(backup.version, 3)
+    assert.ok(backup.tests.every((item: { photos?: object }) => !item.photos))
+    assert.equal(
+      backup.productPhotos.find((p: { id: string }) => p.id === photoId).jpeg,
+      photo,
+    )
+    assert.equal((await owner.ok('/admin/import', backup)).skippedTests, 2)
     const changed = structuredClone(backup)
-    delete changed.tests[0].photos[photoId]
+    changed.productPhotos = changed.productPhotos.filter((p: { id: string }) => p.id !== photoId)
     assert.equal((await owner.send('/admin/import', changed)).status, 400)
 
-    const second = await owner.ok(path, { ...entry, bonus: true, photo })
-    await owner.ok(path, { ...edit, photo: replacement })
-    const replacementId = (await owner.state()).tests[0].entries[0].photoId!
-    assert.notEqual(replacementId, photoId)
-    assert.equal((await owner.photo(id, photoId)).status, 200)
-    await owner.ok(path, { ...entry, id: second.id, bonus: true, photo: null })
-    assert.equal((await owner.photo(id, photoId)).status, 404)
-    assert.equal((await owner.photo(id, replacementId)).status, 200)
+    // Removing a door's photo only stops it pointing there; the product keeps the photo.
+    await owner.ok(oldPath, { ...soda, id: before.id, date: '2025-12-08', photo: null })
+    assert.equal((await sodaIn(old.id)).photoId, undefined)
+    assert.equal((await productOf()).photos!.length, 2)
 
-    // The header picture takes a photo of the largest allowed size, and goes with the export.
+    // An administrator adds a photo on the product, dated today, so it becomes the product photo,
+    // and deletes photos for good. Doors that showed one fall back on the product photo.
+    const products = '/admin/products/' + product.id
     const large = Buffer.concat([
       bytes.subarray(0, -2),
       Buffer.alloc(maxPhotoBytes - bytes.length),
       bytes.subarray(-2),
     ])
+    const added = await owner.ok(products, { photo: jpegPrefix + large.toString('base64') })
+    assert.deepEqual((await productOf()).photos![0], { id: added.photoId, date: osloToday() })
+    await owner.ok(products, { removePhoto: added.photoId })
+    await owner.ok(products, { removePhoto: replacementId })
+    assert.equal((await sodaIn(id)).photoId, undefined)
+    assert.deepEqual(
+      (await productOf()).photos!.map((p) => p.id),
+      [photoId],
+    )
+    assert.equal((await owner.send(products, { removePhoto: replacementId })).status, 404)
+
+    // The header picture is the test's own, and goes with the export.
     await owner.ok('/tests/' + id, { ...testData, photo: jpegPrefix + large.toString('base64') })
-    const headerId = (await owner.state()).tests[0].photoId!
+    const headerId = (await owner.state()).tests.find((t) => t.id === id)!.photoId!
     assert.equal((await owner.photo(id, headerId)).status, 200)
-    assert.ok((await owner.ok('/admin/export')).tests[0].photos[headerId])
+    const withHeader = await owner.ok('/admin/export')
+    assert.ok(withHeader.tests.find((item: { test: TasteTest }) => item.test.id === id).photos[headerId])
     await owner.ok('/tests/' + id, { ...testData, photo: null })
     assert.equal((await owner.photo(id, headerId)).status, 404)
 
     await owner.ok('/admin/clear', { confirmation: 'TØM DATABASE' })
     await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
     await owner.ok('/admin/import', backup)
-    assert.deepEqual(Buffer.from(await (await owner.photo(id, photoId)).arrayBuffer()), bytes)
-    assert.equal((await owner.photo(id, replacementId)).status, 404)
+    assert.equal((await sodaIn(old.id)).photoId, photoId)
+    assert.equal((await sodaIn(id)).photoId, replacementId)
+    product = await productOf()
+    assert.equal((await owner.productPhoto(product.id, replacementId)).status, 200)
   } finally {
     await stop(server)
   }
 })
 
-test('bildet hører til brusen og vises i alle kalendere den står i', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'brus-'))
-  const file = join(dir, 'db.sqlite')
-  let { server, base } = await start(file)
+test('eldre databaser får brusbildene flyttet til produktene', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-bilder-'))
   try {
-    const owner = client(base)
-    await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
-    const soda = { brand: 'Oskar Sylte', productName: 'Julebrus', color: 'Lilla' }
-    const old = await owner.ok('/tests', {
-      name: '2025',
-      startDate: '2025-12-01',
-      endDate: '2025-12-24',
-    })
-    const now = await owner.ok('/tests', testData)
-    const oldPath = '/tests/' + old.id + '/entries'
-    const nowPath = '/tests/' + now.id + '/entries'
-    const before = await owner.ok(oldPath, { ...soda, date: '2025-12-08' })
-    const after = await owner.ok(nowPath, { ...soda, date: '2026-12-01', photo })
-    const photoOf = async (testId: string) =>
-      (await owner.state()).tests.find((t) => t.id === testId)!.entries[0].photoId
-    const photoId = (await photoOf(now.id))!
-    assert.equal(await photoOf(old.id), photoId)
-    assert.deepEqual(Buffer.from(await (await owner.photo(old.id, photoId)).arrayBuffer()), bytes)
-    const backup = await owner.ok('/admin/export')
-    const exported = backup.tests.find((item: { test: TasteTest }) => item.test.id === old.id)
-    assert.equal(exported.photos[photoId], photo)
-
-    // Changing the soda in one calendar to a new product takes the photo along.
-    await owner.ok(oldPath, { ...soda, id: before.id, date: '2025-12-08', color: 'Rød' })
-    assert.equal(await photoOf(old.id), photoId)
-
-    // Removing it in one calendar removes it from the product, in every calendar.
-    await owner.ok(nowPath, { ...soda, id: after.id, date: '2026-12-01', photo: null })
-    assert.equal(await photoOf(now.id), undefined)
-    await stop(server)
-
-    // Databases from before product photos give each product the newest photo its sodas had.
-    const db = openStore(file)
-    const product = db.prepare('SELECT id FROM products WHERE color = ?').get('Lilla')!
-    const row = db.prepare('SELECT document FROM tests WHERE id = ?').get(now.id)!
-    const stored: TasteTest = JSON.parse(String(row.document))
-    stored.entries[0].photoId = photoId
-    db.prepare('UPDATE tests SET document = ? WHERE id = ?').run(JSON.stringify(stored), now.id)
-    db.prepare('INSERT INTO photos (testId, id, jpeg) VALUES (?,?,?)').run(now.id, photoId, bytes)
-    db.exec('DROP TABLE product_photos')
-    db.close()
-    ;({ server, base } = await start(file))
-    const again = client(base)
-    await again.ok('/login', adminAccount)
-    const entry = (await again.state()).tests.find((t) => t.id === now.id)!.entries[0]
-    assert.equal(entry.productId, product.id)
-    assert.equal(entry.photoId, photoId)
-    assert.equal((await again.photo(now.id, photoId)).status, 200)
+    for (const legacy of [false, true]) {
+      const file = join(dir, legacy + '.sqlite')
+      let db = openStore(file)
+      const doc = (photoId: string) => ({
+        id: 't1',
+        name: '2025',
+        startDate: '2025-12-01',
+        endDate: '2025-12-24',
+        reveal: 'open',
+        photoId: 'header',
+        ownerId: null,
+        participants: [],
+        entries: [
+          { id: 'e1', name: 'A B', date: '2025-12-08', bonus: false, color: '', sugar: '', container: '', productId: 'p1', photoId },
+        ],
+        scores: [],
+        activity: [],
+      })
+      db.prepare("INSERT INTO products VALUES ('p1','A','B','','','')").run()
+      db.prepare('INSERT INTO tests (id, document) VALUES (?, ?)').run('t1', JSON.stringify(doc('x')))
+      db.prepare("INSERT INTO photos VALUES ('t1','x',?), ('t1','header',?)").run(bytes, bytes)
+      db.exec('DROP TABLE product_photos')
+      // The development build's table: one photo per product, the soda pointing at it.
+      if (legacy) {
+        db.exec(
+          'CREATE TABLE product_photos (productId TEXT PRIMARY KEY, id TEXT NOT NULL, jpeg BLOB NOT NULL)',
+        )
+        db.prepare("INSERT INTO product_photos VALUES ('p1','y',?)").run(bytes)
+        db.prepare('UPDATE tests SET document = ?').run(JSON.stringify(doc('y')))
+      }
+      db.close()
+      db = openStore(file)
+      assert.deepEqual(
+        db.prepare('SELECT productId, id, date, testId, entryId FROM product_photos').all().map((r) => ({ ...r })),
+        [
+          legacy
+            ? { productId: 'p1', id: 'y', date: '2025-12-08', testId: null, entryId: null }
+            : { productId: 'p1', id: 'x', date: '2025-12-08', testId: 't1', entryId: 'e1' },
+        ],
+      )
+      // Of the test's own photos, only the header picture is left.
+      assert.deepEqual(db.prepare('SELECT id FROM photos').all().map((r) => r.id), ['header'])
+      db.close()
+    }
   } finally {
-    await stop(server)
     await rm(dir, { recursive: true, force: true })
   }
 })
@@ -713,9 +776,9 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
     assert.deepEqual(
       (await rows()).map((e) => [e.id, e.name]),
       [
-        [first, 'Første'],
-        [bonus, 'Bonus'],
-        [second, 'Andre'],
+        [first, 'Første Julebrus'],
+        [bonus, 'Bonus Julebrus'],
+        [second, 'Andre Julebrus'],
       ],
     )
     assert.equal((await saved()).activity[0].text, 'Arrangør oppdaterte kalenderen: 3 nye.')
@@ -731,7 +794,12 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
     // Nothing is saved when one row fails, even though the other rows are valid.
     assert.equal((await save([row('Ny', 3), row('Utenfor', 25)])).status, 400)
     assert.deepEqual(await saved(), before)
-    assert.equal((await owner.photo(id, lostPhoto)).status, 200)
+    const shot = async (entryId: string, photoId: string) => {
+      const entry = (await saved()).entries.find((e) => e.id === entryId)!
+      return (await owner.productPhoto(entry.productId!, photoId)).status
+    }
+    assert.equal(await shot(bonus, lostPhoto), 200)
+    const bonusProduct = before.entries.find((e) => e.id === bonus)!.productId!
 
     const mixed = await owner.ok(path + '/calendar', {
       entries: [
@@ -747,16 +815,17 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
       before.entries.map((e) => [e.id, e.name, e.color, e.photoId]),
       [
         [first, 'Første flaske', 'Rød', keptPhoto],
-        [second, 'Andre', '', undefined],
-        [fresh, 'Ny', '', undefined],
+        [second, 'Andre Julebrus', '', undefined],
+        [fresh, 'Ny Julebrus', '', undefined],
       ],
     )
     assert.equal(
       before.activity[0].text,
       'Arrangør oppdaterte kalenderen: 1 ny, 1 endret, 1 fjernet.',
     )
-    assert.equal((await owner.photo(id, keptPhoto)).status, 200)
-    assert.equal((await owner.photo(id, lostPhoto)).status, 404)
+    // The photo follows the soda to its new product, and a removed soda's stays with its product.
+    assert.equal(await shot(first, keptPhoto), 200)
+    assert.equal((await owner.productPhoto(bonusProduct, lostPhoto)).status, 200)
 
     await owner.ok(path + '/scores', {
       entryId: first,
@@ -771,7 +840,7 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
       [
         409,
         kept.map((e) => (e.id === first ? { ...e, name: 'Flyttet', date: '2026-12-05' } : e)),
-        '«Flyttet» har poeng og er låst til datoen.',
+        '«Første flaske» har poeng og er låst til datoen.',
       ],
       [409, kept.slice(1), '«Første flaske» har poeng og kan ikke fjernes.'],
       [
@@ -802,7 +871,7 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
 
     // A scored soda can still be renamed, and a full calendar fits within the size limit.
     const full = [
-      ...kept.map((e) => (e.id === first ? { ...e, name: 'Første igjen' } : e)),
+      ...kept.map((e) => (e.id === first ? { ...e, productName: 'igjen' } : e)),
       ...Array.from({ length: 397 }, (_, i) => row('Bonusbrus nummer ' + i, 24, true)),
     ]
     assert.equal((await owner.ok(path + '/calendar', { entries: full })).ids.length, 400)
@@ -1224,7 +1293,7 @@ test('dagens brus kan hentes som JSON og bilde med en API-nøkkel', async () => 
   const dir = await mkdtemp(join(tmpdir(), 'brus-i-dag-'))
   const { server, base } = await start(join(dir, 'i-dag.sqlite'))
   try {
-    const { owner, member, memberId } = await family(base)
+    const { admin, owner, member, memberId } = await family(base)
     const { id } = await owner.ok('/tests', { name: 'I dag', startDate: day(-1), endDate: day(1) })
     const path = '/tests/' + id
     const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
@@ -1262,6 +1331,7 @@ test('dagens brus kan hentes som JSON og bilde med en API-nøkkel', async () => 
     assert.deepEqual(Buffer.from(await picture.arrayBuffer()), bytes)
     assert.equal((await fetch(base + '/api' + api + '.jpg')).status, 401)
 
+    // Without its own photo the bonus soda shows its product photo, until that is deleted.
     await owner.ok(path + '/entries', {
       id: bonus,
       name: 'Dagens bonus',
@@ -1269,6 +1339,9 @@ test('dagens brus kan hentes som JSON og bilde med en API-nøkkel', async () => 
       bonus: true,
       photo: null,
     })
+    assert.equal((await member.ok(api, undefined, token)).photo, true)
+    const product = (await admin.state()).products.find((p) => p.brand === 'Dagens' && p.name === 'bonus')!
+    await admin.ok('/admin/products/' + product.id, { removePhoto: product.photos![0].id })
     assert.equal((await member.send(api + '.jpg', undefined, token)).status, 404)
     assert.equal((await member.ok(api, undefined, token)).photo, false)
   } finally {

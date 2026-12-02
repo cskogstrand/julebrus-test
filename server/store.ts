@@ -3,10 +3,25 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import type { Entry, Product, Reveal, SodaOptions, TasteTest, User } from '../shared/types.ts'
+import type {
+  Entry,
+  Product,
+  ProductPhoto,
+  Reveal,
+  SodaOptions,
+  TasteTest,
+  User,
+} from '../shared/types.ts'
 import { osloToday } from '../shared/date.ts'
 import { defaultSodaOptions } from '../shared/options.ts'
-import { productKey, productLabel } from '../shared/products.ts'
+import {
+  brandsOf,
+  productKey,
+  productLabel,
+  sameText,
+  splitSodaName,
+  tidy,
+} from '../shared/products.ts'
 import { jpegPrefix, maxPhotoBytes } from '../shared/photo.ts'
 
 export class HttpError extends Error {
@@ -125,21 +140,43 @@ export function openStore(path: string): DatabaseSync {
       color TEXT NOT NULL, sugar TEXT NOT NULL, container TEXT NOT NULL
     );
   `)
-  // Photos of linked sodas were kept per test before. Each product gets the newest one its sodas
-  // had; the test copies stay where they were.
-  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='product_photos'").get()) {
+  // Every photo of a product, dated: a soda's photo by its date, one added on the product by the day
+  // it was added. testId and entryId tell which soda a photo came from. Sodas point at a photo here;
+  // the tests' own photos table keeps only the tests' header pictures. Earlier databases kept the
+  // sodas' photos in their tests, and a development build one photo per product.
+  const photoColumns = db.prepare('PRAGMA table_info(product_photos)').all()
+  if (!photoColumns.some((column) => column.name === 'date')) {
+    const legacy = photoColumns.length > 0
     db.exec(`
       BEGIN;
+      ${legacy ? 'ALTER TABLE product_photos RENAME TO legacy_product_photos;' : ''}
       CREATE TABLE product_photos (
-        productId TEXT PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
-        id TEXT NOT NULL, jpeg BLOB NOT NULL
+        productId TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+        id TEXT NOT NULL, jpeg BLOB NOT NULL, date TEXT NOT NULL, testId TEXT, entryId TEXT,
+        PRIMARY KEY(productId, id)
       );
-      INSERT OR IGNORE INTO product_photos (productId, id, jpeg)
-        SELECT json_extract(e.value,'$.productId'), p.id, p.jpeg
+      INSERT OR IGNORE INTO product_photos (productId, id, jpeg, date, testId, entryId)
+        SELECT json_extract(e.value,'$.productId'), p.id, p.jpeg, json_extract(e.value,'$.date'),
+          t.id, json_extract(e.value,'$.id')
         FROM tests t, json_each(t.document,'$.entries') AS e
         JOIN photos p ON p.testId = t.id AND p.id = json_extract(e.value,'$.photoId')
-        WHERE json_extract(e.value,'$.productId') IN (SELECT id FROM products)
-        ORDER BY json_extract(t.document,'$.startDate') DESC, json_extract(e.value,'$.date') DESC;
+        WHERE json_extract(e.value,'$.productId') IN (SELECT id FROM products);
+      ${
+        legacy
+          ? `INSERT OR IGNORE INTO product_photos (productId, id, jpeg, date)
+        SELECT l.productId, l.id, l.jpeg, coalesce((SELECT max(json_extract(e.value,'$.date'))
+          FROM tests, json_each(tests.document,'$.entries') AS e
+          WHERE json_extract(e.value,'$.photoId') = l.id), date('now'))
+        FROM legacy_product_photos l;
+      DROP TABLE legacy_product_photos;`
+          : ''
+      }
+      DELETE FROM photos WHERE NOT EXISTS (
+        SELECT 1 FROM tests t WHERE t.id = photos.testId AND (
+          json_extract(t.document,'$.photoId') = photos.id OR EXISTS (
+            SELECT 1 FROM json_each(t.document,'$.entries') AS e
+            WHERE json_extract(e.value,'$.photoId') = photos.id
+              AND coalesce(json_extract(e.value,'$.productId'),'') NOT IN (SELECT id FROM products))));
       COMMIT;
     `)
   }
@@ -261,62 +298,98 @@ export function canRead(user: User, test: TasteTest) {
 }
 
 export function catalog(db: DatabaseSync): Map<string, Product> {
+  const rows = db.prepare('SELECT id, brand, name, color, sugar, container FROM products').all()
+  return new Map(rows.map((row) => [String(row.id), { ...row } as unknown as Product]))
+}
+
+// Each product's photos that a viewer of `tests` (as forViewer gives them) may see, newest first. A
+// photo from a soda is left out while that soda is hidden from the viewer, or sits in a test the
+// viewer cannot read, unless one of the viewer's own sodas shows it.
+export function productPhotos(db: DatabaseSync, tests: TasteTest[]) {
+  const readable = new Set(tests.map((test) => test.id))
+  const hidden = new Set<string>()
+  const shown = new Set<string>()
+  for (const test of tests) {
+    for (const entry of test.entries) {
+      if (entry.hidden) hidden.add(test.id + '/' + entry.id)
+      else if (entry.productId && entry.photoId) shown.add(entry.productId + '/' + entry.photoId)
+    }
+  }
   const rows = db
     .prepare(
-      `SELECT p.id, brand, name, color, sugar, container, f.id AS photoId
-      FROM products p LEFT JOIN product_photos f ON f.productId = p.id`,
+      `SELECT productId, id, date, testId, entryId,
+        EXISTS (SELECT 1 FROM tests WHERE tests.id = f.testId) AS live
+      FROM product_photos f ORDER BY date DESC, rowid DESC`,
     )
     .all()
-  return new Map(
-    rows.map(({ photoId, ...row }) => [
-      String(row.id),
-      { ...row, ...(photoId == null ? {} : { photoId }) } as unknown as Product,
-    ]),
-  )
+  const index = new Map<string, ProductPhoto[]>()
+  for (const row of rows) {
+    const productId = String(row.productId)
+    const id = String(row.id)
+    const testId = row.live ? String(row.testId) : undefined
+    const secret =
+      testId &&
+      (!readable.has(testId) || hidden.has(testId + '/' + row.entryId)) &&
+      !shown.has(productId + '/' + id)
+    if (secret) continue
+    const photo: ProductPhoto = { id, date: String(row.date) }
+    if (testId) Object.assign(photo, { testId, entryId: String(row.entryId) })
+    index.set(productId, [...(index.get(productId) ?? []), photo])
+  }
+  return index
 }
 
-// The JPEG with this ID, wherever it is stored. IDs are content hashes, so any copy will do.
-function anyPhoto(db: DatabaseSync, id: string) {
+export function productPhoto(db: DatabaseSync, productId: string, id: string) {
+  const row = db
+    .prepare('SELECT jpeg FROM product_photos WHERE productId=? AND id=?')
+    .get(productId, id)
+  return row?.jpeg as Uint8Array | undefined
+}
+
+// The photo a soda shows: its own, or else its product's newest that the viewer may see. `tests` are
+// the viewer's tests as forViewer gives them.
+export function sodaPhoto(db: DatabaseSync, test: TasteTest, entry: Entry, tests: TasteTest[]) {
+  if (!entry.productId) {
+    const row =
+      entry.photoId &&
+      db.prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?').get(test.id, entry.photoId)
+    return row ? (row.jpeg as Uint8Array) : undefined
+  }
+  const id = entry.photoId ?? productPhotos(db, tests).get(entry.productId)?.[0]?.id
+  return id ? productPhoto(db, entry.productId, id) : undefined
+}
+
+// Adds a photo to the product's photos. From a soda it is dated by the soda and remembers it.
+export function addProductPhoto(
+  db: DatabaseSync,
+  productId: string,
+  photo: { id: string; bytes: Uint8Array },
+  date: string,
+  from?: { testId: string; entryId: string },
+) {
+  db.prepare(
+    'INSERT OR IGNORE INTO product_photos (productId, id, jpeg, date, testId, entryId) VALUES (?,?,?,?,?,?)',
+  ).run(productId, photo.id, photo.bytes, date, from?.testId ?? null, from?.entryId ?? null)
+}
+
+// A linked soda points at one of its product's photos. After the soda changes product the photo is
+// copied along, so the pointer still holds.
+export function placePhoto(db: DatabaseSync, testId: string, entry: Entry) {
+  if (!entry.photoId || !entry.productId) return
+  if (productPhoto(db, entry.productId, entry.photoId)) return
   const row = db
     .prepare(
-      'SELECT jpeg FROM photos WHERE id=? UNION ALL SELECT jpeg FROM product_photos WHERE id=? LIMIT 1',
+      'SELECT jpeg FROM product_photos WHERE id=? UNION ALL SELECT jpeg FROM photos WHERE id=? LIMIT 1',
     )
-    .get(id, id)
-  return row?.jpeg as Uint8Array | undefined
-}
-
-// A photo the test shows: its own, or the product photo of one of its sodas.
-export function testPhoto(db: DatabaseSync, test: TasteTest, id: string) {
-  const own = db.prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?').get(test.id, id)
-  if (own) return own.jpeg as Uint8Array
-  const entry = test.entries.find((e) => e.productId && e.photoId === id)
-  const row =
-    entry &&
-    db
-      .prepare('SELECT jpeg FROM product_photos WHERE productId=? AND id=?')
-      .get(entry.productId!, id)
-  return row?.jpeg as Uint8Array | undefined
-}
-
-// Keeps `photoId`, the soda's photo before it was (re)linked, where the soda now reads it: on its
-// product when that has no photo yet, in the test's photos when the soda is free text.
-export function placePhoto(db: DatabaseSync, testId: string, entry: Entry, photoId?: string) {
-  const jpeg = photoId && anyPhoto(db, photoId)
-  if (entry.productId) {
-    if (jpeg) {
-      db.prepare('INSERT OR IGNORE INTO product_photos (productId, id, jpeg) VALUES (?,?,?)').run(
-        entry.productId,
-        photoId,
-        jpeg,
-      )
-    }
-    const row = db.prepare('SELECT id FROM product_photos WHERE productId=?').get(entry.productId)
-    if (row) entry.photoId = String(row.id)
-    else delete entry.photoId
-  } else if (jpeg) {
-    storePhoto(db, testId, photoId, Buffer.from(jpeg))
-    entry.photoId = photoId
-  } else delete entry.photoId
+    .get(entry.photoId, entry.photoId)
+  if (!row) return void delete entry.photoId
+  addProductPhoto(
+    db,
+    entry.productId,
+    { id: entry.photoId, bytes: row.jpeg as Uint8Array },
+    entry.date,
+    { testId, entryId: entry.id },
+  )
 }
 
 // Uniqueness is checked here rather than by SQLite, whose NOCASE does not fold æøå.
@@ -346,9 +419,6 @@ export function linkEntry(entry: Entry, product: Product) {
     sugar: product.sugar,
     container: product.container,
   })
-  // The photo belongs to the product too.
-  if (product.photoId) entry.photoId = product.photoId
-  else delete entry.photoId
 }
 
 export function unlinkEntry(entry: Entry) {
@@ -513,29 +583,21 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           'Dagen har allerede en brus. Velg bonusbrus eller en annen dato.',
         )
         const saved: Entry = previous ?? entry
-        const oldPhoto = previous?.photoId
         if (previous) {
           unlinkEntry(previous)
           Object.assign(previous, entry)
-          placePhoto(db, id, previous, oldPhoto)
+          placePhoto(db, id, previous)
         } else test.entries.push(saved)
-        if (data.photo !== undefined) {
-          const photo = data.photo === null ? undefined : decodePhoto(data.photo)
-          // A linked soda's photo is its product's, in every calendar.
-          if (saved.productId) {
-            db.prepare('DELETE FROM product_photos WHERE productId=?').run(saved.productId)
-            if (photo) {
-              db.prepare('INSERT INTO product_photos (productId, id, jpeg) VALUES (?,?,?)').run(
-                saved.productId,
-                photo.id,
-                photo.bytes,
-              )
-            }
-          } else if (photo) storePhoto(db, id, photo.id, photo.bytes)
-          if (photo) saved.photoId = photo.id
-          else delete saved.photoId
+        // A new photo joins the product's photos; removing it only stops the soda pointing at it.
+        if (data.photo === null) delete saved.photoId
+        else if (data.photo !== undefined) {
+          const photo = decodePhoto(data.photo)
+          addProductPhoto(db, saved.productId!, photo, saved.date, {
+            testId: id,
+            entryId: saved.id,
+          })
+          saved.photoId = photo.id
         }
-        if (oldPhoto && oldPhoto !== saved.photoId) dropPhoto(db, test, oldPhoto)
         test.entries.sort(byDate)
         record(
           test,
@@ -577,7 +639,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           const updated: Entry = { ...previous }
           unlinkEntry(updated)
           Object.assign(updated, entry)
-          placePhoto(db, id, updated, previous.photoId)
+          placePhoto(db, id, updated)
           if (!isDeepStrictEqual(previous, updated)) changed++
           return updated
         })
@@ -592,8 +654,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
             `Flere ordinære bruser er lagt på ${dayLabel(crowded)}. Marker en av dem som bonusbrus.`,
           )
         }
-        const before = test.entries
-        const removed = before.filter((e) => !kept.has(e.id))
+        const removed = test.entries.filter((e) => !kept.has(e.id))
         for (const entry of removed) {
           requireValue(!scored.has(entry.id), 409, `«${entry.name}» har poeng og kan ikke fjernes.`)
         }
@@ -605,7 +666,6 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         if (!parts.length) return { id, ids }
         test.entries = entries.sort(byDate)
         test.skips = test.skips?.filter((s) => kept.has(s.entryId))
-        for (const { photoId } of before) if (photoId) dropPhoto(db, test, photoId)
         record(test, `${user.name} oppdaterte kalenderen: ${parts.join(', ')}.`)
         break
       }
@@ -726,9 +786,9 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
   })
 }
 
-// Deletes the photo once neither the test nor any of its sodas uses it.
+// Deletes the header picture once the test no longer uses it.
 function dropPhoto(db: DatabaseSync, test: TasteTest, photoId: string) {
-  if (test.photoId === photoId || test.entries.some((e) => e.photoId === photoId)) return
+  if (test.photoId === photoId) return
   db.prepare('DELETE FROM photos WHERE testId=? AND id=?').run(test.id, photoId)
 }
 
@@ -740,13 +800,13 @@ const dayLabel = (date: string) =>
     new Date(date),
   )
 
-// With a brand the soda is linked to the product with these five values, created when it is new,
-// and `name` is ignored. Without one it is a free-text soda as before.
+// The soda is linked to the product with these five values, created when it is new. Without a brand
+// the free-text `name` is split into brand and name, as for imported sodas.
 function entryFields(db: DatabaseSync, test: TasteTest, data: Body): Entry {
-  const linked = data.brand != null
+  const typed = data.brand == null ? typedName(field(data.name, 'brusnavn', 160), db) : undefined
   const entry = {
     id: data.id == null ? randomUUID() : field(data.id, 'brus-ID', 80),
-    name: linked ? '' : field(data.name, 'brusnavn', 160),
+    name: '',
     date: dateField(data.date),
     bonus: data.bonus ?? false,
     color: field(data.color, 'farge', 80, true),
@@ -760,13 +820,20 @@ function entryFields(db: DatabaseSync, test: TasteTest, data: Body): Entry {
     'Datoen må være innenfor testperioden.',
   )
   const result: Entry = { ...entry, bonus: entry.bonus }
-  if (linked) {
-    const { color, sugar, container } = entry
-    const brand = productField(data.brand, 'merke')
-    const name = productField(data.productName, 'navn på brusen')
-    linkEntry(result, findOrCreateProduct(db, { brand, name, color, sugar, container }))
-  }
+  const { color, sugar, container } = entry
+  const brand = typed ? typed.brand : productField(data.brand, 'merke')
+  const name = typed ? typed.name : productField(data.productName, 'navn på brusen')
+  linkEntry(result, findOrCreateProduct(db, { brand, name, color, sugar, container }))
   return result
+}
+
+// Brand and name from free text, in the case they were typed when the split reads the same.
+function typedName(text: string, db: DatabaseSync) {
+  const split = splitSodaName(text, brandsOf([...catalog(db).values()]))
+  const clean = tidy(text)
+  return sameText(split.brand + ' ' + split.name, clean)
+    ? { ...split, name: clean.slice(clean.length - split.name.length) }
+    : split
 }
 
 export function productField(input: unknown, label: string) {

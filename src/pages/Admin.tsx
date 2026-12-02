@@ -8,6 +8,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  ImagePlus,
   Plus,
   Search,
   Trash2,
@@ -18,7 +19,8 @@ import type { Product, SodaOptions } from '../../shared/types'
 import { brandsOf, productLabel, sameText } from '../../shared/products'
 import { post } from '../api'
 import { count, points } from '../format'
-import { links, listed } from '../model'
+import { links, listed, productPhotos } from '../model'
+import { readPhoto } from '../photo'
 import type { PageProps } from '../model'
 import { Avatar, Bottle, Button, Dialog, ErrorNote, Field, useRequest } from '../ui'
 import { PictureField } from './account-picture'
@@ -487,6 +489,92 @@ const sendJson = (send: Send, path: string, body: object) =>
 
 const fold = (text: string) => text.trim().toLocaleLowerCase('nb')
 
+// The product's photos, the product photo first. A photo added here is dated today, so it becomes the product
+// photo; a door's photo is dated by its door. Deleting is for good, and doors that showed it fall back on the
+// product photo.
+function ProductPhotos({ p, send, product }: { p: PageProps; send: Send; product: Product }) {
+  const photos = productPhotos(product.id)
+  const { busy, error, run } = useRequest()
+  const [confirming, setConfirming] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const label = productLabel(product)
+  const change = (body: object, done: string) =>
+    run(async () => {
+      await sendJson(send, 'products/' + encodeURIComponent(product.id), body)
+      await p.reload()
+      setConfirming('')
+      p.notify(done)
+    })
+
+  return (
+    <fieldset className="stack tight product-photos">
+      <legend>Bilder</legend>
+      <p className="muted small">
+        Det nyeste bildet er produktbildet. Bilder fra lukene har lukens dato, og et bilde lagt til
+        her får dagens dato.
+      </p>
+      {photos.length > 0 && (
+        <ul className="product-photo-list">
+          {photos.map((photo, i) => (
+            <li key={photo.id}>
+              <img className="bottle" src={photo.src} alt="" loading="lazy" />
+              <span>
+                <b>{i === 0 ? 'Produktbilde' : photo.caption}</b>
+                {i === 0 && <small>{photo.caption}</small>}
+              </span>
+              <Button
+                variant={confirming === photo.id ? 'danger' : 'quiet'}
+                compact
+                disabled={busy}
+                aria-label={
+                  (confirming === photo.id ? 'Bekreft sletting av bildet: ' : 'Slett bildet: ') +
+                  photo.caption
+                }
+                onClick={() =>
+                  confirming === photo.id
+                    ? void change({ removePhoto: photo.id }, 'Bildet er slettet.')
+                    : setConfirming(photo.id)
+                }
+              >
+                {confirming === photo.id ? 'Slett for godt' : 'Slett'}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+      <div className="row">
+        <Button
+          variant="secondary"
+          compact
+          busy={busy && 'Lagrer …'}
+          onClick={() => input.current?.click()}
+        >
+          <ImagePlus size={16} aria-hidden="true" />
+          Legg til bilde
+        </Button>
+      </div>
+      <input
+        type="file"
+        hidden
+        ref={input}
+        accept="image/*"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0]
+          event.currentTarget.value = ''
+          if (file)
+            void run(async () => {
+              const photo = await readPhoto(file)
+              await sendJson(send, 'products/' + encodeURIComponent(product.id), { photo })
+              await p.reload()
+              p.notify('Bildet er lagt til ' + label + '.')
+            })
+        }}
+      />
+    </fieldset>
+  )
+}
+
 function EditProduct({
   p,
   send,
@@ -563,6 +651,7 @@ function EditProduct({
             />
           </Field>
         </div>
+        <ProductPhotos p={p} send={send} product={product} />
         <ErrorNote>{error}</ErrorNote>
         <div className="row end">
           <Button variant="secondary" disabled={busy} onClick={onClose}>
@@ -778,7 +867,7 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
                 return (
                   <tr key={product.id}>
                     <td className="product-figure">
-                      <Bottle entry={product} size="s" />
+                      <Bottle entry={{ ...product, productId: product.id }} size="s" zoom />
                     </td>
                     <th scope="row" className="product-brand">
                       {product.brand}
