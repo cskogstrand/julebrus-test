@@ -409,6 +409,12 @@
 .sheet-buttons > .button {
   min-width: 0;
 }
+.sheet .button > .avatar {
+  width: 24px;
+  height: 24px;
+  margin-left: -8px;
+  font-size: var(--t-12);
+}
 .sheet > .button.quiet {
   margin-top: -10px;
 }
