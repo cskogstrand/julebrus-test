@@ -634,6 +634,12 @@ function App() {
     const unload = (event: BeforeUnloadEvent) => {
       if (guard.current) event.preventDefault()
     }
+    // Development reloads the page after each code change. Asking first stalls the tab behind the browser's
+    // dialog, one reload per change, so the reload goes ahead and unsaved work is lost.
+    const devReload = () => {
+      guard.current = null
+    }
+    import.meta.hot?.on('vite:beforeFullReload', devReload)
     const shortcut = (event: KeyboardEvent) => {
       if (
         (event.metaKey || event.ctrlKey) &&
@@ -653,6 +659,7 @@ function App() {
     return () => {
       window.removeEventListener('hashchange', change)
       window.removeEventListener('beforeunload', unload)
+      import.meta.hot?.off('vite:beforeFullReload', devReload)
       window.removeEventListener('keydown', shortcut)
       scheme.removeEventListener('change', syncThemeColor)
     }
