@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AppState, Entry, Product, TasteTest } from '../shared/types.ts'
 import { osloToday } from '../shared/date.ts'
-import { splitSodaName } from '../shared/products.ts'
+import { similarBrands, splitSodaName } from '../shared/products.ts'
 import { createApp } from '../server/index.ts'
 import { exportDatabase, importDatabase } from '../server/database-transfer.ts'
 import { HttpError, openStore } from '../server/store.ts'
@@ -563,4 +563,16 @@ test('eksport tar med produktene, og import kobler både nye og gamle filer', as
   } finally {
     db.close()
   }
+})
+
+test('similar brands catch other spellings of a known brand', () => {
+  const brands = ['Aass', 'Hansa', 'Klokk & Co', 'Ringnes']
+  assert.deepEqual(similarBrands('klokk', brands), ['Klokk & Co'])
+  assert.deepEqual(similarBrands('Klokk og Co', brands), ['Klokk & Co'])
+  assert.deepEqual(similarBrands('Ringes', brands), ['Ringnes'])
+  assert.deepEqual(similarBrands('Ringnes Julebrus', brands), ['Ringnes'])
+  assert.deepEqual(similarBrands('hansa', brands), ['Hansa'])
+  assert.deepEqual(similarBrands('Hansa', brands), [])
+  assert.deepEqual(similarBrands('Mack', brands), [])
+  assert.deepEqual(similarBrands('a', brands), [])
 })

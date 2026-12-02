@@ -161,7 +161,7 @@ const shapes: Record<
   },
 };
 
-function ContainerShape({ kind }: { kind: Container }) {
+export function ContainerShape({ kind }: { kind: Container }) {
   return (
     <>
       {kind === "glass" && <rect x="10" width="10" height="5" rx="2" />}

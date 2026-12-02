@@ -46,6 +46,43 @@ export function splitSodaName(
 // "Ringnes" and "Julebrus" as the soda's full name.
 export const productLabel = (p: Pick<Product, 'brand' | 'name'>) => p.brand + ' ' + p.name
 
+// Letters and digits alone, without accents: "Klokk & Co." and "klokk co" are the same.
+const bare = (text: string) =>
+  fold(text)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}]/gu, '')
+
+// How many letters to add, remove or change to turn one text into the other.
+function distance(a: string, b: string) {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length]
+}
+
+// Known brands that look like the text, so one brand is not added twice with different spellings: one
+// that starts with the other, or a typo per four letters apart. A brand spelled exactly as typed is left out.
+export function similarBrands(text: string, brands: string[], limit = 5) {
+  const typed = bare(text)
+  if (typed.length < 2) return []
+  return brands
+    .filter((brand) => {
+      if (tidy(brand) === tidy(text)) return false
+      const known = bare(brand)
+      return (
+        known.startsWith(typed) ||
+        (known.length >= 3 && typed.startsWith(known)) ||
+        distance(known, typed) <= Math.floor(Math.max(known.length, typed.length) / 4)
+      )
+    })
+    .slice(0, limit)
+}
+
 // Brands in nb order, each spelled as its first product has it.
 export function brandsOf(products: Pick<Product, 'brand'>[]) {
   const seen = new Map<string, string>()

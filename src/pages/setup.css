@@ -259,21 +259,6 @@
 .row-action.danger:hover {
   border-color: var(--danger);
 }
-.webcam {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-}
-.webcam-title {
-  font-weight: 700;
-}
-.webcam video {
-  width: min(100%, 480px);
-  aspect-ratio: 4 / 3;
-  border-radius: var(--r-control);
-  background: var(--surface-2);
-  object-fit: cover;
-}
 
 @media (hover: hover) and (pointer: fine) {
   .slot-door {
@@ -433,7 +418,7 @@
     width: 140px;
   }
   .w-photo {
-    width: 156px;
+    width: 72px;
   }
   .w-scores {
     width: 96px;
@@ -489,11 +474,9 @@
   }
   .cell-label,
   .lock-mark,
-  .row-action span {
+  .sodas .row-action span {
     display: none;
   }
-  .photo-cell,
-  .photo-actions,
   .actions {
     display: flex;
     flex-direction: row;
@@ -501,17 +484,11 @@
     align-items: center;
     gap: 2px;
   }
-  .photo-cell {
-    --bottle: 36px;
-  }
   .row-action.danger {
     color: var(--ink-2);
   }
   .row-action.danger:hover {
     color: var(--danger);
-  }
-  .photo-cell .bottle {
-    margin-right: 6px;
   }
   .actions {
     justify-content: flex-end;
