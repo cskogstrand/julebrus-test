@@ -108,6 +108,18 @@ function Sheet({
   }
   const set = (key: Criterion, value: number) =>
     change({ values: { ...state.values, [key]: value } })
+  // One pad open at a time: the first criterion still without a number, or none when all have one.
+  const firstMissing = (values: Draft['values'], after = -1) =>
+    criteria.find(([key], i) => i > after && values[key] == null)?.[0] ??
+    criteria.find(([key]) => values[key] == null)?.[0] ??
+    null
+  const [open, setOpen] = useState<Criterion | null>(() => firstMissing(state.values))
+  // A tapped number moves on to the next criterion still missing one; arrow keys stay put.
+  function pick(key: Criterion, n: number, tapped: boolean) {
+    const values = { ...state.values, [key]: n }
+    change({ values })
+    if (tapped) setOpen(firstMissing(values, criteria.findIndex(([k]) => k === key)))
+  }
   // Saving waits for a number on every criterion.
   const left = criteria.filter(([key]) => state.values[key] == null).length
 
@@ -153,32 +165,22 @@ function Sheet({
         const value = state.values[key]
         const whole = value == null ? null : Math.floor(value)
         const half = value != null && value - Math.floor(value) === 0.5
+        const expanded = open === key
         return (
-          <div className="criterion" key={key}>
+          <div className={cls('criterion', expanded && 'open')} key={key}>
             <div className="criterion-head">
-              <span id={id + key}>{label}</span>
-              <b className="criterion-value">{value == null ? '–' : decimal(value)}</b>
-            </div>
-            <div className="pad">
-              <div
-                className="pad-numbers"
-                role="radiogroup"
-                aria-labelledby={id + key}
+              <button
+                type="button"
+                className="criterion-toggle"
+                aria-expanded={expanded}
+                aria-controls={id + key + 'pad'}
+                onClick={() => setOpen(expanded ? null : key)}
               >
-                {Array.from({ length: 11 }, (_, n) => (
-                  <label key={n}>
-                    {/* A tap on the chosen number clears a half point; arrow keys arrive as change. */}
-                    <input
-                      type="radio"
-                      name={id + key}
-                      checked={whole === n}
-                      onChange={() => set(key, n)}
-                      onClick={() => value !== n && set(key, n)}
-                    />
-                    {n}
-                  </label>
-                ))}
-              </div>
+                <span id={id + key}>{label}</span>
+                <b className="criterion-value">{value == null ? '–' : decimal(value)}</b>
+                <ChevronDown size={18} aria-hidden="true" />
+              </button>
+              {/* The half point sits on the row, so it still works after the pad has moved on. */}
               <button
                 type="button"
                 className="pad-half"
@@ -190,6 +192,30 @@ function Sheet({
                 ½
               </button>
             </div>
+            {expanded && (
+              <div
+                className="pad-numbers"
+                id={id + key + 'pad'}
+                role="radiogroup"
+                aria-labelledby={id + key}
+              >
+                {Array.from({ length: 11 }, (_, n) => (
+                  <label key={n}>
+                    {/* Arrow keys arrive as change, and as clicks with no count (detail 0); only a tap moves on. */}
+                    <input
+                      type="radio"
+                      name={id + key}
+                      checked={whole === n}
+                      onChange={() => set(key, n)}
+                      onClick={(event) =>
+                        event.detail > 0 ? pick(key, n, true) : value !== n && set(key, n)
+                      }
+                    />
+                    {n}
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
         )
       })}

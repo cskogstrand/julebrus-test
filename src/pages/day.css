@@ -263,32 +263,52 @@
   background: var(--lilac);
   color: var(--ink);
 }
+/* One row per criterion; only the open one shows its pad. */
 .criterion {
   display: grid;
   gap: 4px;
 }
 .criterion-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 4px;
+}
+.criterion-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px 0 12px;
+  border-radius: var(--r-control);
+  background: var(--surface-2);
   font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.criterion-toggle > span {
+  flex: 1;
+}
+.criterion-toggle svg {
+  color: var(--ink-3);
+  transition: transform 150ms ease-out;
+}
+.criterion.open .criterion-toggle svg {
+  transform: rotate(180deg);
+}
+.criterion-toggle:hover {
+  box-shadow: inset 0 0 0 1px var(--ink-3);
 }
 .criterion-value {
-  font-size: var(--t-22);
+  font-size: var(--t-18);
   font-variant-numeric: tabular-nums;
   font-weight: 800;
-  line-height: 1.2;
 }
-/* Twelve keys in two rows: 0 to 10, and the half point in the last place. */
-.pad {
-  --pad-gap: 4px;
-  position: relative;
-}
+/* 0 to 10 in two rows of six. */
 .pad-numbers {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--pad-gap);
+  gap: 4px;
 }
 .pad-numbers label,
 .pad-half {
@@ -309,10 +329,8 @@
     color 150ms ease-out;
 }
 .pad-half {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: calc((100% - 5 * var(--pad-gap)) / 6);
+  flex: none;
+  width: 52px;
 }
 .pad-numbers label:hover,
 .pad-half:hover {
@@ -558,7 +576,8 @@
     padding-inline: 20px;
   }
   .pad-numbers label,
-  .pad-half {
+  .pad-half,
+  .criterion-toggle {
     height: 48px;
   }
 }
