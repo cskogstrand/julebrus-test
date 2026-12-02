@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.13
+
+<!-- release-source: 039556f4e5196405f24547c446e123005f6132aa -->
+
+- feat(day): show soda edit link as a pencil icon
+- fix(day): put colour prompt on its own row
+- feat(ui): add calendar front page, name in top bar
+
 ## 0.2.12
 
 <!-- release-source: bd8c3cbb8b5d7e515560b55d1f6f970d35fa7116 -->
