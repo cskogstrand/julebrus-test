@@ -34,7 +34,7 @@ import {
   containerKind,
   useRequest,
 } from '../ui'
-import { EditProduct, NewSoda } from './product-form'
+import { colorAdder, EditProduct, NewSoda } from './product-form'
 import type { ProductValues } from './product-form'
 
 const fieldKeys = ['brand', 'productName', 'date', 'bonus', 'color', 'sugar', 'container'] as const
@@ -1177,6 +1177,7 @@ export function Sodas({
           brand={adding.brand}
           options={p.state.options}
           brands={brandOptions}
+          addColor={isAdmin ? colorAdder(p) : undefined}
           onAdd={add}
           onClose={() => setAdding(null)}
         />

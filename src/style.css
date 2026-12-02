@@ -1326,10 +1326,16 @@ img.bottle-l {
   display: grid;
   gap: 16px;
 }
-@media (min-width: 600px) {
-  .product-variant {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+/* Colour, sugar and container as icon radios; a long colour list wraps, so the corners stay modest. */
+.icon-choice {
+  border-radius: var(--r-control);
+}
+.legend-value {
+  font-weight: 400;
+}
+.icon-choice > label {
+  min-width: 44px;
+  padding: 0 12px;
 }
 
 /* A product's photos in its edit dialog, the product photo first. */
