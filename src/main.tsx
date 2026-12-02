@@ -595,6 +595,17 @@ function App() {
     }
   }, [reload])
 
+  // The server says when anyone saves, so every screen at the table updates at once.
+  const userId = state.user?.id
+  useEffect(() => {
+    if (!userId) return
+    const events = new EventSource('/api/events')
+    events.onmessage = () => void reload()
+    // Changes made while the stream was down (a phone asleep) arrive on reconnect.
+    events.onopen = () => void reload()
+    return () => events.close()
+  }, [userId, reload])
+
   useEffect(() => {
     if (typeof history.state?.i !== 'number') history.replaceState({ i: 0 }, '')
     position.current = history.state.i
