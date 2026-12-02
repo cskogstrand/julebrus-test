@@ -47,8 +47,15 @@
   justify-items: start;
   gap: 6px;
 }
-.soda-title .button {
-  margin-top: 4px;
+/* The leader's edit link: a quiet pencil in the title's top corner. */
+.soda-title:has(.soda-edit) {
+  position: relative;
+  padding-right: 44px;
+}
+.soda-edit {
+  position: absolute;
+  top: -4px;
+  right: -8px;
 }
 .soda-when {
   display: flex;

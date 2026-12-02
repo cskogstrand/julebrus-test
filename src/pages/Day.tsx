@@ -634,11 +634,12 @@ function Soda({
           )}
           {p.canManage && (
             <a
-              className="button secondary compact"
+              className="icon-button soda-edit"
               href={links.setup(test.id, 'bruser', entry.date)}
+              aria-label="Rediger brus"
+              title="Rediger brus"
             >
-              <Pencil size={14} aria-hidden="true" />
-              Rediger brus
+              <Pencil size={18} aria-hidden="true" />
             </a>
           )}
         </div>
