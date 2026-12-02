@@ -4,7 +4,7 @@ import { makePhoto, readPhoto } from '../photo'
 import { Bottle, Button, ErrorNote } from '../ui'
 
 // Phones offer the camera in the file picker itself, so only a mouse-driven screen gets the webcam button.
-const webcam = () =>
+export const webcam = () =>
   !window.matchMedia('(pointer: coarse)').matches &&
   typeof navigator.mediaDevices?.getUserMedia === 'function'
 
@@ -21,7 +21,7 @@ export function PhotoCell({
   onCamera,
   onError,
 }: {
-  testId: string
+  testId?: string
   color: string
   container: string
   photoId?: string

@@ -882,6 +882,10 @@ input[type='date'] {
   font-size: var(--t-13);
   font-weight: 700;
 }
+/* A value the form shows but does not change. */
+.field-text {
+  font-weight: 700;
+}
 .field-hint {
   color: var(--ink-2);
   font-size: var(--t-13);
@@ -1293,6 +1297,50 @@ img.bottle-l {
   flex: none;
   width: 14px;
   height: 20px;
+}
+
+.product-variant {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 600px) {
+  .product-variant {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* A product's photos in its edit dialog, the product photo first. */
+.product-photo-list {
+  display: grid;
+  gap: 8px;
+}
+.product-photo-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.product-photo-list span {
+  display: grid;
+}
+.product-photo-list small {
+  color: var(--ink-3);
+}
+/* The webcam preview, in the soda dialogs. */
+.webcam {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.webcam-title {
+  font-weight: 700;
+}
+.webcam video {
+  width: min(100%, 480px);
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+  object-fit: cover;
 }
 
 /* Surfaces */

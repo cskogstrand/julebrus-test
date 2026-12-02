@@ -3,25 +3,38 @@ import type { ClipboardEvent, KeyboardEvent } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  CandyOff,
   ChevronDown,
   CircleAlert,
   ClipboardList,
   CornerDownRight,
   Rows3,
   GripVertical,
-  List,
   Lock,
+  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react'
-import type { Entry, TasteTest } from '../../shared/types'
-import { brandsOf, sameText, splitSodaName, tidy } from '../../shared/products'
+import type { Entry, Product, TasteTest } from '../../shared/types'
+import { brandsOf, productKey, sameText, splitSodaName, tidy } from '../../shared/products'
 import { post } from '../api'
 import { count, dateLabel, longDate } from '../format'
 import { addDays, doorNumber, isSugarFree, links, listed, ribbon } from '../model'
 import type { TestPageProps } from '../model'
-import { Bottle, Button, Dialog, DoorTab, Drop, Field, cls, useRequest } from '../ui'
-import { PhotoCell, Webcam } from './setup-photo'
+import {
+  Bottle,
+  Button,
+  ContainerShape,
+  Dialog,
+  DoorTab,
+  Drop,
+  Field,
+  cls,
+  containerKind,
+  useRequest,
+} from '../ui'
+import { EditProduct, NewSoda } from './product-form'
+import type { ProductValues } from './product-form'
 
 const fieldKeys = ['brand', 'productName', 'date', 'bonus', 'color', 'sugar', 'container'] as const
 type Fields = Pick<Entry, 'date' | 'bonus' | 'color' | 'sugar' | 'container'> & {
@@ -85,7 +98,6 @@ function savedFields(entry: Entry, brands: string[]): Fields {
 }
 
 // Without repeats, whatever their case, in nb order.
-const distinct = (values: string[]) => brandsOf(values.map((brand) => ({ brand })))
 const label = (row: Fields) => tidy(row.brand + ' ' + row.productName)
 const named = (row: Fields) => !!(row.brand.trim() || row.productName.trim())
 const complete = (row: Fields) => !!(row.brand.trim() && row.productName.trim())
@@ -142,38 +154,6 @@ function unsavedCount(draft: Draft) {
 
 const changes = (n: number) => (n === 1 ? '1 ulagret endring' : n + ' ulagrede endringer')
 
-// One of the admin's lists as a select. A soda whose stored value has left the list keeps it as an extra
-// choice until another one is picked.
-export function Choice({
-  list,
-  value,
-  onChange,
-  ...rest
-}: {
-  list: { name: string }[]
-  value: string
-  onChange: (value: string) => void
-  id?: string
-  'aria-label'?: string
-}) {
-  const known = listed(list, value)?.name
-  const unlisted = value && !known ? value + ' (ikke i listen)' : undefined
-  return (
-    <select
-      {...rest}
-      value={known ?? value}
-      title={unlisted}
-      onChange={(event) => onChange(event.currentTarget.value)}
-    >
-      <option value="">Ukjent</option>
-      {list.map(({ name }) => (
-        <option key={name}>{name}</option>
-      ))}
-      {unlisted && <option value={value}>{unlisted}</option>}
-    </select>
-  )
-}
-
 const addChoice = '\u0000add'
 
 // A product variant as one select value: name, colour, sugar and container.
@@ -191,39 +171,30 @@ function variantLabel(key: string) {
   return [v.productName, [v.color || 'ukjent farge', sugar, v.container].filter(Boolean).join(', ')].join(' – ')
 }
 
-// A list to choose from, with a last choice that swaps the list for a text input. The input comes with
-// a button back to the list.
+// A list to choose from. Its last choice, "Ny brus …", opens the form for a soda the lists do not have.
 function Pick({
   id,
-  value,
+  current,
   options,
   empty,
-  add,
-  typing,
   first,
   disabled,
   invalid,
   note,
   label,
-  current,
   labelOf,
   onChange,
-  onTyping,
+  onAdd,
   onKeyDown,
   onPaste,
 }: {
   id: string
-  // The text in the input.
-  value: string
-  // The chosen option, when it is not the text itself.
-  current?: string
+  // The chosen option.
+  current: string
   labelOf?: (option: string) => string
   options: string[]
   // The list's first choice, for no value.
   empty: string
-  // "Nytt merke": the last choice in the list, and the placeholder of the input.
-  add: string
-  typing: boolean
   // The row's first control, where Enter and ?dato= land.
   first?: boolean
   disabled?: boolean
@@ -232,56 +203,27 @@ function Pick({
   note?: string
   label: string
   onChange: (value: string) => void
-  onTyping: (typing: boolean, known?: string) => void
+  onAdd: () => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
   onPaste: (event: ClipboardEvent<HTMLElement>) => void
 }) {
-  const known = options.find((option) => sameText(option, current ?? value))
-  const shared = {
-    id,
-    disabled,
-    'aria-label': label,
-    'aria-invalid': invalid || undefined,
-    'aria-describedby': (invalid && note) || undefined,
-    'data-name': first || undefined,
-    'data-product': first ? undefined : true,
-    onKeyDown,
-    onPaste,
-  }
-  if (!disabled && (typing || (value && !known) || !options.length))
-    return (
-      <div className="pick">
-        <input
-          {...shared}
-          value={value}
-          maxLength={80}
-          autoComplete="off"
-          enterKeyHint="next"
-          placeholder={add}
-          onChange={(event) => onChange(event.currentTarget.value)}
-        />
-        {options.length > 0 && (
-          <button
-            type="button"
-            className="row-action"
-            aria-label={'Velg fra listen: ' + label}
-            title="Velg fra listen"
-            onClick={() => onTyping(false, known)}
-          >
-            <List size={16} aria-hidden="true" />
-            <span>Velg fra listen</span>
-          </button>
-        )}
-      </div>
-    )
+  const known = options.find((option) => sameText(option, current))
   return (
     <div className="pick">
       <select
-        {...shared}
+        id={id}
+        disabled={disabled}
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        aria-describedby={(invalid && note) || undefined}
+        data-name={first || undefined}
+        data-product={first ? undefined : true}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
         value={known ?? ''}
         onChange={(event) => {
           const choice = event.currentTarget.value
-          if (choice === addChoice) onTyping(true)
+          if (choice === addChoice) onAdd()
           else onChange(choice)
         }}
       >
@@ -291,7 +233,7 @@ function Pick({
             {labelOf ? labelOf(option) : option}
           </option>
         ))}
-        {!disabled && <option value={addChoice}>{add} …</option>}
+        {!disabled && <option value={addChoice}>Ny brus …</option>}
       </select>
     </div>
   )
@@ -376,7 +318,6 @@ export function Sodas({
   onUnsaved: (count: number) => void
 }) {
   const { test, guardLeave } = p
-  const { colors, sugars, containers } = p.state.options
   const products = p.state.products
   const brands = brandsOf(products)
   // How many sodas in the calendars use each product.
@@ -392,10 +333,17 @@ export function Sodas({
   const [message, setMessage] = useState('')
   const [pasting, setPasting] = useState(false)
   const [discarding, setDiscarding] = useState(false)
-  const [camera, setCamera] = useState<string | null>(null)
+  // An admin's edit of a soda's product, for every calendar.
+  // `key` is an unsaved row that follows the product's new values.
+  const [editing, setEditing] = useState<{ product: Product; key?: string } | null>(null)
+  const isAdmin = p.state.user?.role === 'admin'
   const [drag, setDrag] = useState<{ from: string; over?: string } | null>(null)
-  // Brand and name controls showing the text input instead of the list, as "<row key>:brand" or ":name".
-  const [typing, setTyping] = useState<ReadonlySet<string>>(new Set())
+  // The new soda's form, for a row or an empty date.
+  const [adding, setAdding] = useState<{
+    date: string
+    key?: string
+    brand: string
+  } | null>(null)
   // Set by a save that was stopped by rows with only a brand or only a name.
   const [checked, setChecked] = useState(false)
   const request = useRequest()
@@ -489,24 +437,12 @@ export function Sodas({
     container: '',
   })
 
-  // The brands, and a brand's names, from the catalog and the other rows of the table.
-  const others = (key?: string) => rows.filter((row) => row.key !== key)
-  const brandOptions = (key?: string) =>
-    brandsOf([...products, ...others(key).filter((row) => row.brand.trim())])
-  const nameOptions = (brand: string, key?: string) =>
-    distinct(
-      [...products, ...others(key).map((row) => ({ brand: row.brand, name: row.productName }))]
-        .filter((item) => item.name.trim() && sameText(item.brand, brand))
-        .map((item) => item.name),
-    )
+  // The brands of the catalog and the table, so a select can always show its row's brand.
+  const brandOptions = brandsOf([...products, ...rows.filter((row) => row.brand.trim())])
 
-  // Every variant of the brand's names, the row's own included, so the select can always show it.
+  // Every variant of the brand's names in the catalog and the table.
   function variantOptions(row: Row) {
-    const items = [
-      ...products.map((item) => ({ ...item, productName: item.name })),
-      ...others(row.key),
-      row,
-    ]
+    const items = [...products.map((item) => ({ ...item, productName: item.name })), ...rows]
     const seen = new Map<string, string>()
     for (const item of items) {
       if (!item.productName.trim() || !sameText(item.brand, row.brand)) continue
@@ -532,34 +468,30 @@ export function Sodas({
       edit((list) => [...list, created])
       return
     }
-    const next = { ...row, ...patch }
-    // A name picked from the old brand's list does not belong to the new brand.
-    if (
-      patch.brand !== undefined &&
-      nameOptions(row.brand, row.key).some((name) => sameText(name, row.productName)) &&
-      !nameOptions(patch.brand, row.key).some((name) => sameText(name, row.productName))
-    )
-      next.productName = ''
+    // Name, colour, sugar and container belong to the brand's product, so a new brand starts without them.
+    const next =
+      patch.brand !== undefined && !sameText(patch.brand, row.brand)
+        ? {
+            ...row,
+            productName: '',
+            color: '',
+            sugar: '',
+            container: '',
+            ...patch,
+          }
+        : { ...row, ...patch }
     // An unsaved soda with nothing left in it is an empty date again.
-    const blank =
-      !named(next) &&
-      !row.id &&
-      !row.bonus &&
-      !row.color &&
-      !row.sugar &&
-      !row.container &&
-      !row.photo
+    const blank = !named(next) && !row.id && !row.bonus && !row.photo
     if (blank) edit((list) => list.filter((other) => other.key !== row.key))
     else update(row.key, prefill(next))
   }
 
-  function type(key: string, on: boolean) {
-    setTyping((current) => {
-      const next = new Set(current)
-      if (on) next.add(key)
-      else next.delete(key)
-      return next
-    })
+  function add({ name, ...values }: ProductValues, photo?: string) {
+    if (!adding) return
+    const fields = { ...values, productName: name, ...(photo && { photo }) }
+    if (adding.key) update(adding.key, fields)
+    else edit((list) => [...list, { ...newRow(adding.date), ...fields }])
+    setAdding(null)
   }
 
   // Puts one soda per line on `at` (when given) and then on the free dates that follow.
@@ -696,7 +628,6 @@ export function Sodas({
 
   function remove(row: Row, door: number) {
     edit((list) => list.filter((other) => other.key !== row.key))
-    if (camera === row.key) setCamera(null)
     setMessage(`${label(row) || (row.bonus ? 'Bonusbrusen' : 'Brusen')} fjernet fra luke ${door}.`)
     focusNext.current = [`tr[data-date="${row.date}"] [data-name]`, `tr[data-date="${row.date}"] .sum`]
   }
@@ -704,8 +635,6 @@ export function Sodas({
   function discard() {
     setDraft(noDraft)
     setMessage('')
-    setCamera(null)
-    setTyping(new Set())
     setChecked(false)
     setDiscarding(false)
     request.setError('')
@@ -762,8 +691,6 @@ export function Sodas({
       }
       await p.reload()
       setDraft({ ...noDraft, photos })
-      setCamera(null)
-      setTyping(new Set())
       setMessage('')
       if (failed.length)
         throw new Error(
@@ -785,6 +712,14 @@ export function Sodas({
     const half = checked && !!row && named(row) && !complete(row)
     const where = `luke ${slot.door}, ${when(slot.date)}`
     const about = name ? `${name}, ${where}` : where
+    const chosen = !!row?.productName.trim()
+    // The catalog product with the row's values, also for a variant that is picked but not saved yet.
+    const product =
+      row && chosen
+        ? products.find(
+            (item) => productKey(item) === productKey({ ...row, name: row.productName }),
+          )
+        : undefined
     const id = uid + (row && bonus ? row.key : slot.date)
     const key = openKey(slot, row, bonus)
     const isOpen = open.has(key)
@@ -938,8 +873,8 @@ export function Sodas({
               <Pick
                 id={id}
                 first
-                value={row?.brand ?? ''}
-                options={brandOptions(row?.key)}
+                current={row?.brand ?? ''}
+                options={brandOptions}
                 empty={
                   row?.id && !named(row)
                     ? fixed
@@ -947,123 +882,103 @@ export function Sodas({
                       : 'Fjernes når du lagrer'
                     : 'Velg merke'
                 }
-                add="Nytt merke"
-                typing={!!row && typing.has(row.key + ':brand')}
-                invalid={
-                  (fixed && !!row && !named(row)) ||
-                  (half && !row.brand.trim())
-                }
+                invalid={(fixed && !!row && !named(row)) || (half && !row.brand.trim())}
                 note={half ? id + 'e' : undefined}
                 label={`Merke for ${bonus ? 'bonusbrus' : 'brus'} i ${where}`}
                 onChange={(brand) => rename(slot.date, row, { brand })}
-                onTyping={(on, known) => {
-                  let key = row?.key
-                  if (!row && on) {
-                    const created = newRow(slot.date)
-                    edit((list) => [...list, created])
-                    key = created.key
-                  }
-                  if (!key) return
-                  type(key + ':brand', on)
-                  if (!on && row) rename(slot.date, row, { brand: known ?? '' })
-                  focusNext.current = [`${place(slot, row, bonus)}[data-name]`]
-                }}
+                onAdd={() => setAdding({ date: slot.date, key: row?.key, brand: '' })}
                 onKeyDown={(event) => nextName(event, slot.date)}
                 onPaste={(event) => paste(event, slot.date, row)}
               />
               <Pick
                 id={id + 'n'}
-                value={row?.productName ?? ''}
-                current={row && variantKey(row)}
+                current={row ? variantKey(row) : ''}
                 labelOf={variantLabel}
                 options={row ? variantOptions(row) : []}
                 disabled={!row?.brand.trim()}
                 empty={row?.brand.trim() ? 'Velg navn' : 'Velg merke først'}
-                add="Nytt navn"
-                typing={!!row && typing.has(row.key + ':name')}
                 invalid={half && !row.productName.trim()}
                 note={half ? id + 'e' : undefined}
                 label={`Navn på ${bonus ? 'bonusbrus' : 'brus'} i ${where}`}
-                // A variant from the list, or the text typed in the input.
-                onChange={(choice) =>
-                  rename(
-                    slot.date,
-                    row,
-                    choice.includes(sep) ? variantOf(choice) : { productName: choice },
-                  )
+                onChange={(choice) => rename(slot.date, row, variantOf(choice))}
+                onAdd={() =>
+                  setAdding({
+                    date: slot.date,
+                    key: row?.key,
+                    brand: row?.brand ?? '',
+                  })
                 }
-                onTyping={(on, known) => {
-                  if (!row) return
-                  type(row.key + ':name', on)
-                  if (!on) rename(slot.date, row, { productName: known ? variantOf(known).productName : '' })
-                  focusNext.current = [`${place(slot, row, bonus)}[data-product]`]
-                }}
                 onKeyDown={(event) => nextName(event, slot.date)}
                 onPaste={(event) => paste(event, slot.date, row)}
               />
               {half && (
                 <p className="field-error" id={id + 'e'}>
                   <CircleAlert size={14} aria-hidden="true" />
-                  {row.brand.trim() ? 'Velg eller skriv inn navnet.' : 'Velg eller skriv inn merket.'}
+                  {row.brand.trim() ? 'Velg navnet.' : 'Velg merket.'}
                 </p>
               )}
             </div>
           </td>
           {row ? (
             <>
+              {/* Colour, sugar and container come with the product, so they show once a name is chosen. An
+                  admin changes them with Rediger. */}
               <td className="c-color detail">
-                <label className="cell-label" htmlFor={id + 'c'}>
-                  Farge
-                </label>
-                <div className="color-pick" data-ribbon={ribbon(row.color)}>
-                  <Drop />
-                  <Choice
-                    id={id + 'c'}
-                    list={colors}
-                    value={row.color}
-                    aria-label={`Farge på ${about}`}
-                    onChange={(color) => update(row.key, { color })}
-                  />
-                </div>
+                {chosen && (
+                  <>
+                    <span className="cell-label">Farge</span>
+                    <span className="soda-fact" data-ribbon={ribbon(row.color)}>
+                      <Drop />
+                      {row.color || 'Ukjent'}
+                    </span>
+                  </>
+                )}
               </td>
               <td className="c-sugar detail">
-                <label className="cell-label" htmlFor={id + 's'}>
-                  Sukker
-                </label>
-                <Choice
-                  id={id + 's'}
-                  list={sugars}
-                  value={row.sugar}
-                  aria-label={`Sukker i ${about}`}
-                  onChange={(sugar) => update(row.key, { sugar })}
-                />
+                {chosen && (
+                  <>
+                    <span className="cell-label">Sukker</span>
+                    <span className="soda-fact">
+                      {isSugarFree(row.sugar) && <CandyOff aria-hidden="true" />}
+                      {row.sugar || 'Ukjent'}
+                    </span>
+                  </>
+                )}
               </td>
               <td className="c-container detail">
-                <label className="cell-label" htmlFor={id + 'e'}>
-                  Emballasje
-                </label>
-                <Choice
-                  id={id + 'e'}
-                  list={containers}
-                  value={row.container}
-                  aria-label={`Emballasje for ${about}`}
-                  onChange={(container) => update(row.key, { container })}
-                />
+                {chosen && (
+                  <>
+                    <span className="cell-label">Emballasje</span>
+                    <span className="soda-fact">
+                      {row.container && (
+                        <svg viewBox="0 0 30 56" fill="currentColor" aria-hidden="true">
+                          <ContainerShape kind={containerKind(row.container)} />
+                        </svg>
+                      )}
+                      {row.container || 'Ukjent'}
+                    </span>
+                  </>
+                )}
               </td>
               <td className="c-photo detail">
                 <span className="cell-label">Bilde</span>
-                <PhotoCell
-                  testId={test.id}
-                  color={row.color}
-                  container={row.container}
-                  photoId={row.photoId}
-                  productId={row.productId}
-                  photo={row.photo}
-                  about={about}
-                  onPhoto={(photo) => update(row.key, { photo })}
-                  onCamera={() => setCamera(row.key)}
-                  onError={(text) => p.notify(text, true)}
-                />
+                {row.photo ? (
+                  <img className="bottle bottle-s" src={row.photo} alt="" />
+                ) : (
+                  <Bottle
+                    entry={{
+                      color: row.color,
+                      container: row.container,
+                      // The picked product's photos before the row is saved. The door's own photo
+                      // belongs to the product it was saved with.
+                      productId: product?.id ?? row.productId,
+                      photoId: (product?.id ?? row.productId) === row.productId ? row.photoId : undefined,
+                    }}
+                    testId={test.id}
+                    size="s"
+                    zoom
+                  />
+                )}
               </td>
               <td className="c-scores detail">
                 <span className="cell-label">Vurderinger</span>
@@ -1119,6 +1034,18 @@ export function Sodas({
                       </span>
                     </button>
                   )}
+                  {isAdmin && product && (
+                    <button
+                      type="button"
+                      className="row-action"
+                      aria-label={`Rediger brus: ${about}`}
+                      title="Rediger brusen i alle kalendere"
+                      onClick={() => setEditing({ product, key: row.id ? undefined : row.key })}
+                    >
+                      <Pencil size={16} aria-hidden="true" />
+                      <span>Rediger</span>
+                    </button>
+                  )}
                   {!fixed && (
                     <button
                       type="button"
@@ -1138,20 +1065,6 @@ export function Sodas({
             <td className="c-rest" colSpan={6} />
           )}
         </tr>
-        {row && camera === row.key && (
-          <tr className="camera-row">
-            <td colSpan={8}>
-              <Webcam
-                about={about}
-                onPhoto={(photo) => {
-                  update(row.key, { photo })
-                  setCamera(null)
-                }}
-                onClose={() => setCamera(null)}
-              />
-            </td>
-          </tr>
-        )}
       </Fragment>
     )
   }
@@ -1174,7 +1087,7 @@ export function Sodas({
           <p className="muted">
             {filled || bonusCount
               ? `${filled} av ${count(slots.length, 'luke', 'luker')} har brus${bonusCount ? ', pluss ' + count(bonusCount, 'bonusbrus', 'bonusbruser') : ''}. Ingenting lagres før du trykker «Lagre endringer».`
-              : 'Velg merke og navn nedover, eller lim inn en liste, også rett fra et regneark med kolonnene Merke, Navn, Farge, Sukker og Emballasje. Farge, emballasje og bilde kan du legge til etterpå.'}
+              : 'Velg merke og navn nedover, eller lim inn en liste, også rett fra et regneark med kolonnene Merke, Navn, Farge, Sukker og Emballasje. En brus som ikke står i listene, legger du til med «Ny brus …», også med bilde.'}
           </p>
           )}
         </div>
@@ -1210,7 +1123,7 @@ export function Sodas({
       {rows.some(locked) && (
         <p className="lock-legend">
           <Lock size={14} aria-hidden="true" />
-          Bruser som har fått poeng, er låst til datoen. Navn, detaljer og bilde kan fortsatt
+          Bruser som har fått poeng, er låst til datoen. Merke og navn kan fortsatt
           endres.
         </p>
       )}
@@ -1263,6 +1176,25 @@ export function Sodas({
           </Button>
         </div>
       </div>
+      {adding && (
+        <NewSoda
+          brand={adding.brand}
+          options={p.state.options}
+          brands={brandOptions}
+          onAdd={add}
+          onClose={() => setAdding(null)}
+        />
+      )}
+      {editing && (
+        <EditProduct
+          p={p}
+          product={editing.product}
+          onSaved={({ name, ...values }) =>
+            editing.key && update(editing.key, { ...values, productName: name })
+          }
+          onClose={() => setEditing(null)}
+        />
+      )}
       {discarding && (
         <Dialog title="Forkaste endringene?" onClose={() => setDiscarding(false)}>
           <p>
