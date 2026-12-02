@@ -14,6 +14,7 @@ export function PhotoCell({
   color,
   container,
   photoId,
+  productId,
   photo,
   about,
   onPhoto,
@@ -24,6 +25,7 @@ export function PhotoCell({
   color: string
   container: string
   photoId?: string
+  productId?: string
   photo?: string | null
   // What the photo belongs to, for the button labels: "luke 5, Coop Julebrus".
   about: string
@@ -57,7 +59,7 @@ export function PhotoCell({
         <img className="bottle" src={photo} alt="" />
       ) : (
         <Bottle
-          entry={{ color, container, photoId: photo === null ? undefined : photoId }}
+          entry={{ color, container, productId, photoId: photo === null ? undefined : photoId }}
           testId={testId}
         />
       )}

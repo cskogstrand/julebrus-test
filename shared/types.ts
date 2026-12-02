@@ -24,6 +24,7 @@ export interface Entry {
   color: string
   sugar: string
   container: string
+  // One of its product's photos, shown before the product photo.
   photoId?: string
   // A linked entry: name is "<brand> <productName>", and name, brand, productName, color, sugar and
   // container are a copy of the product, refreshed on every read.
@@ -42,8 +43,17 @@ export interface Product {
   color: string
   sugar: string
   container: string
-  // The soda's photo, shown in every calendar it is in. Not part of what makes it unique.
-  photoId?: string
+  // The photos the viewer may see, newest first: the first is the product photo. Only in AppState.
+  photos?: ProductPhoto[]
+}
+
+// A photo of a product. `date` orders them: a soda's date, or the day the photo was added on the
+// product. testId and entryId name the soda it came from.
+export interface ProductPhoto {
+  id: string
+  date: string
+  testId?: string
+  entryId?: string
 }
 
 export interface Score {

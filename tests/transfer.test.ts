@@ -143,7 +143,7 @@ test('ugyldige relasjoner, struktur, poeng og duplikater avvises uten delvis imp
   const tasting = (copy: Copy) => copy.tests.find(({ test }) => test.id === testId)!.test
   const invalid: ((copy: Copy) => void)[] = [
     (b) => {
-      Object.assign(b, { version: 3 })
+      Object.assign(b, { version: 4 })
     },
     (b) => {
       Object.assign(b.users[0], { passwordHash: 'unwanted' })

@@ -19,7 +19,7 @@ I en test med skjulte luker (`reveal` er `hidden`, eller `peek` for nøkler med 
 | `/api/v1/tests/{id}/leaderboard` | `leaderboard` og `winners`. Begge er lister med `entryId`, `name`, `rank`, `average` og `count` (antall vurderinger). Alle på delt førsteplass er med i `winners`. Begge lister er tomme før første vurdering. |
 | `/api/v1/tests/{id}/calendar.ics` | Ikke JSON, men en iCalendar-feed (`text/calendar`). Hver brus er en heldagshendelse med brusens `id` som `UID`. Bonusbruser har «(bonus)» etter navnet, og skjulte kommende bruser heter «Skjult brus». Bruser med vurderinger har snitt, antall vurderinger og plassering i beskrivelsen. |
 | `/api/v1/tests/{id}/today` | `date` (i dag, norsk tid), `photo` (om dagens brus har bilde) og `entries` med dagens bruser, hovedbrusen først og bonusbruser etter. Hver brus har feltene fra `calendar`, pluss `average`, `count` og `rank` fra resultatlisten. `average` og `rank` er `null` før første vurdering. |
-| `/api/v1/tests/{id}/today.jpg` | Ikke JSON, men bildet av dagens brus (`image/jpeg`). Hovedbrusens bilde brukes først, ellers bildet til første bonusbrus som har et. Svarer 404 når ingen av dagens bruser har bilde. |
+| `/api/v1/tests/{id}/today.jpg` | Ikke JSON, men bildet av dagens brus (`image/jpeg`). Hovedbrusens bilde brukes først, ellers bildet til første bonusbrus som har et. En brus uten eget bilde bruker produktbildet. Svarer 404 når ingen av dagens bruser har bilde. |
 
 For å finne test-ID-en kan du sette nøkkelen i skallvariabelen `JULEBRUS_TOKEN` og hente listen.
 

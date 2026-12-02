@@ -33,6 +33,7 @@ import {
   progress,
   ribbonCss,
   setAvatars,
+  setPhotoState,
   setSodaOptions,
   testStatus,
   viewerParticipant,
@@ -525,6 +526,7 @@ function App() {
       identity.current = userId
       applySodaOptions(json.options)
       setAvatars(json.users)
+      setPhotoState(json)
       setState(json)
       setReady(true)
       setError('')

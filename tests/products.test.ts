@@ -151,28 +151,29 @@ test('brusene kobles til produkter som finnes fra før eller opprettes, også i 
     await leader.ok(path + '/calendar', { entries: rows })
     state = await leader.state()
     const entries = state.tests[0].entries
-    assert.equal(state.products.length, 2)
+    assert.equal(state.products.length, 3)
     const can = state.products.find((p) => p.container === 'Aluboks')!
+    // A row without a brand has its name split, and gets a product too.
+    const typed = state.products.find((p) => p.brand === 'Fritekst')!
     assert.deepEqual(
       entries.map((e) => e.productId),
-      [product.id, product.id, can.id, product.id, undefined],
+      [product.id, product.id, can.id, product.id, typed.id],
     )
-    assert.equal(entries[4].name, 'Fritekst')
-    assert.equal(entries[4].brand, undefined)
+    assert.equal(entries[4].name, 'Fritekst Julebrus')
 
     // A new colour points the soda to another product and leaves the old one as it is.
     await leader.ok(path + '/entries', { ...ringnes, id: first.id, date: day(1), color: 'Rød' })
     state = await leader.state()
-    assert.equal(state.products.length, 3)
+    assert.equal(state.products.length, 4)
     const red = state.products.find((p) => p.color === 'Rød')!
     assert.equal(state.tests[0].entries[0].productId, red.id)
     assert.ok(state.products.some((p) => p.id === product.id))
-    // A row without a brand unlinks it again.
+    // A row without a brand is split into brand and name, in the case it was typed.
     await leader.ok(path + '/entries', { id: first.id, name: 'Egen brus', date: day(1) })
     state = await leader.state()
     assert.deepEqual(
-      [state.tests[0].entries[0].name, state.tests[0].entries[0].productId],
-      ['Egen brus', undefined],
+      [state.tests[0].entries[0].name, state.tests[0].entries[0].brand],
+      ['Egen brus', 'Egen'],
     )
 
     assert.equal((await leader.send(path + '/entries', { brand: 'X', date: day(6) })).status, 400)
@@ -195,7 +196,7 @@ test('brusene kobles til produkter som finnes fra før eller opprettes, også i 
       )
       assert.equal((await who.send('/admin/brands', { from: 'Ringnes', to: 'X' })).status, status)
     }
-    assert.ok((await admin.state()).products.length === 3)
+    assert.ok((await admin.state()).products.length === 5)
   } finally {
     await stop()
   }
@@ -478,7 +479,7 @@ test('eksport tar med produktene, og import kobler både nye og gamle filer', as
   assert.deepEqual(new Set(products.map((p) => p.id)), new Set([...used].filter(Boolean)))
   const advent = backup.tests.find(({ source }) => source === null)!.test
   assert.equal(advent.entries[0].name, 'Nidar Bryggeri Julebrus')
-  assert.equal(advent.entries[1].productId, undefined)
+  assert.equal(advent.entries[1].brand, 'Hansa')
 
   const actor = { id: 'lokal', name: 'Lokal', firstName: 'Lokal', lastName: '', username: 'lokal', role: 'admin' as const }
   const addAdmin = (db: ReturnType<typeof openStore>) =>
@@ -558,7 +559,7 @@ test('eksport tar med produktene, og import kobler både nye og gamle filer', as
     const copy = exportDatabase(db).tests.find(({ test }) => test.id === 'kopi')!.test
     const nidar = products.find((p: Product) => p.brand === 'Nidar Bryggeri')!
     assert.equal(copy.entries[0].productId, nidar.id)
-    assert.equal(copy.entries[1].productId, undefined)
+    assert.equal(copy.entries[1].brand, 'Hansa')
   } finally {
     db.close()
   }
