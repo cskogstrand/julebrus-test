@@ -549,6 +549,7 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--surface-2);
+  color: var(--ink);
   font-size: var(--t-14);
   font-style: normal;
   font-weight: 700;
