@@ -214,12 +214,21 @@
 }
 .ppl-log li {
   display: grid;
+  grid-template-columns: 32px 1fr;
+  column-gap: 10px;
+  align-items: center;
   padding-block: 8px;
   font-size: var(--t-14);
   line-height: 1.4;
 }
 .ppl-log li + li {
   border-top: 1px solid var(--line);
+}
+.ppl-log li > .avatar {
+  grid-row: span 2;
+}
+.ppl-log li > :not(.avatar) {
+  grid-column: 2;
 }
 .ppl-log time {
   color: var(--ink-2);
