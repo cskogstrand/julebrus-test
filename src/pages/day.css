@@ -596,7 +596,9 @@
   }
 }
 
+/* Its own row under the photo and name, so a tall prompt doesn't push the photo off the name. */
 .quick-color {
+  grid-column: 1 / -1;
   display: grid;
   gap: 6px;
   max-width: 320px;
