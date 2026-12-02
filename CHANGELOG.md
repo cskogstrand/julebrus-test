@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.14
+
+<!-- release-source: 938b2470d2f8e6c2aa6342c97e528591a789c5f7 -->
+
+- feat(day): lead the back link to the page a door was opened from
+- feat(results): fit per-participant table and sort on phones
+- feat(day): fill missing soda facts and edit sodas in place
+- fix(day): widen colour prompt and line up table values
+- build: retry npm ci on stalled registry connections
+
 ## 0.2.13
 
 <!-- release-source: 039556f4e5196405f24547c446e123005f6132aa -->
