@@ -47,7 +47,7 @@
     align-items: center;
   }
   .res-summary ul {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .res-summary li {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -250,10 +250,10 @@
   }
 
   /* Standings rows: rank over door, then the portrait, in a 96px block on the left (32 + 10 + 44 + 10).
-     The name and the three criteria start at the same edge after it. */
+     The name and the four criteria start at the same edge after it. */
   .res-standings.table tbody tr {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 7.5rem));
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
     gap: 4px 10px;
     min-height: 78px;
     padding-left: 108px;
@@ -366,7 +366,7 @@
   }
 }
 @container (max-width: 325px) {
-  /* Too narrow for three columns beside the portrait: the criteria take the full row under it. */
+  /* Too narrow for four columns beside the portrait: the criteria take the full row under it. */
   .res-standings.table tbody tr {
     padding-left: 12px;
   }

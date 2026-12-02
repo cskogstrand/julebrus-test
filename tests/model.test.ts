@@ -16,6 +16,7 @@ import {
   progress,
   ranking,
   ribbon,
+  scoreAverage,
   ribbonColors,
   ribbonCss,
   setAvatars,
@@ -296,4 +297,10 @@ test("navneplate", () => {
     "Ringnes",
     "Julebrus",
   ]);
+});
+
+test("lukt teller som fjerde kriterium, og eldre poeng uten lukt snittes over tre", () => {
+  const base = { taste: 6, texture: 6, christmas: 6 };
+  assert.equal(scoreAverage(base), 6);
+  assert.equal(scoreAverage({ ...base, smell: 10 }), 7);
 });

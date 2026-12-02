@@ -36,7 +36,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 - Kjøres som Home Assistant-app på AMD64 og ARM64, eller frittstående med Node.js. Deltakerne på samme nett åpner `http://<HA-vert>:3000` på mobilen.
 - Bruken skjer rundt et bord om kvelden, med mobiler i hånda og én telefon som av og til sendes rundt. Desktop brukes til å sammenligne resultater.
 - En test har en periode, en kalender med ordinære bruser og bonusbruser, og egne deltakere.
-- Poeng gis for smak, konsistens og julescore fra 0 til 10, med halve poeng.
+- Poeng gis for lukt, smak, konsistens og julescore fra 0 til 10, med halve poeng. Lukt kom til i 2026; eldre vurderinger uten lukt snittes over de tre andre.
 - Home Assistant leser data gjennom et autentisert lese-API med API-nøkler: REST-sensorer, smaksplanen som kalender og dagens brus med bilde.
 
 ## Capabilities and Constraints

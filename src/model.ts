@@ -11,7 +11,7 @@ import type {
 import { osloToday } from "../shared/date.ts";
 import { defaultSodaOptions } from "../shared/options.ts";
 import { avatarUrl } from "../shared/photo.ts";
-import { standings } from "../shared/ranking.ts";
+import { scoreAverage, standings } from "../shared/ranking.ts";
 
 // ---- Routes ----
 
@@ -478,9 +478,7 @@ export function visibleEntries(
 
 // ---- Scores ----
 
-export const scoreAverage = (
-  score: Pick<Score, "taste" | "texture" | "christmas">,
-) => (score.taste + score.texture + score.christmas) / 3;
+export { scoreAverage };
 
 export function average(scores: Score[]) {
   return scores.length

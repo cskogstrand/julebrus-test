@@ -14,12 +14,16 @@ export const points = (n: number) =>
   n.toLocaleString('nb-NO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 export const count = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one : many)
 export const criteria = [
+  ['smell', 'Lukt'],
   ['taste', 'Smak'],
   ['texture', 'Konsistens'],
   ['christmas', 'Julescore'],
 ] as const
-export function mean(scores: Score[], key: 'taste' | 'texture' | 'christmas') {
-  return scores.length ? scores.reduce((sum, row) => sum + row[key], 0) / scores.length : null
+export type Criterion = (typeof criteria)[number][0]
+// Over the scores that have the criterion: older scores have no smell.
+export function mean(scores: Score[], key: Criterion) {
+  const values = scores.flatMap((row) => row[key] ?? [])
+  return values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : null
 }
 // "1.–24. desember", with the year when asked for or when it is not this year.
 export function periodLabel(test: Pick<TasteTest, 'startDate' | 'endDate'>, year = false) {
