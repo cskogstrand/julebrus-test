@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.12
+
+<!-- release-source: bd8c3cbb8b5d7e515560b55d1f6f970d35fa7116 -->
+
+- feat(setup): pick soda facts with icons
+- feat(setup): use soda fact icons in the soda list
+- feat(ui): put soda fact icons under the photo
+- feat(ui): show sugar as icon-only soda fact
+- feat(calendar): add icons to door counters
+
 ## 0.2.11
 
 <!-- release-source: c55c27065d6dbe398ace7a5d5bcc1866343ed0f4 -->
