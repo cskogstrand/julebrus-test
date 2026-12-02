@@ -55,7 +55,7 @@ function storeArchive(db: DatabaseSync, actor: User | null) {
     for (const { scores, ...fields } of archive.entries) {
       const entryId = randomUUID()
       const entry = { ...fields, id: entryId }
-      linkUnlinked(db, entry, 'workbook-2025', brands)
+      linkUnlinked(db, test.id, entry, 'workbook-2025', brands)
       test.entries.push(entry)
       for (const { participant, ...score } of scores) {
         const person = test.participants.find((p) => p.name === participant)

@@ -44,7 +44,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 - En konto knytter egne vurderinger sammen over flere tester. En gjest kan delta med navn alene.
 - Kalenderen med nummererte luker er forsiden i hver test, og dagens luke skal være lett å finne. Kommende luker er lukket for deltakerne.
 - Det som gjelder alle tester (kalenderlisten, konto og administrasjon) holdes adskilt fra det som hører til én test (kalender, resultater, deltakere og oppsett).
-- Bruser kan ha brukerens eget bilde.
+- Bruser kan ha brukerens eget bilde. Bildet følger produktet, så samme brus har samme bilde i alle kalendere.
 - Lese-API-et og datamodellen må forbli kompatible med eksisterende Home Assistant-oppsett.
 - Grensesnittet er på norsk bokmål.
 

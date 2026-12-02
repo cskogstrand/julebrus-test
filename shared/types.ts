@@ -42,6 +42,8 @@ export interface Product {
   color: string
   sugar: string
   container: string
+  // The soda's photo, shown in every calendar it is in. Not part of what makes it unique.
+  photoId?: string
 }
 
 export interface Score {

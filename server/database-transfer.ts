@@ -10,10 +10,12 @@ import {
   field,
   findOrCreateProduct,
   linkEntry,
+  placePhoto,
   requireValue,
   revealField,
   storedTest,
   storePhoto,
+  testPhoto,
   transaction,
   unlinkEntry,
 } from './store.ts'
@@ -327,17 +329,21 @@ function storeTests(
       '2025-arkivet finnes allerede med en annen ID. Importen ble avbrutt.',
     )
     test.ownerId ??= actorId
+    // The photos go in first, so linking can hand them to the products.
+    insert.run(test.id, source, '{}')
+    for (const photo of photos) storePhoto(db, test.id, photo.id, photo.bytes)
     for (const entry of test.entries) {
       const product = entry.productId ? products.get(entry.productId) : undefined
       const unknown = !!entry.productId && !product
+      const photoId = entry.photoId
       unlinkEntry(entry)
       if (product) {
         const { id: fileId, ...values } = product
         linkEntry(entry, findOrCreateProduct(db, values, fileId))
-      } else if (unknown || !products.size) linkUnlinked(db, entry, source, brands)
+        placePhoto(db, test.id, entry, photoId)
+      } else if (unknown || !products.size) linkUnlinked(db, test.id, entry, source, brands)
     }
-    insert.run(test.id, source, JSON.stringify(test))
-    for (const photo of photos) storePhoto(db, test.id, photo.id, photo.bytes)
+    db.prepare('UPDATE tests SET document = ? WHERE id = ?').run(JSON.stringify(test), test.id)
     importedTests++
   }
   return { importedTests, skippedTests: tests.length - importedTests }
@@ -364,16 +370,18 @@ export function exportDatabase(db: DatabaseSync): DatabaseExport {
         test: storedTest(row.document, products),
       }))
     const referenced = new Set<string>()
-    const getPhotos = db.prepare('SELECT id, jpeg FROM photos WHERE testId=?')
     for (const item of tests) {
       const test = item.test
-      const photos = getPhotos.all(test.id)
-      if (photos.length) {
+      // Every photo the test shows, product photos included, so the file stands on its own.
+      const ids = new Set(
+        [test, ...test.entries].flatMap((item) => (item.photoId ? [item.photoId] : [])),
+      )
+      if (ids.size) {
         item.photos = Object.fromEntries(
-          photos.map(({ id, jpeg }) => [
-            id,
-            jpegPrefix + Buffer.from(jpeg as Uint8Array).toString('base64'),
-          ]),
+          [...ids].flatMap((id) => {
+            const jpeg = testPhoto(db, test, id)
+            return jpeg ? [[id, jpegPrefix + Buffer.from(jpeg).toString('base64')]] : []
+          }),
         )
       }
       if (test.ownerId) referenced.add(test.ownerId)
@@ -395,6 +403,7 @@ export function exportDatabase(db: DatabaseSync): DatabaseExport {
       users,
       products: [...products.values()]
         .filter((product) => used.has(product.id))
+        .map(({ photoId, ...product }) => product)
         .sort((a, b) => a.id.localeCompare(b.id)),
       tests,
     }
