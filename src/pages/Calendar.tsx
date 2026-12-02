@@ -26,6 +26,7 @@ import {
   SodaTitle,
   cls,
 } from '../ui'
+import { EditSoda } from './product-form'
 import { Finale } from './Finale'
 import './calendar.css'
 
@@ -470,6 +471,7 @@ export default function Calendar(p: TestPageProps) {
             <SodaMeta entry={main} />
           </div>
           <div className="today-title">
+            {manage && <EditSoda p={p} entry={main} testId={test.id} />}
             <h2 id="today-title">
               <a href={links.day(test.id, today)}>
                 <SodaTitle soda={main} stack />

@@ -1558,6 +1558,16 @@ body:has(dialog[open]) {
 .dialog-head .icon-button {
   margin: -6px -8px -6px 0;
 }
+/* A long dialog's buttons stay in view at its bottom edge while the fields scroll. */
+.dialog-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 -20px -20px;
+  padding: 12px 20px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
 
 /* Search */
 .search-field {
@@ -1750,6 +1760,10 @@ body:has(dialog[open]) {
   .dialog-body {
     padding: 20px 24px 24px;
   }
+  .dialog-actions {
+    margin: 0 -24px -24px;
+    padding: 12px 24px 24px;
+  }
   .brand {
     justify-content: flex-start;
     margin-right: 16px;
@@ -1841,4 +1855,15 @@ body:has(dialog[open]) {
     overflow: hidden;
     clip-path: inset(50%);
   }
+}
+
+/* The leader's edit link: a quiet pencil in the top corner of a soda's title block. */
+:has(> .soda-edit) {
+  position: relative;
+  padding-right: 44px;
+}
+.soda-edit {
+  position: absolute;
+  top: -4px;
+  right: -8px;
 }

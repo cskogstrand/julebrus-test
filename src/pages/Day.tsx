@@ -45,6 +45,8 @@ import {
   useRequest,
   SodaTitle,
 } from '../ui'
+import { EditSoda, FactChoice } from './product-form'
+import type { Fact } from './product-form'
 import './day.css'
 
 // What a person has entered on their sheet. Kept per person while the scoring view is open,
@@ -356,41 +358,71 @@ function Sheet({
   )
 }
 
-// A can's colour shows only once it is open: the leader sets it here before the table scores.
-function QuickColor({ p, entry }: { p: TestPageProps; entry: Entry }) {
+// Facts the soda is missing, such as a can's colour that shows only once it is open. Admins fill them in
+// here before the table scores, and save them together. A soda with a product saves on the product, like
+// its edit dialog: relinking the soda instead would leave an empty product behind that a later edit could
+// merge into.
+const factNames: Record<Fact, string> = { color: 'farge', sugar: 'sukker', container: 'emballasje' }
+const list = new Intl.ListFormat('nb', { type: 'conjunction' })
+
+function QuickFacts({ p, entry }: { p: TestPageProps; entry: Entry }) {
   const { busy, error, run } = useRequest()
-  if (!p.canManage || entry.color) return null
-  const { id, date, bonus, sugar, container, brand, productName, name } = entry
+  const [picked, setPicked] = useState<Partial<Record<Fact, string>>>({})
+  const missing = (Object.keys(factNames) as Fact[]).filter((fact) => !entry[fact])
+  if (p.state.user?.role !== 'admin' || !missing.length) return null
+  const chosen = missing.filter((fact) => picked[fact])
+  const { id, date, bonus, color, sugar, container, brand, productName, name } = entry
+  const product = p.state.products.find((x) => x.id === entry.productId)
+  const save = () =>
+    void run(async () => {
+      let merged = ''
+      if (product) {
+        const { id: productId, ...values } = product
+        const result: { merged: boolean; label: string } = await post(
+          'admin/products/' + encodeURIComponent(productId),
+          { ...values, ...picked },
+        )
+        if (result.merged) merged = result.label
+      } else
+        await post('tests/' + encodeURIComponent(p.test.id) + '/entries', {
+          id,
+          date,
+          bonus,
+          color,
+          sugar,
+          container,
+          ...picked,
+          ...(brand ? { brand, productName } : { name }),
+        })
+      await p.reload()
+      setPicked({})
+      const saved = list.format(chosen.map((fact) => factNames[fact]))
+      p.notify(
+        saved[0].toUpperCase() +
+          saved.slice(1) +
+          (merged ? ` er lagret. Brusen bruker nå ${merged}, som fantes fra før.` : ' er lagret.'),
+      )
+    })
   return (
     <div className="quick-color">
-      <Field label="Fargen er ukjent. Hvilken farge har brusen?">
-        <select
-          value=""
-          disabled={busy}
-          onChange={(event) => {
-            const color = event.currentTarget.value
-            void run(async () => {
-              await post('tests/' + encodeURIComponent(p.test.id) + '/entries', {
-                id,
-                date,
-                bonus,
-                color,
-                sugar,
-                container,
-                ...(brand ? { brand, productName } : { name }),
-              })
-              await p.reload()
-              p.notify('Fargen er satt til ' + color.toLocaleLowerCase('nb') + '.')
-            })
-          }}
-        >
-          <option value="">{busy ? 'Lagrer …' : 'Velg farge'}</option>
-          {p.state.options.colors.map((color) => (
-            <option key={color.name}>{color.name}</option>
-          ))}
-        </select>
-      </Field>
+      <p className="quick-color-title">
+        Brusen mangler {list.format(missing.map((fact) => factNames[fact]))}.
+      </p>
+      {missing.map((fact) => (
+        <FactChoice
+          key={fact}
+          fact={fact}
+          options={p.state.options}
+          value={picked[fact] ?? ''}
+          onChange={(value) => setPicked({ ...picked, [fact]: value })}
+        />
+      ))}
       <ErrorNote>{error}</ErrorNote>
+      <div className="row">
+        <Button compact disabled={!chosen.length} busy={busy && 'Lagrer …'} onClick={save}>
+          Lagre
+        </Button>
+      </div>
     </div>
   )
 }
@@ -441,7 +473,8 @@ function Scoring({
             <Bottle entry={entry} testId={test.id} zoom />
             <SodaMeta entry={entry} />
           </div>
-          <div>
+          <div className="scoring-title">
+            {p.canManage && <EditSoda p={p} entry={entry} testId={test.id} />}
             <h1>
               <SodaTitle soda={entry} stack />
             </h1>
@@ -451,7 +484,7 @@ function Scoring({
               {entry.bonus && <span>Bonusbrus</span>}
             </p>
           </div>
-          <QuickColor p={p} entry={entry} />
+          <QuickFacts p={p} entry={entry} />
         </div>
         <Sheet
           key={person.id}
@@ -632,16 +665,7 @@ function Soda({
               {entry.bonus && <span className="chip plain">Bonusbrus</span>}
             </p>
           )}
-          {p.canManage && (
-            <a
-              className="icon-button soda-edit"
-              href={links.setup(test.id, 'bruser', entry.date)}
-              aria-label="Rediger brus"
-              title="Rediger brus"
-            >
-              <Pencil size={18} aria-hidden="true" />
-            </a>
-          )}
+          {p.canManage && <EditSoda p={p} entry={entry} testId={test.id} />}
         </div>
         {standing && (
           <div
@@ -670,7 +694,7 @@ function Soda({
             </p>
           </div>
         )}
-        <QuickColor p={p} entry={entry} />
+        <QuickFacts p={p} entry={entry} />
       </div>
 
       <div className="round">
