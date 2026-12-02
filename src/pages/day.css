@@ -461,6 +461,12 @@
 .table-now svg {
   color: var(--ink-2);
 }
+/* The row without a chevron keeps its place, so the values line up. */
+.table-now ul:has(button) div::after {
+  flex: none;
+  width: 16px;
+  content: '';
+}
 
 /* Closed and empty doors, neighbours */
 .closed-door {
@@ -608,8 +614,13 @@
   grid-column: 1 / -1;
   display: grid;
   gap: 6px;
-  max-width: 320px;
   padding: 10px 12px;
   border-radius: var(--r-control);
   background: var(--lilac);
+}
+/* Full width on a phone; beside a wide header it stays the width of its select. */
+@media (min-width: 760px) {
+  .quick-color {
+    max-width: 320px;
+  }
 }
