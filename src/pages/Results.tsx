@@ -273,7 +273,7 @@ export default function Results(p: TestPageProps) {
                 </th>
                 {test.participants.map((person) => (
                   <th scope="col" className="num" key={person.id}>
-                    <a href={links.people(test.id, person.id)}>
+                    <a href={links.people(test.id, person.id)} title={person.name}>
                       <Avatar name={person.name} userId={person.userId} />
                       <span>{person.name}</span>
                     </a>
@@ -299,7 +299,10 @@ export default function Results(p: TestPageProps) {
                     )
                   })}
                   <td className="num col-points">
-                    {row.average == null ? <Missing /> : points(row.average)}
+                    <span className="res-place">
+                      {row.rank != null && <RankMedal rank={row.rank} />}
+                      {row.average == null ? <Missing /> : points(row.average)}
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -308,12 +311,37 @@ export default function Results(p: TestPageProps) {
         </div>
       ) : (
         <div className="table-wrap res-wrap">
+          {/* ponytail: native select on narrow screens, the phone's own picker sheet is the modal */}
+          <div className="res-sort">
+            <label htmlFor="res-sort">Sorter etter</label>
+            <select
+              id="res-sort"
+              value={sort.key}
+              onChange={(event) => {
+                const column = columns.find((c) => c.key === event.target.value)!
+                setSort({ key: column.key, dir: column.first })
+              }}
+            >
+              {columns.map((column) => (
+                <option key={column.key} value={column.key}>
+                  {column.label}
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="secondary"
+              aria-label={sort.dir === 'asc' ? 'Stigende, bytt til synkende' : 'Synkende, bytt til stigende'}
+              onClick={() => setSort({ ...sort, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
+            >
+              {sort.dir === 'asc' ? <ArrowUp size={18} aria-hidden="true" /> : <ArrowDown size={18} aria-hidden="true" />}
+            </Button>
+          </div>
           <table className="table res-table res-standings" role="table">
             <caption className="sr-only">
               Stillingen: poeng er snittet av lukt, smak, konsistens og julescore.
             </caption>
             <thead role="rowgroup">
-              <tr role="row" data-label="Sorter etter">
+              <tr role="row">
                 {columns.map((column) => {
                   const active = sort.key === column.key
                   const Icon = !active ? ChevronsUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown

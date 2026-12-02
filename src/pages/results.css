@@ -132,6 +132,9 @@
 .res-wrap {
   container-type: inline-size;
 }
+.res-sort {
+  display: none;
+}
 .res-table tbody tr {
   position: relative;
 }
@@ -323,33 +326,32 @@
     font-size: var(--t-12);
   }
 
-  /* The header row becomes a strip of sort buttons. */
-  .res-standings thead tr {
-    gap: 4px;
-    padding: 8px 10px;
+  /* The sort buttons give way to the select above the rows. */
+  .res-standings.table thead {
+    display: none;
+  }
+  .res-sort {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
     background: var(--surface-2);
   }
-  .res-standings thead tr::before {
-    margin-right: 6px;
+  .res-sort label {
     color: var(--ink-2);
     font-size: var(--t-13);
     font-weight: 700;
-    content: attr(data-label);
+    white-space: nowrap;
   }
-  .res-standings thead th button,
-  .res-standings thead th.num button {
-    flex-direction: row;
-    min-height: var(--compact);
-    margin: 0;
-    padding: 0 10px;
-    border: 1px solid transparent;
+  .res-sort select {
+    flex: 1;
+    min-width: 0;
+    background-color: var(--surface);
   }
-  .res-standings thead th[aria-sort] button {
-    border-color: var(--line);
-    background: var(--surface);
-  }
-  .res-standings thead th:not([aria-sort]) svg {
-    display: none;
+  .res-sort .button {
+    flex: none;
+    width: 44px;
+    padding: 0;
   }
 }
 @container (max-width: 330px) {
@@ -449,6 +451,17 @@
 .res-matrix tbody .col-points {
   color: var(--ink);
 }
+/* The place beside the average it comes from; stacked above it on narrow screens. */
+.res-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.res-place .medal {
+  width: 24px;
+  height: 24px;
+  font-size: var(--t-12);
+}
 .res-matrix .res-soda {
   width: max-content;
   max-width: 340px;
@@ -460,23 +473,50 @@
   .res-matrix.table .col-soda {
     padding-left: 12px;
   }
+  /* Room for the people: the soda keeps to a narrow, clamped name, and each person is a column of
+     avatar over name. The door is left out: rows are ranked, and it read as a place. */
   .res-matrix .res-soda {
-    gap: 8px;
-    width: 136px;
-    font-size: var(--t-14);
+    width: 104px;
+    font-size: var(--t-13);
   }
-  .res-matrix .res-soda .bottle {
+  .res-matrix .res-soda :is(.bottle, .bottle-zoom, .door-tab) {
     display: none;
   }
-  .res-matrix .num {
-    min-width: 56px;
+  .res-matrix .res-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
-  /* Left-aligned, so a column cut off by the pinned average shows there is more to scroll to. */
-  .res-matrix.table .num:not(.col-points) {
-    text-align: left;
+  .res-matrix .num {
+    min-width: 48px;
+  }
+  .res-matrix.table .num {
+    padding-inline: 2px;
+    text-align: center;
+  }
+  .res-matrix thead th {
+    height: 56px;
+  }
+  .res-place {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .res-place .medal {
+    width: 20px;
+    height: 20px;
   }
   .res-matrix thead a {
-    justify-content: flex-start;
-    margin-left: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    max-width: 52px;
+    margin-inline: auto;
+    font-size: var(--t-12);
+    line-height: 1.2;
+  }
+  .res-matrix thead a > span {
+    max-width: 100%;
+    white-space: nowrap;
   }
 }
