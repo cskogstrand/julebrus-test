@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.11
+
+<!-- release-source: c55c27065d6dbe398ace7a5d5bcc1866343ed0f4 -->
+
+- fix(ui): give avatar initials their own text color
+- feat(score): show avatars on the sheet's next and skip buttons
+- feat(ui): show avatars at the table and in the activity log
+- feat(score): always show avatar on scorer chips
+- feat(score): put ½ back on the pad, add criterion icons
+- feat(ui): show avatars beside names in search, matrix and sheet
+- feat(score): edit notes in a dialog, show them as tags
+- feat(score): show one criterion pad at a time
+- feat(score): keep save disabled until every criterion has points
+- fix(dev): let Vite reload past the leave guard
+- feat(sodas): pick sodas from the product catalog
+- fix(dev): stop when the API port is taken
+- feat(photos): product photo history with doors pointing at one
+- feat(photos): keep a soda's photo on its product
+- feat(score): add Lukt as a fourth criterion
+- fix: keep photo thumbnails in the left column on phones
+
 ## 0.2.10
 
 <!-- release-source: 9a019e2c7cd70dfaf8793d9cc2492560538d078f -->
