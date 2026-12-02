@@ -3,7 +3,6 @@ import type { ClipboardEvent, KeyboardEvent } from 'react'
 import {
   ArrowDown,
   ArrowUp,
-  CandyOff,
   ChevronDown,
   CircleAlert,
   ClipboardList,
@@ -28,6 +27,8 @@ import {
   Dialog,
   DoorTab,
   Drop,
+  SodaMeta,
+  SugarIcon,
   Field,
   cls,
   containerKind,
@@ -790,15 +791,10 @@ export function Sodas({
               )}
               <span className="sum-text">
                 <b>{name || (bonus ? 'Ny bonusbrus' : row?.id ? 'Uten navn' : 'Ledig luke')}</b>
-                <span>
-                  {[
-                    (bonus ? 'Bonus ' : '') + when(slot.date),
-                    row?.color,
-                    row?.container,
-                    scores && `${scores}/${n} poeng`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                <span className="sum-line">
+                  {(bonus ? 'Bonus ' : '') + when(slot.date)}
+                  {row && <SodaMeta entry={row} />}
+                  {scores > 0 && <span>{`${scores}/${n} poeng`}</span>}
                 </span>
               </span>
               {fixed && <Lock size={14} aria-label="Låst" />}
@@ -939,8 +935,8 @@ export function Sodas({
                   <>
                     <span className="cell-label">Sukker</span>
                     <span className="soda-fact">
-                      {isSugarFree(row.sugar) && <CandyOff aria-hidden="true" />}
-                      {row.sugar || 'Ukjent'}
+                      {row.sugar && <SugarIcon free={isSugarFree(row.sugar)} />}
+                      {row.sugar ? (isSugarFree(row.sugar) ? 'Sukkerfri' : 'Med sukker') : 'Ukjent'}
                     </span>
                   </>
                 )}
@@ -1037,7 +1033,7 @@ export function Sodas({
                   {isAdmin && product && (
                     <button
                       type="button"
-                      className="row-action"
+                      className="row-action edit"
                       aria-label={`Rediger brus: ${about}`}
                       title="Rediger brusen i alle kalendere"
                       onClick={() => setEditing({ product, key: row.id ? undefined : row.key })}

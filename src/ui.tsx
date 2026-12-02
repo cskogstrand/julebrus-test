@@ -185,7 +185,7 @@ export function ContainerShape({ kind }: { kind: Container }) {
 // A drop in the ribbon colour of the nearest `data-ribbon`.
 // A wrapped candy on the diagonal, filled like the drop and the container so the three facts match.
 // Sugar-free fades the candy and strikes it through the other way.
-function SugarIcon({ free }: { free?: boolean }) {
+export function SugarIcon({ free }: { free?: boolean }) {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
       <g transform="rotate(45 10 10)" opacity={free ? 0.45 : undefined}>

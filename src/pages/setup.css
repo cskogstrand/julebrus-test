@@ -161,6 +161,22 @@
   color: var(--ink-2);
   font-size: var(--t-13);
 }
+/* Date, the soda's fact icons and the score count on one line. */
+.sum-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.sum-line .soda-meta {
+  gap: 3px;
+}
+.sum-line .soda-fact svg {
+  height: 12px;
+}
+.sum-line .soda-fact .drop {
+  height: 14px;
+}
 .vacant .sum .bottle {
   opacity: 0.35;
 }
@@ -330,14 +346,33 @@
     min-width: 0;
     padding: 0;
   }
-  .sodas .c-color,
-  .sodas .c-sugar {
+  /* Colour, sugar and container on one line: their icons stand in for the labels, which stay for screen
+     readers. */
+  .sodas tr {
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+  }
+  .sodas :is(.c-color, .c-sugar, .c-container, .c-photo) {
     grid-column: auto;
   }
-  /* On the narrowest phones a colour name with its drop needs the whole row. */
+  .sodas :is(.c-color, .c-sugar, .c-container) .soda-fact {
+    white-space: nowrap;
+  }
+  /* The photo shares its line with the score count. */
+  .sodas .c-scores {
+    grid-column: span 2;
+    align-self: center;
+  }
+  .sodas :is(.c-color, .c-sugar, .c-container, .c-photo) .cell-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* On the narrowest phones each fact needs the whole row. */
   @media (max-width: 359px) {
-    .sodas .c-color,
-    .sodas .c-sugar {
+    .sodas :is(.c-color, .c-sugar, .c-container) {
       grid-column: 1 / -1;
     }
   }
@@ -369,16 +404,22 @@
   .actions [data-move] span {
     display: none;
   }
-  .actions .danger {
+  /* Edit and remove sit together at the far right, apart from move and bonus. */
+  .actions :is(.edit, .danger) {
     margin-left: auto;
   }
-  /* Phones: the bin alone keeps the footer on one line; its name stays in the label. */
+  .actions .edit + .danger {
+    margin-left: 0;
+  }
+  /* Phones: the bin and the pencil alone, and Bonus without "brus", keep the footer on one line with the
+     move arrows; their names stay in the labels. */
   @media (max-width: 429px) {
-    .actions .danger {
+    .actions :is(.danger, .edit) {
       width: 44px;
       padding: 0;
     }
-    .actions .danger span {
+    .actions :is(.danger, .edit) span,
+    .actions .row-action > span > span {
       display: none;
     }
   }
@@ -388,15 +429,6 @@
   .soda-row.open {
     padding-bottom: 16px;
     background: var(--surface-2);
-  }
-  @media (min-width: 600px) {
-    .sodas tr {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .sodas .c-color,
-    .sodas .c-sugar {
-      grid-column: auto;
-    }
   }
 }
 
@@ -412,7 +444,10 @@
     width: 132px;
   }
   .w-sugar {
-    width: 100px;
+    width: 124px;
+  }
+  .sodas .c-sugar .soda-fact {
+    white-space: nowrap;
   }
   .w-container {
     width: 140px;
