@@ -31,7 +31,7 @@ import {
 } from '../ui'
 import './home.css'
 
-const statusChip = {
+export const statusChip = {
   planned: { className: 'chip info', icon: DoorClosed },
   running: { className: 'chip ok', icon: DoorOpen },
   ended: { className: 'chip', icon: Check },

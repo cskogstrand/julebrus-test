@@ -46,7 +46,6 @@
   --series-5: #c2477a;
   --series-6: #9a6a00;
 
-  --band-ink-2: color-mix(in srgb, var(--band-ink) 80%, var(--band));
   --band-tab: color-mix(in srgb, var(--ground) 45%, var(--band));
   --primary-hover: color-mix(in srgb, var(--primary) 88%, var(--ink));
 
@@ -641,64 +640,41 @@ kbd {
   padding-inline: 16px;
 }
 
-/* Test header: the band and the test's tabs */
+/* The test's name in the bar, leading to its front page */
+.bar-test {
+  flex: 1;
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+  padding: 0 8px;
+  font-size: var(--t-16);
+  font-weight: 800;
+  line-height: 44px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-test[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.brand:has(+ .bar-test) {
+  margin-right: 0;
+}
+/* The logo still reads "Brusklubben" to screen readers. */
+.brand:has(+ .bar-test) span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Test tabs: the bottom bar on a phone, a strip on the band from tablet width */
 .band {
-  position: relative;
   background: var(--band);
   color: var(--band-ink);
 }
-.band > .container {
-  position: relative;
-  padding-block: 14px;
-}
-/* The test's picture: a framed cover beside the name, so the band stays flat pastel behind the text. */
-.band-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.band-head > div {
-  min-width: 0;
-}
-.band-photo {
-  flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--r-control);
-  object-fit: cover;
-  outline: 3px solid var(--cell-ring);
-  outline-offset: -3px;
-}
-@media (min-width: 760px) {
-  .band-photo {
-    width: 104px;
-    height: 78px;
-    border-radius: var(--r-card);
-  }
-}
-.band-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-.test-name {
-  font-size: var(--t-28);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.band-meta {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 2px;
-  color: var(--band-ink-2);
-}
-.band-meta span + span {
-  display: none;
-}
+
 .tabs {
   position: fixed;
   inset: auto 0 0;
@@ -739,6 +715,9 @@ kbd {
   color: var(--band-ink);
 }
 @media (max-width: 759px) {
+  .band {
+    display: contents;
+  }
   .in-test {
     --tabbar: calc(61px + env(safe-area-inset-bottom));
   }
@@ -1816,24 +1795,18 @@ body:has(dialog[open]) {
     display: none;
   }
   .band > .container {
-    padding-block: 22px 0;
+    padding-top: 10px;
   }
-  .test-name {
-    font-size: var(--t-44);
-    line-height: 1.1;
-  }
-  .band-meta span + span {
-    display: block;
-  }
-  .band-meta span + span::before {
-    margin-inline: 7px;
-    content: '·';
+  .bar-test {
+    flex: 0 1 auto;
+    font-size: var(--t-18);
+    margin-right: 8px;
+    padding-inline: 14px;
   }
   .tabs {
     position: static;
     display: flex;
     gap: 4px;
-    margin-top: 18px;
     padding: 0;
     border: 0;
     background: none;
@@ -1867,18 +1840,5 @@ body:has(dialog[open]) {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-}
-
-/* On a phone the day page is for scoring: the test band shrinks to one line. */
-@media (max-width: 759px) {
-  .band.on-day > .container {
-    padding-block: 8px;
-  }
-  .band.on-day .test-name {
-    font-size: var(--t-16);
-  }
-  .band.on-day .band-meta {
-    display: none;
   }
 }
