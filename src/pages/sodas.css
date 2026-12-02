@@ -328,7 +328,7 @@
   /* Rank over the compare box in a left column, then the portrait; name and criteria after them. */
   .sd-table.table tbody tr.sd-row {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 7.5rem));
+    grid-template-columns: repeat(4, minmax(min-content, 1fr));
     gap: 4px 10px;
     min-height: 100px;
     padding: 10px 12px 12px 108px;

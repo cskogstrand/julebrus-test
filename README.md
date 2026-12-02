@@ -9,7 +9,7 @@
 ## Kort fortalt
 
 - **En luke om dagen.** Kalenderen viser én brus per dag, med bonusbruser når dere vil smake flere. Kommende bruser holdes hemmelige til dagen kommer, eller dere kan la deltakerne tjuvtitte.
-- **Poeng på sekunder.** Alle gir poeng for smak, konsistens og julescore fra 0 til 10 på sin egen mobil. Testlederen kan også føre poeng for hele bordet på én enhet.
+- **Poeng på sekunder.** Alle gir poeng for lukt, smak, konsistens og julescore fra 0 til 10 på sin egen mobil. Testlederen kan også føre poeng for hele bordet på én enhet.
 - **Stillingen i sanntid.** Resultatene viser plassering, snitt per kategori og hva hver deltaker mente, og vinneren kåres når siste luke er smakt.
 - **Sammenlign år for år.** **Bruser** samler alle smakinger fra alle kalenderne. Se hvilke merker som vinner over tid, og sammenlign opptil seks bruser i et diagram.
 - **Hele familien kan være med.** Gi alle en konto for statistikk på tvers av år, eller legg til gjester med bare et navn.

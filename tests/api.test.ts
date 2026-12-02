@@ -257,6 +257,14 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     assert.deepEqual(await skips(), [])
     assert.equal((await skip(member, { ...seat, skip: true })).status, 409)
     await member.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5 })
+    // Lukt is optional, so an earlier score can get it afterwards, and stays when later left out.
+    const mine = async () =>
+      (await member.state()).tests[0].scores.find((s) => s.participantId === pid)
+    assert.equal((await mine())?.smell, undefined)
+    assert.equal((await member.send(path + '/scores', { ...score, smell: 11 })).status, 400)
+    await member.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5, smell: 8 })
+    await member.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5 })
+    assert.equal((await mine())?.smell, 8)
     await owner.ok(path + '/scores', { ...score, participantId: guestId })
     await owner.ok(path + '/scores', { ...score, entryId: bonusId, participantId: guestId })
     const memberTest = (await member.state()).tests[0]

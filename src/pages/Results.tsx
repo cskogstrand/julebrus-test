@@ -77,7 +77,7 @@ export function Crit({ label, value }: { label: string; value: number | null | u
   )
 }
 
-type SortKey = 'rank' | 'door' | 'name' | 'taste' | 'texture' | 'christmas' | 'count' | 'average'
+type SortKey = 'rank' | 'door' | 'name' | 'smell' | 'taste' | 'texture' | 'christmas' | 'count' | 'average'
 interface Sort {
   key: SortKey
   dir: 'asc' | 'desc'
@@ -99,6 +99,7 @@ interface Row {
   order: number
   scores: Score[]
   rank: number | null
+  smell: number | null
   taste: number | null
   texture: number | null
   christmas: number | null
@@ -151,8 +152,8 @@ function NoResults(p: TestPageProps) {
         )
       }
     >
-      Når noen ved bordet har gitt poeng, rangeres brusene her etter snittet av smak, konsistens
-      og julescore.
+      Når noen ved bordet har gitt poeng, rangeres brusene her etter snittet av lukt, smak,
+      konsistens og julescore.
     </EmptyState>
   )
 }
@@ -174,6 +175,7 @@ export default function Results(p: TestPageProps) {
       order,
       scores,
       rank: place?.rank ?? null,
+      smell: mean(scores, 'smell'),
       taste: mean(scores, 'taste'),
       texture: mean(scores, 'texture'),
       christmas: mean(scores, 'christmas'),
@@ -205,7 +207,8 @@ export default function Results(p: TestPageProps) {
         </div>
         <ul>
           {criteria.map(([key, label]) => {
-            const value = mean(all, key) ?? 0
+            const value = mean(all, key)
+            if (value == null) return null
             return (
               <li key={key}>
                 <span>{label}</span>
@@ -304,7 +307,7 @@ export default function Results(p: TestPageProps) {
         <div className="table-wrap res-wrap">
           <table className="table res-table res-standings" role="table">
             <caption className="sr-only">
-              Stillingen: poeng er snittet av smak, konsistens og julescore.
+              Stillingen: poeng er snittet av lukt, smak, konsistens og julescore.
             </caption>
             <thead role="rowgroup">
               <tr role="row" data-label="Sorter etter">

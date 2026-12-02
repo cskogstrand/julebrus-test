@@ -12,7 +12,7 @@ import {
 import type { SodaOptions, TasteTest } from '../../shared/types'
 import { brandsOf } from '../../shared/products'
 import { count, criteria, dateLabel, mean, points } from '../format'
-import { canManage, doorNumber, links, testStatus } from '../model'
+import { canManage, doorNumber, links, scoreAverage, testStatus } from '../model'
 import type { PageProps } from '../model'
 import { Bottle, Button, EmptyState, Field, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
 import {
@@ -41,6 +41,7 @@ const sortNames: Record<SortKey, string> = {
   name: 'brus',
   calendars: 'kalendere',
   ratings: 'vurderinger',
+  smell: 'lukt',
   taste: 'smak',
   texture: 'konsistens',
   christmas: 'julescore',
@@ -501,10 +502,7 @@ function Detail({
           </thead>
           <tbody>
             {row.tastings.map((t: Tasting) => {
-              const total = t.scores.reduce(
-                (sum, s) => sum + (s.taste + s.texture + s.christmas) / 3,
-                0,
-              )
+              const total = t.scores.reduce((sum, s) => sum + scoreAverage(s), 0)
               return (
                 <tr key={t.test.id + t.entry.id}>
                   <td title={t.test.name}>{labels.get(t.test.id)}</td>
@@ -521,11 +519,14 @@ function Detail({
                     </td>
                   )}
                   <td className="num">{t.scores.length}</td>
-                  {criteria.map(([key]) => (
-                    <td className="num" key={key}>
-                      {points(mean(t.scores, key)!)}
-                    </td>
-                  ))}
+                  {criteria.map(([key]) => {
+                    const value = mean(t.scores, key)
+                    return (
+                      <td className="num" key={key}>
+                        {value == null ? <Missing /> : points(value)}
+                      </td>
+                    )
+                  })}
                   <td className="num sd-detail-points">{points(total / t.scores.length)}</td>
                 </tr>
               )
@@ -759,7 +760,7 @@ export default function Sodas(p: PageProps) {
         <div className="table-wrap sd-wrap">
           <table className="table sd-table" role="table">
             <caption className="sr-only">
-              Alle bruser du kan se, rangert etter poeng: snittet av smak, konsistens og julescore
+              Alle bruser du kan se, rangert etter poeng: snittet av lukt, smak, konsistens og julescore
               over alle vurderinger.
             </caption>
             <thead role="rowgroup">

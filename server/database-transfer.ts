@@ -165,6 +165,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       raw,
       ['entryId', 'participantId', 'taste', 'texture', 'christmas', 'positive', 'negative'],
       'vurdering',
+      ['smell'],
     )
     const entryId = id(s.entryId)
     const participantId = id(s.participantId)
@@ -178,6 +179,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       taste: points(s.taste),
       texture: points(s.texture),
       christmas: points(s.christmas),
+      ...(s.smell === undefined ? {} : { smell: points(s.smell) }),
       positive: string(s.positive, 'positiv kommentar', 1500, true),
       negative: string(s.negative, 'negativ kommentar', 1500, true),
     }

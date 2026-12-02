@@ -34,6 +34,7 @@ export interface SodaRow {
   calendars: CalendarPoint[]
   best: CalendarPoint
   ratings: number
+  smell: number | null
   taste: number | null
   texture: number | null
   christmas: number | null
@@ -100,6 +101,7 @@ export function group(list: Tasting[], level: Level): SodaRow[] {
       calendars,
       best: calendars.reduce((a, b) => (b.average > a.average ? b : a)),
       ratings: scores.length,
+      smell: mean(scores, 'smell'),
       taste: mean(scores, 'taste'),
       texture: mean(scores, 'texture'),
       christmas: mean(scores, 'christmas'),
@@ -190,6 +192,7 @@ export type SortKey =
   | 'name'
   | 'calendars'
   | 'ratings'
+  | 'smell'
   | 'taste'
   | 'texture'
   | 'christmas'

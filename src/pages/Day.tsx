@@ -16,6 +16,7 @@ import {
 import type { Entry, Participant, Score } from '../../shared/types'
 import { post } from '../api'
 import { count, criteria, longDate, points } from '../format'
+import type { Criterion } from '../format'
 import {
   avatarSrc,
   days,
@@ -41,8 +42,6 @@ import {
   SodaTitle,
 } from '../ui'
 import './day.css'
-
-type Criterion = (typeof criteria)[number][0]
 
 // What a person has entered on their sheet. Kept per person while the scoring view is open,
 // so switching scorer and coming back loses nothing.
@@ -89,6 +88,7 @@ function Sheet({
     () =>
       draft ?? {
         values: {
+          smell: existing?.smell ?? null,
           taste: existing?.taste ?? null,
           texture: existing?.texture ?? null,
           christmas: existing?.christmas ?? null,
@@ -114,8 +114,8 @@ function Sheet({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const stay = (event.nativeEvent as SubmitEvent).submitter?.dataset.stay === 'true'
-    const { taste, texture, christmas } = state.values
-    if (taste == null || texture == null || christmas == null) {
+    const { smell, taste, texture, christmas } = state.values
+    if (smell == null || taste == null || texture == null || christmas == null) {
       setChecked(true)
       const missing = criteria.find(([key]) => state.values[key] == null)!
       event.currentTarget.querySelector<HTMLElement>(`input[name="${id + missing[0]}"]`)?.focus()
@@ -125,6 +125,7 @@ function Sheet({
     void run(async () => {
       await onSave(
         {
+          smell,
           taste,
           texture,
           christmas,
@@ -327,16 +328,18 @@ function Scoring({
   const { test, me } = p
   const table = mineFirst(test, entry.id, me?.id)
   const at = table.findIndex((row) => row.participant.id === person.id)
+  // A score from before smell existed still needs Lukt, so the leader can add it table-wide.
+  const done = (score?: Score) => score?.smell != null
   // Pass the phone on: the next person down the list who is still waiting, wrapping round.
   const next = p.canManage
-    ? [...table.slice(at + 1), ...table.slice(0, at)].find((row) => !row.score && !row.skipped)
+    ? [...table.slice(at + 1), ...table.slice(0, at)].find((row) => !done(row.score) && !row.skipped)
         ?.participant
     : undefined
   const value = (score?: Score) => (score ? points(scoreAverage(score)) : undefined)
   // Someone else's sheet that was started and left unsaved.
   const drafted = (id: string) => id !== person.id && !!draftOf(id)
   // Waiting first, then those done, then those sitting out.
-  const order = (row: (typeof table)[number]) => (row.score ? 1 : row.skipped ? 2 : 0)
+  const order = (row: (typeof table)[number]) => (done(row.score) ? 1 : row.skipped ? 2 : 0)
 
   return (
     <div className="scoring">
@@ -395,7 +398,7 @@ function Scoring({
                     <button
                       key={participant.id}
                       type="button"
-                      className={cls('scorer', score && 'done')}
+                      className={cls('scorer', done(score) && 'done')}
                       aria-pressed={participant.id === person.id}
                       onClick={() => onShow(participant)}
                     >
@@ -406,7 +409,11 @@ function Scoring({
                       {score ? (
                         <>
                           <span className="num">{value(score)}</span>
-                          <Check size={14} strokeWidth={3} aria-hidden="true" />
+                          {done(score) ? (
+                            <Check size={14} strokeWidth={3} aria-hidden="true" />
+                          ) : (
+                            <span className="muted">mangler lukt</span>
+                          )}
                         </>
                       ) : skipped ? (
                         <span className="muted">står over</span>
@@ -599,7 +606,7 @@ function Soda({
                             {criteria.map(([key, label]) => (
                               <span className="crit" key={key}>
                                 <span className="crit-label">{label} </span>
-                                <b>{decimal(score[key])}</b>
+                                <b>{score[key] == null ? '–' : decimal(score[key])}</b>
                               </span>
                             ))}
                           </span>

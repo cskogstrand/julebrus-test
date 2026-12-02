@@ -619,6 +619,8 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           taste: points(data.taste),
           texture: points(data.texture),
           christmas: points(data.christmas),
+          // Optional, so clients from before smell can still save. Left as it was when absent.
+          ...(data.smell == null ? {} : { smell: points(data.smell) }),
           positive: field(data.positive, 'positiv kommentar', 1500, true),
           negative: field(data.negative, 'negativ kommentar', 1500, true),
         }
@@ -689,7 +691,7 @@ function points(value: unknown): number {
   requireValue(
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10,
     400,
-    'Alle tre kriteriene må ha poeng mellom 0 og 10.',
+    'Alle kriteriene må ha poeng mellom 0 og 10.',
   )
   return value
 }

@@ -50,6 +50,8 @@ export interface Score {
   taste: number
   texture: number
   christmas: number
+  // Lukt, added in 2026. Absent on older scores, which are averaged over the other three.
+  smell?: number
   positive: string
   negative: string
 }

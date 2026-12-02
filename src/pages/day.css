@@ -499,7 +499,7 @@
   .round-cols,
   .who-line {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(3, 92px) 76px 124px;
+    grid-template-columns: minmax(0, 1fr) repeat(4, 84px) 76px 124px;
     align-items: center;
     gap: 0 8px;
     padding-inline: 20px 16px;
@@ -535,15 +535,15 @@
     white-space: nowrap;
   }
   .who-avg {
-    grid-area: auto / 5;
+    grid-area: auto / 6;
     justify-self: end;
   }
   .who-wait {
-    grid-area: auto / 2 / auto / span 4;
+    grid-area: auto / 2 / auto / span 5;
     justify-self: end;
   }
   .who-act {
-    grid-area: auto / 6;
+    grid-area: auto / 7;
     justify-self: end;
   }
   .notes {
