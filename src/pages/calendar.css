@@ -19,14 +19,6 @@
   align-items: center;
   gap: 14px;
 }
-.today-side {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-}
-.today-side .soda-meta {
-  gap: 10px;
-}
 .today-portrait {
   display: grid;
   place-items: center;

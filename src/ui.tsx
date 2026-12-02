@@ -5,7 +5,7 @@ import type {
   ReactElement,
   ReactNode,
 } from "react";
-import { Candy, CandyOff, ChevronLeft, ChevronRight, CircleAlert, History, Star, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, History, Star, X } from "lucide-react";
 import type { Entry, Reveal, SodaOptions } from "../shared/types";
 import { points } from "./format";
 import {
@@ -183,6 +183,20 @@ export function ContainerShape({ kind }: { kind: Container }) {
 }
 
 // A drop in the ribbon colour of the nearest `data-ribbon`.
+// A wrapped candy on the diagonal, filled like the drop and the container so the three facts match.
+// Sugar-free fades the candy and strikes it through the other way.
+function SugarIcon({ free }: { free?: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <g transform="rotate(45 10 10)" opacity={free ? 0.45 : undefined}>
+        <ellipse cx="10" cy="10" rx="4.5" ry="4" />
+        <path d="M5.5 10 1 6.5v7zM14.5 10l4.5-3.5v7z" />
+      </g>
+      {free && <path d="M3 17 17 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+    </svg>
+  );
+}
+
 export function Drop() {
   return (
     <svg className="drop" viewBox="0 0 16 20" aria-hidden="true">
@@ -405,13 +419,13 @@ export function SodaMeta({
       )}
       {sugarFree ? (
         <span className="soda-fact sugar-free" title="Sukkerfri">
-          <CandyOff aria-hidden="true" />
+          <SugarIcon free />
           <span className="sr-only">Sukkerfri</span>
         </span>
       ) : (
         entry.sugar && (
           <span className="soda-fact" title="Med sukker">
-            <Candy aria-hidden="true" />
+            <SugarIcon />
             <span className="sr-only">Med sukker</span>
           </span>
         )

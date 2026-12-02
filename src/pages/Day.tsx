@@ -437,7 +437,10 @@ function Scoring({
     <div className="scoring">
       <div className="scoring-top">
         <div className="scoring-head">
-          <Bottle entry={entry} testId={test.id} zoom />
+          <div className="photo-facts">
+            <Bottle entry={entry} testId={test.id} zoom />
+            <SodaMeta entry={entry} />
+          </div>
           <div>
             <h1>
               <SodaTitle soda={entry} stack />
@@ -446,7 +449,6 @@ function Scoring({
               <span>Luke {door.door}</span>
               {entry.date === p.today && <span>I dag</span>}
               {entry.bonus && <span>Bonusbrus</span>}
-              <SodaMeta entry={entry} />
             </p>
             <QuickColor p={p} entry={entry} />
           </div>
@@ -608,9 +610,12 @@ function Soda({
   return (
     <section className="soda" aria-labelledby={id}>
       <div className="soda-head">
-        <span className="cell soda-portrait" data-pastel={pastel(index)}>
-          <Bottle entry={entry} testId={test.id} size="l" zoom />
-        </span>
+        <div className="photo-facts">
+          <span className="cell soda-portrait" data-pastel={pastel(index)}>
+            <Bottle entry={entry} testId={test.id} size="l" zoom />
+          </span>
+          <SodaMeta entry={entry} />
+        </div>
         <div className="soda-title">
           <Name id={id}>
             <SodaTitle soda={entry} stack />
@@ -627,7 +632,6 @@ function Soda({
               {entry.bonus && <span className="chip plain">Bonusbrus</span>}
             </p>
           )}
-          <SodaMeta entry={entry} />
           <QuickColor p={p} entry={entry} />
           {p.canManage && (
             <a

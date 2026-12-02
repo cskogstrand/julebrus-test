@@ -1292,6 +1292,16 @@ img.bottle-l {
   color: var(--ink-2);
   font-size: var(--t-14);
 }
+/* A soda's photo with its fact icons centred underneath. */
+.photo-facts {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.photo-facts .soda-meta {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
 .soda-fact {
   display: inline-flex;
   align-items: center;
@@ -1302,6 +1312,14 @@ img.bottle-l {
   flex: none;
   width: 14px;
   height: 20px;
+}
+/* Each fact icon's viewBox pads its shape differently; these heights give every shape 16px of ink. */
+.soda-fact svg {
+  width: auto;
+  height: 16px;
+}
+.soda-fact .drop {
+  height: 18.5px;
 }
 
 .product-variant {

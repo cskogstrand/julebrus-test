@@ -463,7 +463,7 @@ export default function Calendar(p: TestPageProps) {
     return (
       <>
         <div className="today-head">
-          <div className="today-side">
+          <div className="photo-facts">
             <span className="cell today-portrait" data-pastel={pastel(index)}>
               <Bottle entry={main} testId={test.id} size="l" zoom />
             </span>
