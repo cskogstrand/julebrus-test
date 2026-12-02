@@ -450,8 +450,8 @@ function Scoring({
               {entry.date === p.today && <span>I dag</span>}
               {entry.bonus && <span>Bonusbrus</span>}
             </p>
-            <QuickColor p={p} entry={entry} />
           </div>
+          <QuickColor p={p} entry={entry} />
         </div>
         <Sheet
           key={person.id}
@@ -632,7 +632,6 @@ function Soda({
               {entry.bonus && <span className="chip plain">Bonusbrus</span>}
             </p>
           )}
-          <QuickColor p={p} entry={entry} />
           {p.canManage && (
             <a
               className="button secondary compact"
@@ -670,6 +669,7 @@ function Soda({
             </p>
           </div>
         )}
+        <QuickColor p={p} entry={entry} />
       </div>
 
       <div className="round">
