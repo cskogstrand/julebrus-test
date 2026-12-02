@@ -26,6 +26,7 @@ export interface Route {
     | "admin"
     | "sodas"
     | "calendar"
+    | "overview"
     | "day"
     | "results"
     | "people"
@@ -69,6 +70,7 @@ export function parseRoute(hash: string): Route {
   if (c === "dag" && /^\d{4}-\d{2}-\d{2}$/.test(d ?? ""))
     return { ...test, page: "day", date: d };
   if (c === "resultater") return { ...test, page: "results" };
+  if (c === "forside") return { ...test, page: "overview" };
   if (c === "deltakere")
     return { ...test, page: "people", participantId: d || undefined };
   if (c === "oppsett")
@@ -130,6 +132,7 @@ export const links = {
       query.set("brus", score.entryId);
     return testHash(testId) + "/dag/" + date + (score ? "?" + query : "");
   },
+  overview: (testId: string) => testHash(testId) + "/forside",
   results: (testId: string) => testHash(testId) + "/resultater",
   people: (testId: string, participantId?: string) =>
     testHash(testId) +

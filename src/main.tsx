@@ -19,7 +19,7 @@ import {
 import type { AppState, Score, SodaOptions, TasteTest, User } from '../shared/types'
 import { post } from './api'
 import { appVersion } from './version'
-import { count, dateLabel, osloToday, periodLabel } from './format'
+import { dateLabel, osloToday, periodLabel } from './format'
 import {
   canManage,
   defaultSodaOptions,
@@ -29,7 +29,6 @@ import {
   links,
   parseRoute,
   peek,
-  progress,
   ribbonCss,
   setAvatars,
   setPhotoState,
@@ -42,7 +41,6 @@ import type { PageProps, Route } from './model'
 import { Avatar, Bottle, Button, Dialog } from './ui'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
-import { photoUrl } from '../shared/photo'
 import '@fontsource/m-plus-rounded-1c/latin-500.css'
 import '@fontsource/m-plus-rounded-1c/latin-700.css'
 import '@fontsource/m-plus-rounded-1c/latin-800.css'
@@ -57,6 +55,7 @@ const Setup = lazy(() => import('./pages/Setup'))
 const Account = lazy(() => import('./pages/Account'))
 const Admin = lazy(() => import('./pages/Admin'))
 const Sodas = lazy(() => import('./pages/Sodas'))
+const Overview = lazy(() => import('./pages/Overview'))
 
 const initialState: AppState = {
   user: null,
@@ -90,6 +89,7 @@ const titles: Record<Route['page'], string> = {
   admin: 'Admin',
   sodas: 'Bruser',
   calendar: 'Kalender',
+  overview: 'Forside',
   day: 'Luke',
   results: 'Resultater',
   people: 'Deltakere',
@@ -276,18 +276,9 @@ function Menu({
   )
 }
 
-function TestHeader({
-  test,
-  route,
-  manage,
-  today,
-}: {
-  test: TasteTest
-  route: Route
-  manage: boolean
-  today: string
-}) {
-  const { opened, total } = progress(test, today)
+// The test's tabs: a strip under the bar from tablet width, the bottom bar on a phone. The test's name sits
+// in the bar and leads to its front page.
+function TestHeader({ test, route, manage }: { test: TasteTest; route: Route; manage: boolean }) {
   const tabs = [
     { page: 'calendar', href: links.test(test.id), label: 'Kalender', icon: CalendarDays },
     { page: 'results', href: links.results(test.id), label: 'Resultater', icon: Trophy },
@@ -296,29 +287,18 @@ function TestHeader({
       ? [{ page: 'setup', href: links.setup(test.id), label: 'Oppsett', icon: Settings2 }]
       : []),
   ]
-  // The day page has its own h1 (the soda) and belongs to the calendar tab.
+  // The day page belongs to the calendar tab.
   const onDay = route.page === 'day'
-  const Name = onDay ? 'p' : 'h1'
+  const current = tabs.find((tab) => tab.page === route.page)
   return (
-    <div className={onDay ? 'band on-day' : 'band'}>
+    <div className="band">
       <div className="container">
-        <div className="band-head">
-          <div>
-            <div className="band-title">
-              <Name className="test-name">{test.name}</Name>
-            </div>
-            <p className="band-meta">
-              <span>{periodLabel(test)}</span>
-              <span>{count(test.participants.length, 'deltaker', 'deltakere')}</span>
-              <span>
-                {opened} av {total} luker åpnet
-              </span>
-            </p>
-          </div>
-          {test.photoId && (
-            <img className="band-photo" src={photoUrl(test.id, test.photoId)} alt="" />
-          )}
-        </div>
+        {/* The day and front pages have their own h1. */}
+        {current && (
+          <h1 className="sr-only">
+            {current.label} · {test.name}
+          </h1>
+        )}
         <nav className="tabs" aria-label="Sider i kalenderen">
           {tabs.map((tab) => (
             <a
@@ -759,6 +739,8 @@ function App() {
         return <People {...inTest} />
       case 'setup':
         return <Setup {...inTest} />
+      case 'overview':
+        return <Overview {...inTest} />
     }
     return <Calendar {...inTest} />
   }
@@ -782,6 +764,15 @@ function App() {
             <img src="/kork.svg" alt="" width="30" height="30" />
             <span>Brusklubben</span>
           </a>
+          {test && (
+            <a
+              className="bar-test"
+              href={links.overview(test.id)}
+              aria-current={route.page === 'overview' ? 'page' : undefined}
+            >
+              {test.name}
+            </a>
+          )}
           <a
             className="bar-link"
             href={links.home}
@@ -864,7 +855,7 @@ function App() {
       </header>
       <main id="main" tabIndex={-1}>
         {test && (
-          <TestHeader test={test} route={route} manage={manage} today={today} />
+          <TestHeader test={test} route={route} manage={manage} />
         )}
         <div className="container page">
           {update && (
