@@ -6,7 +6,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  CircleAlert,
   Eye,
   Minus,
   Pencil,
@@ -98,7 +97,6 @@ function Sheet({
       },
   )
   const [hadNotes] = useState(() => !!(state.positive || state.negative))
-  const [checked, setChecked] = useState(false)
   const [plain, setPlain] = useState(false)
   const { busy, error, run } = useRequest()
   const id = useId()
@@ -110,17 +108,14 @@ function Sheet({
   }
   const set = (key: Criterion, value: number) =>
     change({ values: { ...state.values, [key]: value } })
+  // Saving waits for a number on every criterion.
+  const left = criteria.filter(([key]) => state.values[key] == null).length
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const stay = (event.nativeEvent as SubmitEvent).submitter?.dataset.stay === 'true'
     const { smell, taste, texture, christmas } = state.values
-    if (smell == null || taste == null || texture == null || christmas == null) {
-      setChecked(true)
-      const missing = criteria.find(([key]) => state.values[key] == null)!
-      event.currentTarget.querySelector<HTMLElement>(`input[name="${id + missing[0]}"]`)?.focus()
-      return
-    }
+    if (smell == null || taste == null || texture == null || christmas == null) return
     setPlain(stay)
     void run(async () => {
       await onSave(
@@ -158,7 +153,6 @@ function Sheet({
         const value = state.values[key]
         const whole = value == null ? null : Math.floor(value)
         const half = value != null && value - Math.floor(value) === 0.5
-        const missing = checked && value == null
         return (
           <div className="criterion" key={key}>
             <div className="criterion-head">
@@ -170,7 +164,6 @@ function Sheet({
                 className="pad-numbers"
                 role="radiogroup"
                 aria-labelledby={id + key}
-                aria-describedby={missing ? id + key + 'error' : undefined}
               >
                 {Array.from({ length: 11 }, (_, n) => (
                   <label key={n}>
@@ -197,12 +190,6 @@ function Sheet({
                 ½
               </button>
             </div>
-            {missing && (
-              <p className="field-error" id={id + key + 'error'}>
-                <CircleAlert size={14} aria-hidden="true" />
-                Velg et tall fra 0 til 10.
-              </p>
-            )}
           </div>
         )
       })}
@@ -232,10 +219,22 @@ function Sheet({
       </details>
       <div className="sheet-actions">
         <ErrorNote>{error && error + ' Poengene står her fortsatt.'}</ErrorNote>
+        {left > 0 && (
+          <p className="muted small" id={id + 'left'}>
+            {left === criteria.length
+              ? 'Gi poeng på alle for å lagre.'
+              : `Mangler poeng på ${left === 1 ? 'én' : left}. Lagre blir tilgjengelig når alle har poeng.`}
+          </p>
+        )}
         {/* Passing the phone on is the leader's main move, so it leads; Enter submits the first button. */}
         <div className="sheet-buttons">
           {next && (
-            <Button type="submit" busy={busy && !plain && 'Lagrer …'} disabled={busy}>
+            <Button
+              type="submit"
+              busy={busy && !plain && 'Lagrer …'}
+              disabled={busy || left > 0}
+              aria-describedby={left ? id + 'left' : undefined}
+            >
               Lagre og neste: {next.name}
             </Button>
           )}
@@ -244,7 +243,8 @@ function Sheet({
             variant={next ? 'secondary' : undefined}
             data-stay="true"
             busy={busy && plain && 'Lagrer …'}
-            disabled={busy}
+            disabled={busy || left > 0}
+            aria-describedby={left ? id + 'left' : undefined}
           >
             Lagre
           </Button>
