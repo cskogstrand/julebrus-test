@@ -5,7 +5,7 @@ import type {
   ReactElement,
   ReactNode,
 } from "react";
-import { CandyOff, ChevronLeft, ChevronRight, CircleAlert, History, X } from "lucide-react";
+import { CandyOff, ChevronLeft, ChevronRight, CircleAlert, History, Star, X } from "lucide-react";
 import type { Entry, Reveal, SodaOptions } from "../shared/types";
 import { points } from "./format";
 import {
@@ -441,7 +441,7 @@ export function SodaTitle({
 
 export function DoorTab({ n }: { n: number }) {
   return (
-    <span className="door-tab">
+    <span className="door-tab" title={"Luke " + n}>
       <span className="sr-only">Luke </span>
       {n}
     </span>
@@ -463,16 +463,20 @@ export function ScoreBadge({
   value,
   color = "",
   small,
+  star,
 }: {
   value?: number | null;
   color?: string;
   small?: boolean;
+  star?: boolean;
 }) {
   return (
     <span
-      className={cls("score", small && "small")}
+      className={cls("score", small && "small", star && "starred")}
       data-ribbon={value == null ? undefined : ribbon(color)}
+      title={star ? "Snittpoeng" : undefined}
     >
+      {star && <Star size="0.8em" fill="currentColor" strokeWidth={0} aria-hidden="true" />}
       {value == null ? "–" : points(value)}
     </span>
   );
