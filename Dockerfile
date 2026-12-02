@@ -1,7 +1,11 @@
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# npm waits 5 minutes on a stalled registry connection and then gives up. Fail fast and try again.
+RUN for attempt in 1 2 3; do \
+      npm ci --no-audit --no-fund --fetch-timeout=60000 && exit 0; \
+      echo "npm ci failed (attempt $attempt), retrying" >&2; sleep 15; \
+    done; exit 1
 COPY . .
 RUN npm run build
 
