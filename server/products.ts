@@ -7,6 +7,7 @@ import {
   field,
   findOrCreateProduct,
   linkEntry,
+  placePhoto,
   productField,
   requireValue,
   storedTest,
@@ -34,9 +35,11 @@ function curatedProducts() {
 }
 
 // Links an entry that has no product: the curated mapping for the 2025 archive, the name split for
-// everything else. `brands` are the brands to recognise at the start of a name.
+// everything else. `brands` are the brands to recognise at the start of a name. The entry's photo,
+// stored in test `testId`, goes to the product when that has none.
 export function linkUnlinked(
   db: DatabaseSync,
+  testId: string,
   entry: Entry,
   source: string | null,
   brands: string[],
@@ -49,7 +52,9 @@ export function linkUnlinked(
   if (!brand) return
   const { color, sugar, container } = entry
   const product = findOrCreateProduct(db, { brand, name, color, sugar, container })
+  const photoId = entry.photoId
   linkEntry(entry, product)
+  placePhoto(db, testId, entry, photoId)
   if (!brands.some((other) => sameText(other, brand))) brands.push(brand)
 }
 
@@ -71,7 +76,7 @@ export function linkAllEntries(db: DatabaseSync) {
       const before = linked
       for (const entry of test.entries) {
         if (entry.productId || !entry.name) continue
-        linkUnlinked(db, entry, row.source == null ? null : String(row.source), brands)
+        linkUnlinked(db, String(row.id), entry, row.source == null ? null : String(row.source), brands)
         if (entry.productId) linked++
       }
       if (linked > before) update.run(JSON.stringify(test), row.id)
@@ -118,9 +123,15 @@ function merge(db: DatabaseSync, from: Product, into: Product) {
     )
     .all(from.id)
   const update = db.prepare('UPDATE tests SET document = ? WHERE id = ?')
+  // The merged product keeps its own photo, or takes the other's.
+  db.prepare('UPDATE OR IGNORE product_photos SET productId = ? WHERE productId = ?').run(
+    into.id,
+    from.id,
+  )
+  const target = catalog(db).get(into.id)!
   for (const row of rows) {
     const test = storedTest(row.document, products)
-    for (const entry of test.entries) if (entry.productId === from.id) linkEntry(entry, into)
+    for (const entry of test.entries) if (entry.productId === from.id) linkEntry(entry, target)
     update.run(JSON.stringify(test), row.id)
   }
   db.prepare('DELETE FROM products WHERE id = ?').run(from.id)

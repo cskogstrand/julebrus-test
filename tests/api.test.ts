@@ -174,6 +174,65 @@ test('brusbilder følger tilgang, redigering og sikkerhetskopi', async () => {
   }
 })
 
+test('bildet hører til brusen og vises i alle kalendere den står i', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-'))
+  const file = join(dir, 'db.sqlite')
+  let { server, base } = await start(file)
+  try {
+    const owner = client(base)
+    await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    const soda = { brand: 'Oskar Sylte', productName: 'Julebrus', color: 'Lilla' }
+    const old = await owner.ok('/tests', {
+      name: '2025',
+      startDate: '2025-12-01',
+      endDate: '2025-12-24',
+    })
+    const now = await owner.ok('/tests', testData)
+    const oldPath = '/tests/' + old.id + '/entries'
+    const nowPath = '/tests/' + now.id + '/entries'
+    const before = await owner.ok(oldPath, { ...soda, date: '2025-12-08' })
+    const after = await owner.ok(nowPath, { ...soda, date: '2026-12-01', photo })
+    const photoOf = async (testId: string) =>
+      (await owner.state()).tests.find((t) => t.id === testId)!.entries[0].photoId
+    const photoId = (await photoOf(now.id))!
+    assert.equal(await photoOf(old.id), photoId)
+    assert.deepEqual(Buffer.from(await (await owner.photo(old.id, photoId)).arrayBuffer()), bytes)
+    const backup = await owner.ok('/admin/export')
+    const exported = backup.tests.find((item: { test: TasteTest }) => item.test.id === old.id)
+    assert.equal(exported.photos[photoId], photo)
+
+    // Changing the soda in one calendar to a new product takes the photo along.
+    await owner.ok(oldPath, { ...soda, id: before.id, date: '2025-12-08', color: 'Rød' })
+    assert.equal(await photoOf(old.id), photoId)
+
+    // Removing it in one calendar removes it from the product, in every calendar.
+    await owner.ok(nowPath, { ...soda, id: after.id, date: '2026-12-01', photo: null })
+    assert.equal(await photoOf(now.id), undefined)
+    await stop(server)
+
+    // Databases from before product photos give each product the newest photo its sodas had.
+    const db = openStore(file)
+    const product = db.prepare('SELECT id FROM products WHERE color = ?').get('Lilla')!
+    const row = db.prepare('SELECT document FROM tests WHERE id = ?').get(now.id)!
+    const stored: TasteTest = JSON.parse(String(row.document))
+    stored.entries[0].photoId = photoId
+    db.prepare('UPDATE tests SET document = ? WHERE id = ?').run(JSON.stringify(stored), now.id)
+    db.prepare('INSERT INTO photos (testId, id, jpeg) VALUES (?,?,?)').run(now.id, photoId, bytes)
+    db.exec('DROP TABLE product_photos')
+    db.close()
+    ;({ server, base } = await start(file))
+    const again = client(base)
+    await again.ok('/login', adminAccount)
+    const entry = (await again.state()).tests.find((t) => t.id === now.id)!.entries[0]
+    assert.equal(entry.productId, product.id)
+    assert.equal(entry.photoId, photoId)
+    assert.equal((await again.photo(now.id, photoId)).status, 200)
+  } finally {
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagring og tilbakekalling', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-api-'))
   const database = join(dir, 'persistent.sqlite')

@@ -30,6 +30,7 @@ import {
   forViewer,
   HttpError,
   openStore,
+  testPhoto,
   readTest,
   record,
   requireValue,
@@ -200,9 +201,9 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
     .sort((a, b) => Number(a.bonus) - Number(b.bonus))
   const photoId = todays.find((entry) => entry.photoId)?.photoId
   if (match[2] === 'today.jpg') {
-    const row = photoId && db.prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?').get(test.id, photoId)
-    requireValue(row, 404, 'Dagens brus har ikke bilde.')
-    return row.jpeg as Uint8Array
+    const jpeg = photoId && testPhoto(db, test, photoId)
+    requireValue(jpeg, 404, 'Dagens brus har ikke bilde.')
+    return jpeg
   }
   const calendar = test.entries.map(({ photoId, ...entry }) => entry)
   if (match[2] === 'calendar') return { calendar }
@@ -351,12 +352,9 @@ export function createApp(options: ServerOptions) {
       if (request.method === 'GET' && photo) {
         const user = sessionUser(db, request)
         requireValue(user, 401, 'Logg inn for å fortsette.')
-        readTest(db, user, photo[1])
-        const row = db
-          .prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?')
-          .get(photo[1], photo[2])
-        requireValue(row, 404, 'Fant ikke bildet.')
-        jpeg(response, row.jpeg, true)
+        const bytes = testPhoto(db, readTest(db, user, photo[1]), photo[2])
+        requireValue(bytes, 404, 'Fant ikke bildet.')
+        jpeg(response, bytes, true)
         return
       }
       const avatar = /^\/api\/users\/([^/]+)\/avatar\/([a-f0-9]{64})$/.exec(path)
