@@ -306,19 +306,30 @@ function Log({ p }: { p: TestPageProps }) {
   const lines = test.activity
     .filter((line) => !secret.some((name) => line.text.includes(name)))
     .sort((a, b) => b.at.localeCompare(a.at))
+  // ponytail: a line has only text, so its author is the participant or account whose name starts it,
+  // longest name first. Store the author's id on Activity if names ever start lines by coincidence.
+  const people = [
+    ...test.participants.map((person) => ({ name: person.name, userId: person.userId })),
+    ...p.state.users.map((user) => ({ name: user.name, userId: user.id })),
+  ].sort((a, b) => b.name.length - a.name.length)
+  const author = (text: string) => people.find((who) => text.startsWith(who.name + ' '))
   return (
     <section className="card stack tight ppl-log" aria-labelledby="ppl-log">
       <h2 id="ppl-log">Aktivitet</h2>
       {lines.length ? (
         <ol>
-          {(all ? lines : lines.slice(0, 10)).map((line) => (
-            <li key={line.id}>
-              <time dateTime={line.at}>
-                {dateLabel(line.at, { dateStyle: 'medium', timeStyle: 'short' })}
-              </time>
-              {line.text}
-            </li>
-          ))}
+          {(all ? lines : lines.slice(0, 10)).map((line) => {
+            const who = author(line.text)
+            return (
+              <li key={line.id}>
+                {who && <Avatar name={who.name} userId={who.userId} />}
+                <time dateTime={line.at}>
+                  {dateLabel(line.at, { dateStyle: 'medium', timeStyle: 'short' })}
+                </time>
+                <span>{line.text}</span>
+              </li>
+            )
+          })}
         </ol>
       ) : (
         <p className="muted">Her kommer poeng, nye bruser og endringer i kalenderen.</p>

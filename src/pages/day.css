@@ -435,12 +435,12 @@
   min-height: 44px;
   text-align: left;
 }
-.table-now li span:first-child {
+.table-now-name {
   flex: 1;
   min-width: 0;
   font-weight: 700;
 }
-.table-now button:hover span:first-child {
+.table-now button:hover .table-now-name {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;

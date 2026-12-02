@@ -528,7 +528,8 @@ function Scoring({
           {table.map(({ participant, score, skipped }) => {
             const line = (
               <>
-                <span>{participant.name}</span>
+                <Avatar name={participant.name} userId={participant.userId} />
+                <span className="table-now-name">{participant.name}</span>
                 <span className={score ? 'num' : 'muted'}>
                   {value(score) ??
                     (skipped ? 'står over' : drafted(participant.id) ? 'ikke lagret' : 'venter')}
