@@ -1,44 +1,122 @@
-import { Fragment, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Camera, ImagePlus } from 'lucide-react'
+import { Fragment, useId, useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Camera, ImagePlus, Plus } from 'lucide-react'
 import type { Product, SodaOptions } from '../../shared/types'
 import { brandsOf, productLabel, similarBrands, tidy } from '../../shared/products'
 import { post } from '../api'
-import { listed, productPhotos } from '../model'
+import { isSugarFree, listed, productPhotos, ribbon } from '../model'
 import type { PageProps } from '../model'
 import { readPhoto } from '../photo'
-import { Button, Dialog, ErrorNote, Field, useRequest } from '../ui'
+import {
+  Button,
+  ContainerShape,
+  containerKind,
+  Dialog,
+  Drop,
+  ErrorNote,
+  Field,
+  SugarIcon,
+  useRequest,
+} from '../ui'
 import { PhotoCell, Webcam, webcam } from './setup-photo'
 
-// One of the admin's lists as a select. A soda whose stored value has left the list keeps it as an extra
-// choice until another one is picked.
-export function Choice({
+// One of the admin's lists as icon radios, the same icons as the soda's facts. The picked one's name follows
+// the heading, so the buttons keep their places; the names show on hover and to screen readers. A soda whose
+// stored value has left the list keeps it as an extra choice until another one is picked.
+function IconChoice({
+  label,
   list,
   value,
   onChange,
-  ...rest
+  icon,
+  describe = (name) => name,
+  add,
 }: {
+  label: string
   list: { name: string }[]
   value: string
   onChange: (value: string) => void
-  id?: string
-  'aria-label'?: string
+  icon: (name: string) => ReactNode
+  describe?: (name: string) => string
+  // A last button in the group, to add a choice to the list.
+  add?: ReactNode
 }) {
+  const group = useId()
   const known = listed(list, value)?.name
-  const unlisted = value && !known ? value + ' (ikke i listen)' : undefined
+  const names = ['', ...list.map(({ name }) => name), ...(value && !known ? [value] : [])]
+  const text = (name: string) =>
+    !name ? 'Ukjent' : describe(name) + (name === value && !known ? ' (ikke i listen)' : '')
   return (
-    <select
-      {...rest}
-      value={known ?? value}
-      title={unlisted}
-      onChange={(event) => onChange(event.currentTarget.value)}
-    >
-      <option value="">Ukjent</option>
-      {list.map(({ name }) => (
-        <option key={name}>{name}</option>
-      ))}
-      {unlisted && <option value={value}>{unlisted}</option>}
-    </select>
+    <fieldset className="choices">
+      <legend>
+        {label}
+        <span aria-hidden="true">: <span className="legend-value">{text(known ?? value)}</span></span>
+      </legend>
+      <div className="segmented icon-choice">
+        {names.map((name) => (
+          <label key={name} title={text(name)}>
+            <input
+              type="radio"
+              name={group}
+              checked={(known ?? value) === name}
+              onChange={() => onChange(name)}
+            />
+            {name ? <span className="soda-fact">{icon(name)}</span> : <b aria-hidden="true">?</b>}
+            <span className="sr-only">{text(name)}</span>
+          </label>
+        ))}
+        {add}
+      </div>
+    </fieldset>
+  )
+}
+
+type Color = SodaOptions['colors'][number]
+
+// Adds a colour to the admin's list, for everyone. Admins only: the server checks the name and code.
+export const colorAdder = (p: PageProps) => async (color: Color) => {
+  await post('admin/options', { ...p.state.options, colors: [...p.state.options.colors, color] })
+  await p.reload()
+}
+
+// A name and a colour code for a new colour, under the colour choices. Not a form: it sits in the soda's.
+function NewColor({ onAdd, onClose }: { onAdd: (color: Color) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState('')
+  const [hex, setHex] = useState('#3b82c4')
+  const { busy, error, run } = useRequest()
+  const add = () => void run(() => onAdd({ name: tidy(name), hex }))
+  return (
+    <div className="stack tight">
+      <div className="row">
+        <input
+          autoFocus
+          maxLength={80}
+          autoComplete="off"
+          placeholder="Navn på fargen"
+          aria-label="Navn på ny farge"
+          value={name}
+          onChange={(event) => setName(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            if (tidy(name)) add()
+          }}
+        />
+        <input
+          type="color"
+          aria-label="Fargekode for ny farge"
+          value={hex}
+          onChange={(event) => setHex(event.currentTarget.value)}
+        />
+        <Button compact disabled={!tidy(name)} busy={busy && 'Legger til …'} onClick={add}>
+          Legg til
+        </Button>
+        <Button variant="quiet" compact disabled={busy} onClick={onClose}>
+          Avbryt
+        </Button>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+    </div>
   )
 }
 
@@ -50,6 +128,7 @@ export function ProductFields({
   options,
   brands,
   brandFixed,
+  addColor,
   onChange,
 }: {
   value: ProductValues
@@ -58,9 +137,12 @@ export function ProductFields({
   brands: string[]
   // The brand was chosen before the form opened, and shows as text.
   brandFixed?: boolean
+  // Offers a plus among the colours, for admins.
+  addColor?: (color: Color) => Promise<void>
   onChange: (patch: Partial<ProductValues>) => void
 }) {
   const similar = brandFixed ? [] : similarBrands(value.brand, brands)
+  const [addingColor, setAddingColor] = useState(false)
   return (
     <>
       <Field
@@ -105,27 +187,59 @@ export function ProductFields({
         />
       </Field>
       <div className="product-variant">
-        <Field label="Farge">
-          <Choice
-            list={options.colors}
-            value={value.color}
-            onChange={(color) => onChange({ color })}
+        <IconChoice
+          label="Farge"
+          list={options.colors}
+          value={value.color}
+          onChange={(color) => onChange({ color })}
+          icon={(name) => (
+            <span data-ribbon={ribbon(name)}>
+              <Drop />
+            </span>
+          )}
+          add={
+            addColor && (
+              <button
+                type="button"
+                title="Legg til ny farge"
+                aria-label="Legg til ny farge"
+                aria-expanded={addingColor}
+                onClick={() => setAddingColor(!addingColor)}
+              >
+                <Plus size={16} aria-hidden="true" />
+              </button>
+            )
+          }
+        />
+        {addColor && addingColor && (
+          <NewColor
+            onAdd={async (color) => {
+              await addColor(color)
+              onChange({ color: color.name })
+              setAddingColor(false)
+            }}
+            onClose={() => setAddingColor(false)}
           />
-        </Field>
-        <Field label="Sukker">
-          <Choice
-            list={options.sugars}
-            value={value.sugar}
-            onChange={(sugar) => onChange({ sugar })}
-          />
-        </Field>
-        <Field label="Emballasje">
-          <Choice
-            list={options.containers}
-            value={value.container}
-            onChange={(container) => onChange({ container })}
-          />
-        </Field>
+        )}
+        <IconChoice
+          label="Sukker"
+          list={options.sugars}
+          value={value.sugar}
+          onChange={(sugar) => onChange({ sugar })}
+          icon={(name) => <SugarIcon free={isSugarFree(name)} />}
+          describe={(name) => (isSugarFree(name) ? 'Sukkerfri' : 'Med sukker')}
+        />
+        <IconChoice
+          label="Emballasje"
+          list={options.containers}
+          value={value.container}
+          onChange={(container) => onChange({ container })}
+          icon={(name) => (
+            <svg viewBox="0 0 30 56" fill="currentColor" aria-hidden="true">
+              <ContainerShape kind={containerKind(name)} />
+            </svg>
+          )}
+        />
       </div>
     </>
   )
@@ -137,12 +251,14 @@ export function NewSoda({
   brand,
   options,
   brands,
+  addColor,
   onAdd,
   onClose,
 }: {
   brand: string
   options: SodaOptions
   brands: string[]
+  addColor?: (color: Color) => Promise<void>
   onAdd: (values: ProductValues, photo?: string) => void
   onClose: () => void
 }) {
@@ -172,7 +288,8 @@ export function NewSoda({
           options={options}
           brands={brands}
           brandFixed={!!brand}
-          onChange={(patch) => setDraft({ ...draft, ...patch })}
+          addColor={addColor}
+          onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
         />
         <fieldset className="stack tight product-photos">
           <legend>Bilde</legend>
@@ -324,7 +441,7 @@ export function EditProduct({
 }) {
   const [draft, setDraft] = useState(product)
   const { busy, error, run } = useRequest()
-  const set = (patch: Partial<Product>) => setDraft({ ...draft, ...patch })
+  const set = (patch: Partial<Product>) => setDraft((current) => ({ ...current, ...patch }))
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -356,6 +473,7 @@ export function EditProduct({
           value={draft}
           options={p.state.options}
           brands={brandsOf(p.state.products)}
+          addColor={colorAdder(p)}
           onChange={set}
         />
         <ProductPhotos p={p} product={product} />
