@@ -313,9 +313,22 @@ export function createApp(options: ServerOptions) {
   let setupKey = options.setupKey || randomBytes(24).toString('base64url')
   const limit = loginLimiter()
   const secure = options.secureCookies ?? false
+  // Open screens listening for changes. They only hear that something changed and fetch their own state.
+  const listeners = new Set<ServerResponse>()
+  const notify = () => {
+    for (const listener of listeners) listener.write('data: change\n\n')
+  }
+  // Keeps proxies from closing a quiet stream.
+  const keepAlive = setInterval(() => {
+    for (const listener of listeners) listener.write(': ping\n\n')
+  }, 25_000).unref()
   const server = createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'same-origin')
+    if (request.method === 'POST')
+      response.once('finish', () => {
+        if (response.statusCode < 400) notify()
+      })
     try {
       let path
       try {
@@ -345,6 +358,18 @@ export function createApp(options: ServerOptions) {
           response.setHeader('Content-Type', 'text/calendar; charset=utf-8')
           response.end(result)
         }
+        return
+      }
+      if (request.method === 'GET' && path === '/api/events') {
+        requireValue(sessionUser(db, request), 401, 'Logg inn for å fortsette.')
+        response.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-store',
+          'X-Accel-Buffering': 'no',
+        })
+        response.write(': open\n\n')
+        listeners.add(response)
+        request.once('close', () => listeners.delete(response))
         return
       }
       if (request.method === 'GET' && path === '/api/state') {
@@ -529,7 +554,11 @@ export function createApp(options: ServerOptions) {
       )
     }
   })
-  server.on('close', () => db.close())
+  server.on('close', () => {
+    clearInterval(keepAlive)
+    for (const listener of listeners) listener.end()
+    db.close()
+  })
   return { server, setupRequired: needsSetup(db), setupKey }
 }
 

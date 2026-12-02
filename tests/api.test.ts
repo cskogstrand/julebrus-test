@@ -73,6 +73,7 @@ function client(base: string) {
       fetch(base + productPhotoUrl(productId, photoId), { headers: { cookie } }),
     avatar: (userId: string, hash: string) =>
       fetch(base + avatarUrl(userId, hash), { headers: { cookie } }),
+    events: (signal?: AbortSignal) => fetch(base + '/api/events', { headers: { cookie }, signal }),
   }
 }
 
@@ -112,6 +113,30 @@ function day(offset: number) {
   date.setUTCDate(date.getUTCDate() + offset)
   return date.toISOString().slice(0, 10)
 }
+
+test('åpne skjermer hører straks når noen lagrer', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-api-'))
+  const { base, server } = await start(join(dir, 'events.sqlite'))
+  const abort = new AbortController()
+  try {
+    const owner = client(base),
+      member = client(base)
+    assert.equal((await member.events()).status, 401)
+    await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    await owner.ok('/users', account)
+    await member.ok('/login', { username: account.username, password: account.password })
+    const stream = await member.events(abort.signal)
+    assert.equal(stream.headers.get('content-type'), 'text/event-stream')
+    const reader = stream.body!.pipeThrough(new TextDecoderStream()).getReader()
+    assert.match((await reader.read()).value!, /^: open/)
+    await owner.ok('/users', { ...account, username: 'annen', name: 'Annen' })
+    assert.match((await reader.read()).value!, /data: change/)
+  } finally {
+    abort.abort()
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
 
 test('brusbilder hører til produktet, med luken som peker på et av dem', async () => {
   const { server, base } = await start(':memory:')
