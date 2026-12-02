@@ -6,12 +6,17 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Droplets,
   Eye,
+  Flower2,
+  Lollipop,
   Minus,
   Pencil,
   Plus,
+  TreePine,
   X,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { Entry, Participant, Score } from '../../shared/types'
 import { post } from '../api'
 import { count, criteria, longDate, points } from '../format'
@@ -49,6 +54,13 @@ interface Draft {
   values: Record<Criterion, number | null>
   positive: string
   negative: string
+}
+
+const criterionIcons: Record<Criterion, LucideIcon> = {
+  smell: Flower2,
+  taste: Lollipop,
+  texture: Droplets,
+  christmas: TreePine,
 }
 
 const decimal = (n: number) => n.toLocaleString('nb-NO', { maximumFractionDigits: 2 })
@@ -142,11 +154,17 @@ function Sheet({
     criteria.find(([key]) => values[key] == null)?.[0] ??
     null
   const [open, setOpen] = useState<Criterion | null>(() => firstMissing(state.values))
+  // ½ is a toggle on the pad: pressed before a number, that number lands on its half.
+  const [armed, setArmed] = useState(false)
+  function toggle(key: Criterion | null) {
+    setArmed(false)
+    setOpen(key)
+  }
   // A tapped number moves on to the next criterion still missing one; arrow keys stay put.
-  function pick(key: Criterion, n: number, tapped: boolean) {
+  function pick(key: Criterion, n: number) {
     const values = { ...state.values, [key]: n }
     change({ values })
-    if (tapped) setOpen(firstMissing(values, criteria.findIndex(([k]) => k === key)))
+    toggle(firstMissing(values, criteria.findIndex(([k]) => k === key)))
   }
   // Saving waits for a number on every criterion.
   const left = criteria.filter(([key]) => state.values[key] == null).length
@@ -195,54 +213,53 @@ function Sheet({
         const whole = value == null ? null : Math.floor(value)
         const half = value != null && value - Math.floor(value) === 0.5
         const expanded = open === key
+        // With no number yet, ½ shows whether it is armed; after, whether the number is a half.
+        const halfOn = value == null ? armed : half
+        const at = (n: number) => (halfOn && n < 10 ? n + 0.5 : n)
+        const Icon = criterionIcons[key]
         return (
           <div className={cls('criterion', expanded && 'open')} key={key}>
-            <div className="criterion-head">
-              <button
-                type="button"
-                className="criterion-toggle"
-                aria-expanded={expanded}
-                aria-controls={id + key + 'pad'}
-                onClick={() => setOpen(expanded ? null : key)}
-              >
-                <span id={id + key}>{label}</span>
-                <b className="criterion-value">{value == null ? '–' : decimal(value)}</b>
-                <ChevronDown size={18} aria-hidden="true" />
-              </button>
-              {/* The half point sits on the row, so it still works after the pad has moved on. */}
-              <button
-                type="button"
-                className="pad-half"
-                aria-pressed={half}
-                aria-label={'½ poeng, ' + label}
-                disabled={whole == null || whole === 10}
-                onClick={() => whole != null && set(key, half ? whole : whole + 0.5)}
-              >
-                ½
-              </button>
-            </div>
+            <button
+              type="button"
+              className="criterion-toggle"
+              aria-expanded={expanded}
+              aria-controls={id + key + 'pad'}
+              onClick={() => toggle(expanded ? null : key)}
+            >
+              <Icon size={18} aria-hidden="true" />
+              <span id={id + key}>{label}</span>
+              <b className="criterion-value">{value == null ? '–' : decimal(value)}</b>
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
             {expanded && (
-              <div
-                className="pad-numbers"
-                id={id + key + 'pad'}
-                role="radiogroup"
-                aria-labelledby={id + key}
-              >
-                {Array.from({ length: 11 }, (_, n) => (
-                  <label key={n}>
-                    {/* Arrow keys arrive as change, and as clicks with no count (detail 0); only a tap moves on. */}
-                    <input
-                      type="radio"
-                      name={id + key}
-                      checked={whole === n}
-                      onChange={() => set(key, n)}
-                      onClick={(event) =>
-                        event.detail > 0 ? pick(key, n, true) : value !== n && set(key, n)
-                      }
-                    />
-                    {n}
-                  </label>
-                ))}
+              <div className="pad" id={id + key + 'pad'}>
+                <div className="pad-numbers" role="radiogroup" aria-labelledby={id + key}>
+                  {Array.from({ length: 11 }, (_, n) => (
+                    <label key={n}>
+                      {/* Arrow keys arrive as change, and as clicks with no count (detail 0); only a tap moves on. */}
+                      <input
+                        type="radio"
+                        name={id + key}
+                        checked={whole === n}
+                        onChange={() => set(key, at(n))}
+                        onClick={(event) => event.detail > 0 && pick(key, at(n))}
+                      />
+                      {n}
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="pad-half"
+                  aria-pressed={halfOn}
+                  aria-label={'½ poeng, ' + label}
+                  disabled={whole === 10}
+                  onClick={() =>
+                    whole == null ? setArmed(!armed) : set(key, half ? whole : whole + 0.5)
+                  }
+                >
+                  ½
+                </button>
               </div>
             )}
           </div>
