@@ -22,7 +22,6 @@ import { post } from '../api'
 import { count, criteria, longDate, points } from '../format'
 import type { Criterion } from '../format'
 import {
-  avatarSrc,
   days,
   isVisible,
   links,
@@ -493,9 +492,7 @@ function Scoring({
                       aria-pressed={participant.id === person.id}
                       onClick={() => onShow(participant)}
                     >
-                      {avatarSrc(participant.userId) && (
-                        <Avatar name={participant.name} userId={participant.userId} />
-                      )}
+                      <Avatar name={participant.name} userId={participant.userId} />
                       {participant.name}
                       {score ? (
                         <>
