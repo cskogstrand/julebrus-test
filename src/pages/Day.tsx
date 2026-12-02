@@ -176,6 +176,7 @@ function Sheet({
     <form className="card sheet" noValidate onSubmit={submit}>
       <div className="sheet-head">
         <h2 className="sheet-title" tabIndex={-1}>
+          <Avatar name={person.name} userId={person.userId} />
           {person.name} gir poeng
         </h2>
         <button

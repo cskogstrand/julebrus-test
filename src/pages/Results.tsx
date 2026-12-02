@@ -13,7 +13,7 @@ import {
   partial,
 } from '../model'
 import type { TestPageProps } from '../model'
-import { Bottle, Button, DoorTab, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
+import { Avatar, Bottle, Button, DoorTab, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
 import { Finale } from './Finale'
 import './results.css'
 
@@ -273,7 +273,10 @@ export default function Results(p: TestPageProps) {
                 </th>
                 {test.participants.map((person) => (
                   <th scope="col" className="num" key={person.id}>
-                    <a href={links.people(test.id, person.id)}>{person.name}</a>
+                    <a href={links.people(test.id, person.id)}>
+                      <Avatar name={person.name} userId={person.userId} />
+                      <span>{person.name}</span>
+                    </a>
                   </th>
                 ))}
                 <th scope="col" className="num col-points">

@@ -13,7 +13,6 @@ import {
   Share,
   SunMoon,
   Trophy,
-  UserRound,
   Users,
   X,
 } from 'lucide-react'
@@ -383,7 +382,7 @@ function Search({
           name: person.name,
           sub: 'Deltaker · ' + test.name,
           href: links.people(test.id, person.id),
-          icon: <UserRound size={20} aria-hidden="true" />,
+          icon: <Avatar name={person.name} userId={person.userId} />,
         })),
       ]
     })
