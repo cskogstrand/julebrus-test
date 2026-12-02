@@ -31,7 +31,13 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Fail fast on a stalled registry connection and try again; see the Dockerfile.
+      - run: |
+          for attempt in 1 2 3; do
+            npm ci --ignore-scripts --no-audit --no-fund --fetch-timeout=60000 && exit 0
+            echo "npm ci failed (attempt $attempt), retrying" >&2; sleep 15
+          done
+          exit 1
       - run: npm run test:release
       - name: Read requested and published versions
         id: metadata
@@ -102,7 +108,13 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Fail fast on a stalled registry connection and try again; see the Dockerfile.
+      - run: |
+          for attempt in 1 2 3; do
+            npm ci --ignore-scripts --no-audit --no-fund --fetch-timeout=60000 && exit 0
+            echo "npm ci failed (attempt $attempt), retrying" >&2; sleep 15
+          done
+          exit 1
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
         with:
           registry: ghcr.io
