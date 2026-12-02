@@ -354,28 +354,28 @@
   opacity: 0;
   cursor: pointer;
 }
-.sheet-notes summary {
-  display: flex;
+/* Notes show as tags on the sheet; the button opens the note dialog. */
+.sheet-notes {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding-top: 4px;
+}
+.sheet-notes .notes {
+  padding: 0;
+}
+.sheet-note-button {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding-block: 10px;
+  min-height: 44px;
   border-radius: var(--r-control);
   color: var(--ink-2);
   font-weight: 700;
-  list-style: none;
   cursor: pointer;
 }
-.sheet-notes summary::-webkit-details-marker {
-  display: none;
-}
-.sheet-notes summary svg {
-  transition: transform 150ms ease-out;
-}
-.sheet-notes[open] summary svg {
-  transform: rotate(180deg);
-}
-.sheet-notes .stack {
-  padding-block: 4px 8px;
+.sheet-note-button:hover {
+  color: var(--ink);
 }
 /* The save button stays within reach above the tab bar. */
 .sheet-actions {

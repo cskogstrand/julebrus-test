@@ -31,6 +31,7 @@ import {
   Avatar,
   Bottle,
   Button,
+  Dialog,
   DoorTab,
   ErrorNote,
   Field,
@@ -56,6 +57,33 @@ const mineFirst = (test: TestPageProps['test'], entryId: string, meId?: string) 
   roundTable(test, entryId, true).sort(
     (a, b) => Number(b.participant.id === meId) - Number(a.participant.id === meId),
   )
+
+// What a person liked and what pulled the soda down, as two short tags; nothing when both are empty.
+function Notes({ positive, negative }: { positive?: string; negative?: string }) {
+  if (!positive && !negative) return null
+  return (
+    <ul className="notes">
+      {positive && (
+        <li className="note plus">
+          <Plus size={14} strokeWidth={3} aria-hidden="true" />
+          <span>
+            <span className="sr-only">Likte: </span>
+            {positive}
+          </span>
+        </li>
+      )}
+      {negative && (
+        <li className="note minus">
+          <Minus size={14} strokeWidth={3} aria-hidden="true" />
+          <span>
+            <span className="sr-only">Trakk ned: </span>
+            {negative}
+          </span>
+        </li>
+      )}
+    </ul>
+  )
+}
 
 function Sheet({
   p,
@@ -96,7 +124,7 @@ function Sheet({
         negative: existing?.negative ?? '',
       },
   )
-  const [hadNotes] = useState(() => !!(state.positive || state.negative))
+  const [noting, setNoting] = useState(false)
   const [plain, setPlain] = useState(false)
   const { busy, error, run } = useRequest()
   const id = useId()
@@ -219,30 +247,49 @@ function Sheet({
           </div>
         )
       })}
-      <details className="sheet-notes" open={hadNotes || undefined}>
-        <summary>
-          {hadNotes ? 'Notat' : 'Legg til notat'}
-          <ChevronDown size={18} aria-hidden="true" />
-        </summary>
-        <div className="stack">
-          <Field label="Hva likte du?">
-            <textarea
-              rows={2}
-              maxLength={1500}
-              value={state.positive}
-              onChange={(event) => change({ positive: event.currentTarget.value })}
-            />
-          </Field>
-          <Field label="Hva trakk ned?">
-            <textarea
-              rows={2}
-              maxLength={1500}
-              value={state.negative}
-              onChange={(event) => change({ negative: event.currentTarget.value })}
-            />
-          </Field>
-        </div>
-      </details>
+      <div className="sheet-notes">
+        <Notes positive={state.positive.trim()} negative={state.negative.trim()} />
+        <button type="button" className="sheet-note-button" onClick={() => setNoting(true)}>
+          {state.positive.trim() || state.negative.trim() ? (
+            <>
+              <Pencil size={16} aria-hidden="true" />
+              Endre notat
+            </>
+          ) : (
+            <>
+              <Plus size={18} aria-hidden="true" />
+              Legg til notat
+            </>
+          )}
+        </button>
+      </div>
+      {/* Typing goes straight into the draft, so closing the dialog in any way keeps the text. */}
+      {noting && (
+        <Dialog title="Notat" onClose={() => setNoting(false)}>
+          <div className="stack">
+            <Field label="Hva likte du?">
+              <textarea
+                rows={3}
+                maxLength={1500}
+                data-autofocus
+                value={state.positive}
+                onChange={(event) => change({ positive: event.currentTarget.value })}
+              />
+            </Field>
+            <Field label="Hva trakk ned?">
+              <textarea
+                rows={3}
+                maxLength={1500}
+                value={state.negative}
+                onChange={(event) => change({ negative: event.currentTarget.value })}
+              />
+            </Field>
+            <Button type="button" onClick={() => setNoting(false)}>
+              Ferdig
+            </Button>
+          </div>
+        </Dialog>
+      )}
       <div className="sheet-actions">
         <ErrorNote>{error && error + ' Poengene står her fortsatt.'}</ErrorNote>
         {left > 0 && (
@@ -670,28 +717,7 @@ function Soda({
                         </Button>
                       )}
                     </div>
-                    {score && (score.positive || score.negative) && (
-                      <ul className="notes">
-                        {score.positive && (
-                          <li className="note plus">
-                            <Plus size={14} strokeWidth={3} aria-hidden="true" />
-                            <span>
-                              <span className="sr-only">Likte: </span>
-                              {score.positive}
-                            </span>
-                          </li>
-                        )}
-                        {score.negative && (
-                          <li className="note minus">
-                            <Minus size={14} strokeWidth={3} aria-hidden="true" />
-                            <span>
-                              <span className="sr-only">Trakk ned: </span>
-                              {score.negative}
-                            </span>
-                          </li>
-                        )}
-                      </ul>
-                    )}
+                    {score && <Notes positive={score.positive} negative={score.negative} />}
                   </li>
                 )
               })}
