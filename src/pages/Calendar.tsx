@@ -463,9 +463,12 @@ export default function Calendar(p: TestPageProps) {
     return (
       <>
         <div className="today-head">
-          <span className="cell today-portrait" data-pastel={pastel(index)}>
-            <Bottle entry={main} testId={test.id} size="l" zoom />
-          </span>
+          <div className="today-side">
+            <span className="cell today-portrait" data-pastel={pastel(index)}>
+              <Bottle entry={main} testId={test.id} size="l" zoom />
+            </span>
+            <SodaMeta entry={main} />
+          </div>
           <div className="today-title">
             <h2 id="today-title">
               <a href={links.day(test.id, today)}>
@@ -476,7 +479,6 @@ export default function Calendar(p: TestPageProps) {
               <DoorTab n={day.door} /> I dag,{' '}
               {dateLabel(today, { day: 'numeric', month: 'long' }).replace(' ', ' ')}
             </p>
-            <SodaMeta entry={main} />
           </div>
         </div>
         {row && (!mine || mine.score) && (

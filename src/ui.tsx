@@ -5,7 +5,7 @@ import type {
   ReactElement,
   ReactNode,
 } from "react";
-import { CandyOff, ChevronLeft, ChevronRight, CircleAlert, History, Star, X } from "lucide-react";
+import { Candy, CandyOff, ChevronLeft, ChevronRight, CircleAlert, History, Star, X } from "lucide-react";
 import type { Entry, Reveal, SodaOptions } from "../shared/types";
 import { points } from "./format";
 import {
@@ -378,35 +378,43 @@ function PhotoView({
   );
 }
 
-// Colour, container and sugar as small illustrated facts: a drop in the soda's colour, the container's outline.
+// Colour, container and sugar as icons only (names for screen readers and hover): a drop in the soda's colour,
+// the container's outline, a candy with or without a strike.
 export function SodaMeta({
   entry,
 }: {
   entry: Pick<Entry, "color" | "container" | "sugar">;
 }) {
   const sugarFree = isSugarFree(entry.sugar);
-  if (!entry.color && !entry.container && !sugarFree) return null;
+  if (!entry.color && !entry.container && !entry.sugar) return null;
   return (
     <span className="soda-meta">
       {entry.color && (
-        <span className="soda-fact" data-ribbon={ribbon(entry.color)}>
+        <span className="soda-fact" data-ribbon={ribbon(entry.color)} title={entry.color + " brus"}>
           <Drop />
-          {entry.color} brus
+          <span className="sr-only">{entry.color} brus</span>
         </span>
       )}
       {entry.container && (
-        <span className="soda-fact">
+        <span className="soda-fact" title={entry.container}>
           <svg viewBox="0 0 30 56" fill="currentColor" aria-hidden="true">
             <ContainerShape kind={containerKind(entry.container)} />
           </svg>
-          {entry.container}
+          <span className="sr-only">{entry.container}</span>
         </span>
       )}
-      {sugarFree && (
-        <span className="soda-fact sugar-free">
+      {sugarFree ? (
+        <span className="soda-fact sugar-free" title="Sukkerfri">
           <CandyOff aria-hidden="true" />
-          Sukkerfri
+          <span className="sr-only">Sukkerfri</span>
         </span>
+      ) : (
+        entry.sugar && (
+          <span className="soda-fact" title="Med sukker">
+            <Candy aria-hidden="true" />
+            <span className="sr-only">Med sukker</span>
+          </span>
+        )
       )}
     </span>
   );
