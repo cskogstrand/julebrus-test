@@ -47,16 +47,7 @@
   justify-items: start;
   gap: 6px;
 }
-/* The leader's edit link: a quiet pencil in the title's top corner. */
-.soda-title:has(.soda-edit) {
-  position: relative;
-  padding-right: 44px;
-}
-.soda-edit {
-  position: absolute;
-  top: -4px;
-  right: -8px;
-}
+
 .soda-when {
   display: flex;
   flex-wrap: wrap;
@@ -613,14 +604,17 @@
 .quick-color {
   grid-column: 1 / -1;
   display: grid;
-  gap: 6px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 12px;
   border-radius: var(--r-control);
   background: var(--lilac);
 }
-/* Full width on a phone; beside a wide header it stays the width of its select. */
+.quick-color-title {
+  font-weight: 700;
+}
+/* Full width on a phone; on a wide page it keeps to the width of the choices. */
 @media (min-width: 760px) {
   .quick-color {
-    max-width: 320px;
+    max-width: 560px;
   }
 }

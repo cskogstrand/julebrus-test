@@ -1,10 +1,10 @@
 import { Fragment, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Camera, ImagePlus, Plus } from 'lucide-react'
-import type { Product, SodaOptions } from '../../shared/types'
+import { Camera, ImagePlus, Pencil, Plus } from 'lucide-react'
+import type { Entry, Product, SodaOptions } from '../../shared/types'
 import { brandsOf, productLabel, similarBrands, tidy } from '../../shared/products'
 import { post } from '../api'
-import { isSugarFree, listed, productPhotos, ribbon } from '../model'
+import { isSugarFree, links, listed, productPhotos, ribbon } from '../model'
 import type { PageProps } from '../model'
 import { readPhoto } from '../photo'
 import {
@@ -68,6 +68,63 @@ function IconChoice({
         {add}
       </div>
     </fieldset>
+  )
+}
+
+export type Fact = 'color' | 'sugar' | 'container'
+
+// One of a soda's three facts as icon radios: the same choices in the soda's form and on its day page.
+export function FactChoice({
+  fact,
+  options,
+  value,
+  onChange,
+  add,
+}: {
+  fact: Fact
+  options: SodaOptions
+  value: string
+  onChange: (value: string) => void
+  add?: ReactNode
+}) {
+  if (fact === 'color')
+    return (
+      <IconChoice
+        label="Farge"
+        list={options.colors}
+        value={value}
+        onChange={onChange}
+        icon={(name) => (
+          <span data-ribbon={ribbon(name)}>
+            <Drop />
+          </span>
+        )}
+        add={add}
+      />
+    )
+  if (fact === 'sugar')
+    return (
+      <IconChoice
+        label="Sukker"
+        list={options.sugars}
+        value={value}
+        onChange={onChange}
+        icon={(name) => <SugarIcon free={isSugarFree(name)} />}
+        describe={(name) => (isSugarFree(name) ? 'Sukkerfri' : 'Med sukker')}
+      />
+    )
+  return (
+    <IconChoice
+      label="Emballasje"
+      list={options.containers}
+      value={value}
+      onChange={onChange}
+      icon={(name) => (
+        <svg viewBox="0 0 30 56" fill="currentColor" aria-hidden="true">
+          <ContainerShape kind={containerKind(name)} />
+        </svg>
+      )}
+    />
   )
 }
 
@@ -187,16 +244,11 @@ export function ProductFields({
         />
       </Field>
       <div className="product-variant">
-        <IconChoice
-          label="Farge"
-          list={options.colors}
+        <FactChoice
+          fact="color"
+          options={options}
           value={value.color}
           onChange={(color) => onChange({ color })}
-          icon={(name) => (
-            <span data-ribbon={ribbon(name)}>
-              <Drop />
-            </span>
-          )}
           add={
             addColor && (
               <button
@@ -221,24 +273,17 @@ export function ProductFields({
             onClose={() => setAddingColor(false)}
           />
         )}
-        <IconChoice
-          label="Sukker"
-          list={options.sugars}
+        <FactChoice
+          fact="sugar"
+          options={options}
           value={value.sugar}
           onChange={(sugar) => onChange({ sugar })}
-          icon={(name) => <SugarIcon free={isSugarFree(name)} />}
-          describe={(name) => (isSugarFree(name) ? 'Sukkerfri' : 'Med sukker')}
         />
-        <IconChoice
-          label="Emballasje"
-          list={options.containers}
+        <FactChoice
+          fact="container"
+          options={options}
           value={value.container}
           onChange={(container) => onChange({ container })}
-          icon={(name) => (
-            <svg viewBox="0 0 30 56" fill="currentColor" aria-hidden="true">
-              <ContainerShape kind={containerKind(name)} />
-            </svg>
-          )}
         />
       </div>
     </>
@@ -317,7 +362,7 @@ export function NewSoda({
           )}
           <ErrorNote>{error}</ErrorNote>
         </fieldset>
-        <div className="row end">
+        <div className="row end dialog-actions">
           <Button variant="secondary" onClick={onClose}>
             Avbryt
           </Button>
@@ -478,7 +523,7 @@ export function EditProduct({
         />
         <ProductPhotos p={p} product={product} />
         <ErrorNote>{error}</ErrorNote>
-        <div className="row end">
+        <div className="row end dialog-actions">
           <Button variant="secondary" disabled={busy} onClick={onClose}>
             Avbryt
           </Button>
@@ -488,5 +533,39 @@ export function EditProduct({
         </div>
       </form>
     </Dialog>
+  )
+}
+
+// A quiet pencil in the top corner of a soda's title block. For an admin it opens this soda's product in
+// the edit dialog, right here; a test leader, or a soda without a product, goes to its row in the setup.
+export function EditSoda({ p, entry, testId }: { p: PageProps; entry: Entry; testId: string }) {
+  const [open, setOpen] = useState(false)
+  const product =
+    p.state.user?.role === 'admin' ? p.state.products.find((x) => x.id === entry.productId) : undefined
+  const pencil = <Pencil size={18} aria-hidden="true" />
+  if (!product)
+    return (
+      <a
+        className="icon-button soda-edit"
+        href={links.setup(testId, 'bruser', entry.date)}
+        aria-label="Rediger brus"
+        title="Rediger brus"
+      >
+        {pencil}
+      </a>
+    )
+  return (
+    <>
+      <button
+        type="button"
+        className="icon-button soda-edit"
+        aria-label="Rediger brus"
+        title="Rediger brus"
+        onClick={() => setOpen(true)}
+      >
+        {pencil}
+      </button>
+      {open && <EditProduct p={p} product={product} onClose={() => setOpen(false)} />}
+    </>
   )
 }
