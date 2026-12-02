@@ -271,10 +271,6 @@
   display: grid;
   gap: 4px;
 }
-.criterion-head {
-  display: flex;
-  gap: 4px;
-}
 .criterion-toggle {
   display: flex;
   flex: 1;
@@ -293,10 +289,14 @@
   flex: 1;
 }
 .criterion-toggle svg {
+  flex: none;
   color: var(--ink-3);
   transition: transform 150ms ease-out;
 }
-.criterion.open .criterion-toggle svg {
+.criterion-toggle svg:first-child {
+  color: var(--ink-2);
+}
+.criterion.open .criterion-toggle svg:last-child {
   transform: rotate(180deg);
 }
 .criterion-toggle:hover {
@@ -307,7 +307,10 @@
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
-/* 0 to 10 in two rows of six. */
+/* Twelve keys in two rows: 0 to 10, and the half point in the last place. */
+.pad {
+  position: relative;
+}
 .pad-numbers {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -332,8 +335,10 @@
     color 150ms ease-out;
 }
 .pad-half {
-  flex: none;
-  width: 52px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: calc((100% - 5 * 4px) / 6);
 }
 .pad-numbers label:hover,
 .pad-half:hover {
