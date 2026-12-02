@@ -325,7 +325,8 @@ function Sheet({
               disabled={busy || left > 0}
               aria-describedby={left ? id + 'left' : undefined}
             >
-              Lagre og neste: {next.name}
+              <Avatar name={next.name} userId={next.userId} />
+              <span>Lagre og neste: {next.name}</span>
             </Button>
           )}
           <Button
@@ -347,7 +348,8 @@ function Sheet({
           disabled={busy}
           onClick={() => void run(onSkip)}
         >
-          {person.name} står over denne brusen
+          <Avatar name={person.name} userId={person.userId} />
+          <span>{person.name} står over denne brusen</span>
         </Button>
       )}
     </form>
