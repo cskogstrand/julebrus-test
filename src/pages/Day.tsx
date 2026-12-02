@@ -345,7 +345,7 @@ function Sheet({
       </div>
       {onSkip && (
         <Button
-          variant="quiet"
+          variant="secondary"
           className="wide"
           disabled={busy}
           onClick={() => void run(onSkip)}
