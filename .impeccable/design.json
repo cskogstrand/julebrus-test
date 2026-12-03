@@ -1420,7 +1420,7 @@
       "kind": "chip",
       "refersTo": "chip",
       "description": "Små tilstandsmerker i pastell; stiplet uten fyll for den som står over.",
-      "html": "<span class=\"ds-chip\">Bonus</span> <span class=\"ds-chip ds-chip-ok\">Pågår</span> <span class=\"ds-chip ds-chip-info\">Planlagt</span> <span class=\"ds-chip ds-chip-warn\">Mangler brus</span> <span class=\"ds-chip ds-chip-solid\">Mangler deg</span> <span class=\"ds-chip ds-chip-waiting\">står over</span>",
+      "html": "<span class=\"ds-chip\">Bonus</span> <span class=\"ds-chip ds-chip-ok\">Pågår</span> <span class=\"ds-chip ds-chip-info\">Planlagt</span> <span class=\"ds-chip ds-chip-warn\">Mangler brus</span> <span class=\"ds-chip ds-chip-solid\">Gi poeng</span> <span class=\"ds-chip ds-chip-waiting\">står over</span>",
       "css": ".ds-chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: 700 var(--t-13) / 1.2 var(--font); white-space: nowrap; } .ds-chip-ok { background: var(--mint); } .ds-chip-info { background: var(--sky); } .ds-chip-warn { background: var(--butter); } .ds-chip-solid { background: var(--ink); color: var(--ground); } .ds-chip-waiting { border: 1px dashed var(--numeral); background: none; color: var(--ink-2); }"
     },
     {

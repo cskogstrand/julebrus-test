@@ -454,7 +454,7 @@ Runde, tydelige og flate. Minst 44 px høye.
 - **Personbrikke:** 44 px pille med initial i en hvit sirkel, navn og verdi til høyre. Mint når personen har gitt poeng. Ventende er `surface` med stiplet kant, dempet tekst og en tankestrek som verdi.
 - **Står over:** chip med stiplet kant i `numeral`, uten fyll og med tekst i `ink-2`. Den samme stiplete kanten som alt annet som ikke er med ennå.
 - **Avatar:** det runde merket med initial viser kontoens profilbilde når kontoen har et, beskåret til sirkelen i samme størrelse; gjester og kontoer uten bilde beholder initialen.
-- **Påminnelse:** blekkfarget merke med lys tekst («Mangler deg») på en luke der den som ser på ikke har gitt poeng.
+- **Påminnelse:** blekkfarget merke med blyant og lys tekst («Gi poeng») på en luke der den som ser på ikke har gitt poeng.
 
 ### Cards / Containers
 - **Corner Style:** 18 px.
