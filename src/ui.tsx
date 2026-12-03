@@ -31,8 +31,9 @@ export function haptic() {
     navigator.vibrate(10);
     return;
   }
-  // ponytail: iOS has no Vibration API, but since iOS 18 toggling a native switch ticks.
-  // An undocumented side effect that Apple may remove; then this silently does nothing.
+  // ponytail: iOS has no Vibration API. From iOS 18 to 26.4 toggling a native switch ticks;
+  // iOS 26.5 stopped that for scripted clicks, so newer iPhones feel nothing. Only a switch laid
+  // over the control, under the finger itself, still ticks there; add that if iOS matters enough.
   const label = document.createElement("label");
   label.style.display = "none";
   const input = document.createElement("input");
