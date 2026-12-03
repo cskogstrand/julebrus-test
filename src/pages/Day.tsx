@@ -44,7 +44,6 @@ import {
   Sealed,
   SodaMeta,
   cls,
-  haptic,
   useRequest,
   SodaTitle,
 } from '../ui'
@@ -166,7 +165,6 @@ function Sheet({
   }
   // A tapped number moves on to the next criterion still missing one; arrow keys stay put.
   function pick(key: Criterion, n: number) {
-    haptic()
     const values = { ...state.values, [key]: n }
     change({ values })
     toggle(firstMissing(values, criteria.findIndex(([k]) => k === key)))
@@ -179,7 +177,6 @@ function Sheet({
     const stay = (event.nativeEvent as SubmitEvent).submitter?.dataset.stay === 'true'
     const { smell, taste, texture, christmas } = state.values
     if (smell == null || taste == null || texture == null || christmas == null) return
-    haptic()
     setPlain(stay)
     void run(async () => {
       await onSave(
@@ -260,11 +257,9 @@ function Sheet({
                   aria-pressed={halfOn}
                   aria-label={'½ poeng, ' + label}
                   disabled={whole === 10}
-                  onClick={() => {
-                    haptic()
-                    if (whole == null) setArmed(!armed)
-                    else set(key, half ? whole : whole + 0.5)
-                  }}
+                  onClick={() =>
+                    whole == null ? setArmed(!armed) : set(key, half ? whole : whole + 0.5)
+                  }
                 >
                   ½
                 </button>
@@ -355,10 +350,7 @@ function Sheet({
           variant="secondary"
           className="wide"
           disabled={busy}
-          onClick={() => {
-            haptic()
-            void run(onSkip)
-          }}
+          onClick={() => void run(onSkip)}
         >
           <Avatar name={person.name} userId={person.userId} />
           <span>{person.name} står over denne brusen</span>

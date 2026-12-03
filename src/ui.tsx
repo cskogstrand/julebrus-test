@@ -24,27 +24,6 @@ import type { PhotoItem, SodaName } from "./model";
 export const cls = (...parts: (string | false | null | undefined)[]) =>
   parts.filter(Boolean).join(" ");
 
-// A short tick under the finger. Call it straight from a tap: browsers ignore it outside one.
-// Desktop, and phones with haptics turned off, feel nothing.
-export function haptic() {
-  if (navigator.vibrate) {
-    navigator.vibrate(10);
-    return;
-  }
-  // ponytail: iOS has no Vibration API. From iOS 18 to 26.4 toggling a native switch ticks;
-  // iOS 26.5 stopped that for scripted clicks, so newer iPhones feel nothing. Only a switch laid
-  // over the control, under the finger itself, still ticks there; add that if iOS matters enough.
-  const label = document.createElement("label");
-  label.style.display = "none";
-  const input = document.createElement("input");
-  input.type = "checkbox";
-  input.setAttribute("switch", "");
-  label.append(input);
-  document.body.append(label);
-  label.click();
-  label.remove();
-}
-
 // Runs one request at a time and keeps its busy and error state.
 export function useRequest() {
   const [busy, setBusy] = useState(false);
