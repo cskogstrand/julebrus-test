@@ -27,6 +27,7 @@ import {
   SodaMeta,
   SodaTitle,
   cls,
+  haptic,
 } from '../ui'
 import { EditSoda } from './product-form'
 import { Finale } from './Finale'
@@ -85,6 +86,7 @@ export default function Calendar(p: TestPageProps) {
     focusDate.current = day.date
     setAsking(null)
     if (!yes) return
+    haptic()
     setOpened(day.date)
     for (const entry of day.entries) p.peek(entry.id)
   }

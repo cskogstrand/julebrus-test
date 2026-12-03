@@ -491,7 +491,7 @@ En celle med fem tilstander.
 - **Lukket:** `surface-2` uten kant, stort tall i `numeral` og dato. Den er en tilstand, ikke en deaktivert kontroll, og beholder full dekkevne.
 - **Planlagt (testleder) og tjuvtittet:** tall, dato og liten figur med navn. Tjuvtittet har lilla fyll.
 - **Tom:** stiplet kant og «Legg inn brus».
-En luke som åpnes eller får tastaturfokus gjør ett lite sprett (skala fra 0.96, 180 ms, `cubic-bezier(0.34, 1.4, 0.64, 1)`). Den samme bevegelsen brukes når en brus får sitt ferdige resultat, og på vinnerens celle i finalen.
+En luke som åpnes eller får tastaturfokus gjør ett lite sprett (skala fra 0.96, 180 ms, `cubic-bezier(0.34, 1.4, 0.64, 1)`). Den samme bevegelsen brukes når en brus får sitt ferdige resultat, og på vinnerens celle i finalen. En luke som åpnes ved tjuvtitting gir også et kort vibrasjonstikk på mobil.
 
 ### Navneskilt, lukemerke, medalje og poengmerke
 - **Navneskilt:** hvit pille med 1 px `line`. Brusens merke i vekt 700 (0.875rem) og produktnavnet under i 0.75rem `ink-2`. En brus uten produkt deles foran ordet som begynner med «jule».
@@ -501,7 +501,7 @@ En luke som åpnes eller får tastaturfokus gjør ett lite sprett (skala fra 0.9
 - **Poengmerke:** pille på 30 px med poeng i 1.375rem vekt 800 på brusens farge. Liten variant er 24 px på `-small`-fargen. Uten poeng er merket `surface-2` med en tankestrek.
 
 ### Poengplaten
-Tre kriterier, hvert med tolv taster i to rader: 0 til 10 og et halvt poeng på siste plass. Tastene er 44 px høye (48 px fra 760 px), `surface-2`, 14 px radius, tall i 1.125rem vekt 700. Valgt tast er blekk med lys tekst. Verdien står til høyre for kriteriets navn i 1.375rem vekt 800. Øverst en vannrett rad med deltakerpiller for å bytte hvem som gir poeng: stiplet for ventende, mint for ferdig, lilla med blekkant for valgt. Under platen ligger en festet lagrelinje over bunnlinjen, flat i `surface`. Venter noen fortsatt, står «Lagre og neste: <navn>» som primær og «Lagre» som sekundær ved siden av; ellers bare «Lagre». Under linjen står en stille knapp: «<navn> står over denne brusen». En deltakerpille med poeng som ikke er lagret, viser «ikke lagret» med en blyant.
+Tre kriterier, hvert med tolv taster i to rader: 0 til 10 og et halvt poeng på siste plass. Tastene er 44 px høye (48 px fra 760 px), `surface-2`, 14 px radius, tall i 1.125rem vekt 700. Valgt tast er blekk med lys tekst. Verdien står til høyre for kriteriets navn i 1.375rem vekt 800. Øverst en vannrett rad med deltakerpiller for å bytte hvem som gir poeng: stiplet for ventende, mint for ferdig, lilla med blekkant for valgt. Under platen ligger en festet lagrelinje over bunnlinjen, flat i `surface`. Venter noen fortsatt, står «Lagre og neste: <navn>» som primær og «Lagre» som sekundær ved siden av; ellers bare «Lagre». Under linjen står en stille knapp: «<navn> står over denne brusen». En deltakerpille med poeng som ikke er lagret, viser «ikke lagret» med en blyant. Et trykk på en talltast og på «Lagre» gir et kort vibrasjonstikk på mobil (Vibration API på Android, bryter-trikset på iOS 18+); på datamaskin skjer ingenting.
 
 På dagsiden har hver rad i «Rundt bordet» én handling, «Gi poeng» eller «Endre». Den som står over, får «står over»-chipen og en «Angre».
 

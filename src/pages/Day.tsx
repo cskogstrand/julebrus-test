@@ -44,6 +44,7 @@ import {
   Sealed,
   SodaMeta,
   cls,
+  haptic,
   useRequest,
   SodaTitle,
 } from '../ui'
@@ -165,6 +166,7 @@ function Sheet({
   }
   // A tapped number moves on to the next criterion still missing one; arrow keys stay put.
   function pick(key: Criterion, n: number) {
+    haptic()
     const values = { ...state.values, [key]: n }
     change({ values })
     toggle(firstMissing(values, criteria.findIndex(([k]) => k === key)))
@@ -177,6 +179,7 @@ function Sheet({
     const stay = (event.nativeEvent as SubmitEvent).submitter?.dataset.stay === 'true'
     const { smell, taste, texture, christmas } = state.values
     if (smell == null || taste == null || texture == null || christmas == null) return
+    haptic()
     setPlain(stay)
     void run(async () => {
       await onSave(
