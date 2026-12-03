@@ -29,6 +29,7 @@ import {
   ranking,
   roundTable,
   scoreAverage,
+  shows,
 } from '../model'
 import type { Day as Door, Standing, TestPageProps } from '../model'
 import {
@@ -40,6 +41,7 @@ import {
   ErrorNote,
   Field,
   ScoreBadge,
+  Sealed,
   SodaMeta,
   cls,
   useRequest,
@@ -459,7 +461,9 @@ function Scoring({
     ? [...table.slice(at + 1), ...table.slice(0, at)].find((row) => !done(row.score) && !row.skipped)
         ?.participant
     : undefined
-  const value = (score?: Score) => (score ? points(scoreAverage(score)) : undefined)
+  // Others' points stay hidden until the whole table has scored.
+  const value = (score?: Score) =>
+    score && (shows(test, score, me?.id) ? points(scoreAverage(score)) : <Sealed />)
   // Someone else's sheet that was started and left unsaved.
   const drafted = (id: string) => id !== person.id && !!draftOf(id)
   // Waiting first, then those done, then those sitting out.
@@ -533,9 +537,12 @@ function Scoring({
                       {participant.name}
                       {score ? (
                         <>
-                          <span className="num">{value(score)}</span>
+                          {shows(test, score, me?.id) && <span className="num">{value(score)}</span>}
                           {done(score) ? (
-                            <Check size={14} strokeWidth={3} aria-hidden="true" />
+                            <>
+                              <Check size={14} strokeWidth={3} aria-hidden="true" />
+                              <span className="sr-only">, avgitt</span>
+                            </>
                           ) : (
                             <span className="muted">mangler lukt</span>
                           )}
@@ -667,20 +674,26 @@ function Soda({
           )}
           {p.canManage && <EditSoda p={p} entry={entry} testId={test.id} />}
         </div>
-        {standing && (
+        {(standing || done > 0) && (
           <div
             className={cls('soda-result', complete && 'complete', finished && 'settle')}
             id={'resultat-' + entry.id}
             tabIndex={-1}
           >
             <span className="sr-only">Snitt </span>
-            <ScoreBadge value={standing.average} color={entry.color} />
+            <ScoreBadge value={standing?.average} color={entry.color} sealed />
             <p>
-              <b>
-                {standing.shared && 'Delt '}
-                {standing.rank}. plass
-              </b>{' '}
-              av {count(ranked, 'brus', 'bruser')}
+              {standing ? (
+                <>
+                  <b>
+                    {standing.shared && 'Delt '}
+                    {standing.rank}. plass
+                  </b>{' '}
+                  av {count(ranked, 'brus', 'bruser')}
+                </>
+              ) : (
+                <b>Snittet vises når alle har gitt poeng</b>
+              )}
               <span className="soda-result-state">
                 {complete ? (
                   <>
@@ -720,7 +733,11 @@ function Soda({
                         <b>{participant.name}</b>
                         {mine && <span className="chip plain">deg</span>}
                       </span>
-                      {score ? (
+                      {score && !shows(test, score, me?.id) ? (
+                        <span className="who-wait">
+                          <Sealed />
+                        </span>
+                      ) : score ? (
                         <>
                           <span className="who-crits">
                             {criteria.map(([key, label]) => (
@@ -764,7 +781,9 @@ function Soda({
                         </Button>
                       )}
                     </div>
-                    {score && <Notes positive={score.positive} negative={score.negative} />}
+                    {score && shows(test, score, me?.id) && (
+                      <Notes positive={score.positive} negative={score.negative} />
+                    )}
                   </li>
                 )
               })}

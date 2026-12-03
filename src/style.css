@@ -1150,6 +1150,15 @@ input[type='date'] {
   line-height: 1;
   white-space: nowrap;
 }
+.sealed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: var(--t-13);
+  font-weight: 700;
+  white-space: nowrap;
+}
 .score.small {
   min-width: 40px;
   height: 24px;

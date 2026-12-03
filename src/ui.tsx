@@ -5,7 +5,7 @@ import type {
   ReactElement,
   ReactNode,
 } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert, History, Star, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, History, Lock, Star, X } from "lucide-react";
 import type { Entry, Reveal, SodaOptions } from "../shared/types";
 import { points } from "./format";
 import {
@@ -480,18 +480,27 @@ export function RankMedal({ rank }: { rank?: number }) {
   );
 }
 
-// Points on the soda's ribbon colour; a dash until there is a score.
+// Points on the soda's ribbon colour; a dash until there is a score, a lock while the scores are sealed.
 export function ScoreBadge({
   value,
   color = "",
   small,
   star,
+  sealed,
 }: {
   value?: number | null;
   color?: string;
   small?: boolean;
   star?: boolean;
+  sealed?: boolean;
 }) {
+  if (sealed && value == null)
+    return (
+      <span className={cls("score", small && "small")} title={sealedTitle}>
+        <Lock size={small ? 12 : 16} strokeWidth={2.5} aria-hidden="true" />
+        <span className="sr-only">Skjult til alle har gitt poeng</span>
+      </span>
+    );
   return (
     <span
       className={cls("score", small && "small", star && "starred")}
@@ -500,6 +509,28 @@ export function ScoreBadge({
     >
       {star && <Star size="0.8em" fill="currentColor" strokeWidth={0} aria-hidden="true" />}
       {value == null ? "–" : points(value)}
+    </span>
+  );
+}
+
+const sealedTitle = "Poengene vises når alle rundt bordet har gitt poeng";
+
+// Someone else's score while the soda is sealed: given, but not shown. `lock` is a sealed average;
+// `short` keeps only the tick for tight chips.
+export function Sealed({ lock, short }: { lock?: boolean; short?: boolean }) {
+  return (
+    <span className="sealed" title={sealedTitle}>
+      {lock ? (
+        <>
+          <Lock size={14} strokeWidth={2.5} aria-hidden="true" />
+          <span className="sr-only">skjult til alle har gitt poeng</span>
+        </>
+      ) : (
+        <>
+          <Check size={14} strokeWidth={3} aria-hidden="true" />
+          <span className={short ? "sr-only" : undefined}>avgitt</span>
+        </>
+      )}
     </span>
   );
 }

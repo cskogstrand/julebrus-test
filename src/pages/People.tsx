@@ -9,6 +9,8 @@ import {
   isVisible,
   links,
   scoreAverage,
+  shows,
+  unsealed,
   visibleEntries,
 } from '../model'
 import type { TestPageProps } from '../model'
@@ -16,13 +18,13 @@ import { Avatar, Bottle, Button, DoorTab, EmptyState, SodaTitle, cls } from '../
 import { Crit, Missing, Soda, tasted } from './Results'
 import './people.css'
 
-// What one participant has given the sodas in play.
-function statsFor(test: TasteTest, entries: Entry[], person: Participant) {
+// What one participant has given the sodas in play, as far as the viewer `meId` may see it.
+function statsFor(test: TasteTest, entries: Entry[], person: Participant, meId?: string) {
   const given = entries.flatMap((entry) => {
     const score = test.scores.find(
       (s) => s.entryId === entry.id && s.participantId === person.id,
     )
-    return score ? [{ entry, score }] : []
+    return score && shows(test, score, meId) ? [{ entry, score }] : []
   })
   // Of equally good sodas the earliest stays the favourite.
   const favourite = given.reduce<(typeof given)[number] | undefined>(
@@ -137,7 +139,10 @@ function AcrossCalendars({ p, person }: { p: TestPageProps; person: Participant 
       visibleEntries(test, canManage(test, p.state.user), p.today).map((entry) => entry.id),
     )
     const scores = test.scores.filter(
-      (score) => score.participantId === member.id && visible.has(score.entryId),
+      (score) =>
+        score.participantId === member.id &&
+        visible.has(score.entryId) &&
+        (person.userId === p.state.user?.id || unsealed(test, score.entryId)),
     )
     return [{ test, member, scores }]
   })
@@ -197,7 +202,7 @@ function Sheet({
   entries: Entry[]
 }) {
   const { test } = p
-  const stats = statsFor(test, entries, person)
+  const stats = statsFor(test, entries, person, p.me?.id)
   const mayScore = p.canManage || p.me?.id === person.id
   const notes = stats.given.some(({ score }) => score.positive || score.negative)
   return (
@@ -392,7 +397,7 @@ export default function People(p: TestPageProps) {
               <Avatar name={person.name} userId={person.userId} />
               <Who p={p} person={person} list />
               <ChevronRight size={18} aria-hidden="true" />
-              <PersonStats test={test} stats={statsFor(test, entries, person)} />
+              <PersonStats test={test} stats={statsFor(test, entries, person, p.me?.id)} />
             </li>
           ))}
         </ul>

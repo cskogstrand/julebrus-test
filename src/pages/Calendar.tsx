@@ -11,8 +11,9 @@ import {
   ribbon,
   roundTable,
   scoreAverage,
+  sealed,
+  shows,
   testStatus,
-  partial,
 } from '../model'
 import type { Day, TestPageProps } from '../model'
 import {
@@ -22,6 +23,7 @@ import {
   PersonChip,
   RankMedal,
   ScoreBadge,
+  Sealed,
   SodaMeta,
   SodaTitle,
   cls,
@@ -247,7 +249,7 @@ export default function Calendar(p: TestPageProps) {
         ) : (
           <>
             <span className="sr-only">Snitt </span>
-            <ScoreBadge value={row?.average} color={main.color} star />
+            <ScoreBadge value={row?.average} color={main.color} star sealed={sealed(test, main.id)} />
           </>
         )}
         {bonus(missing.some((entry) => entry !== main))}
@@ -338,7 +340,7 @@ export default function Calendar(p: TestPageProps) {
               <PersonChip
                 name={participant.name}
                 userId={participant.userId}
-                value={score && points(scoreAverage(score))}
+                value={score && (shows(test, score, me?.id) ? points(scoreAverage(score)) : <Sealed short />)}
               />
             )
             return (
@@ -483,11 +485,11 @@ export default function Calendar(p: TestPageProps) {
             </p>
           </div>
         </div>
-        {row && (!mine || mine.score) && (
+        {(row || mine?.score) && (
           <p className="today-score">
-            <ScoreBadge value={row.average} color={main.color} />
+            <ScoreBadge value={row?.average} color={main.color} sealed />
             <span>
-              {table.every((r) => r.score) ? 'i snitt' : 'i snitt så langt'}
+              {row ? 'i snitt' : 'Snittet vises når alle har gitt poeng'}
               {mine?.score && ` · du ga ${points(scoreAverage(mine.score))}`}
             </span>
           </p>
@@ -532,7 +534,7 @@ export default function Calendar(p: TestPageProps) {
                       <span className="sr-only"> til {entry.name}</span>
                     </a>
                   ) : (
-                    <ScoreBadge value={standing(entry)?.average} color={entry.color} small />
+                    <ScoreBadge value={standing(entry)?.average} color={entry.color} small sealed={sealed(test, entry.id)} />
                   )}
                 </li>
               )
@@ -618,12 +620,6 @@ export default function Calendar(p: TestPageProps) {
                       <SodaTitle soda={entry} stack />
                     </a>
                     <b className="num">{points(row.average)}</b>
-                    {status !== 'ended' && partial(test, row) && (
-                      <span className="standing-note">
-                        {partial(test, row)}
-                        <span className="sr-only"> har gitt poeng, foreløpig</span>
-                      </span>
-                    )}
                   </li>
                 )
               })}

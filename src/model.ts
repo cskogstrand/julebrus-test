@@ -12,7 +12,7 @@ import { osloToday } from "../shared/date.ts";
 import { defaultSodaOptions } from "../shared/options.ts";
 import { avatarUrl, photoUrl, productPhotoUrl } from "../shared/photo.ts";
 import { dateLabel } from "./format.ts";
-import { scoreAverage, standings } from "../shared/ranking.ts";
+import { scoreAverage, standings, unsealed } from "../shared/ranking.ts";
 
 // ---- Routes ----
 
@@ -516,11 +516,19 @@ export function roundTable(
 
 export type Standing = ReturnType<typeof standings>[number];
 
-// While not everyone at the table has scored a soda, its average is provisional: "2 av 4".
-export function partial(test: TasteTest, standing: Standing) {
-  const seated = roundTable(test, standing.entryId).length;
-  return standing.count < seated ? `${standing.count} av ${seated}` : undefined;
-}
+export { unsealed };
+
+// The scores anyone may see: those of sodas the whole table has scored.
+export const openScores = (test: TasteTest) =>
+  test.scores.filter((score) => unsealed(test, score.entryId));
+
+// Scored by some, still waiting on others: the soda shows a lock instead of its points.
+export const sealed = (test: TasteTest, entryId: string) =>
+  test.scores.some((s) => s.entryId === entryId) && !unsealed(test, entryId);
+
+// Does the viewer see this score's points? Their own always, the others' once the soda is unsealed.
+export const shows = (test: TasteTest, score: Score, meId?: string) =>
+  score.participantId === meId || unsealed(test, score.entryId);
 
 // Shared ranks over the sodas this viewer may see, best first. Unscored sodas are not in the list.
 export function ranking(
