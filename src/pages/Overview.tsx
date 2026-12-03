@@ -4,7 +4,6 @@ import { count, dateLabel, periodLabel, points } from '../format'
 import {
   average,
   links,
-  partial,
   progress,
   ranking,
   revealOptions,
@@ -30,7 +29,6 @@ export default function Overview(p: TestPageProps) {
   const owner = p.state.users.find((u) => u.id === test.ownerId)
   const [lead, ...rest] = standings
   const leader = lead && test.entries.find((e) => e.id === lead.entryId)!
-  const note = lead && partial(test, lead)
   const todays = status === 'running' && test.entries.some((e) => e.date === today)
 
   return (
@@ -101,7 +99,6 @@ export default function Overview(p: TestPageProps) {
                   </a>
                   <p className="ov-lead-score">
                     <ScoreBadge value={lead.average} color={leader.color} />
-                    {note && <span className="ov-note">{note} har gitt poeng</span>}
                   </p>
                 </div>
               </div>

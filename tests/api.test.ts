@@ -418,6 +418,10 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     assert.equal(memberTest.scores.length, 3)
     assert.equal(memberTest.scores.find((s) => s.participantId === pid)?.texture, 7.5)
     assert.ok(memberTest.activity.some((a) => a.text.includes('på vegne av Gjest')))
+    // Points stay sealed until the whole table has scored: the rest sit out, so both sodas rank.
+    const leaderSeat = (await owner.state()).tests.find((t) => t.id === id)!.participants[0].id
+    for (const [e, who] of [[entryId, leaderSeat], [bonusId, leaderSeat], [bonusId, pid]])
+      await owner.ok(path + '/scores', { entryId: e, participantId: who, skip: true })
     const secondId = (await outsider.ok('/tests', testData)).id
     assert.ok(!(await member.state()).tests.some((t) => t.id === secondId))
     const outsiderId = (await outsider.state()).user!.id
@@ -677,6 +681,17 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
       assert.ok(!JSON.stringify(seen).includes(secret))
     }
 
+    // The rest of the table sits out, so the scored sodas are unsealed and ranked.
+    const leaderSeat = (await owner.state()).tests[0].participants[0].id
+    for (const [entryId, participantId] of [
+      [past, leaderSeat],
+      [past, pid],
+      [current, leaderSeat],
+      [current, guestId],
+      [future, leaderSeat],
+      [future, guestId],
+    ])
+      await owner.ok(path + '/scores', { entryId, participantId, skip: true })
     const { token } = await member.ok('/tokens', { name: 'Familiedashboard' })
     const { token: ownerToken } = await owner.ok('/tokens', { name: 'Testleder' })
     const api = '/v1/tests/' + id
@@ -1330,6 +1345,8 @@ test('dagens brus kan hentes som JSON og bilde med en API-nøkkel', async () => 
     await add('Hemmelig brus', 1, { photo })
     const score = { taste: 6, texture: 7, christmas: 8 }
     await owner.ok(path + '/scores', { ...score, participantId: pid, entryId: main })
+    const leaderSeat = (await owner.state()).tests[0].participants[0].id
+    await owner.ok(path + '/scores', { entryId: main, participantId: leaderSeat, skip: true })
     const { token } = await member.ok('/tokens', { name: 'Dashboard' })
     const api = '/v1/tests/' + id + '/today'
 

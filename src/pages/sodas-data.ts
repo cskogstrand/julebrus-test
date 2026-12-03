@@ -1,7 +1,7 @@
 import type { Entry, Score, TasteTest } from '../../shared/types.ts'
 import { sameText } from '../../shared/products.ts'
 import { mean } from '../format.ts'
-import { contrast, ribbon, scoreAverage, splitName, visibleEntries } from '../model.ts'
+import { contrast, ribbon, scoreAverage, splitName, unsealed, visibleEntries } from '../model.ts'
 
 export type Level = 'produkt' | 'navn' | 'merke'
 
@@ -55,7 +55,8 @@ export function tastings(tests: TasteTest[], manage: (test: TasteTest) => boolea
       .sort((a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus))
       .flatMap((entry): Tasting[] => {
         const scores = test.scores.filter((score) => score.entryId === entry.id)
-        if (!scores.length) return []
+        // Sealed sodas wait until the whole table has scored them.
+        if (!scores.length || !unsealed(test, entry.id)) return []
         const [brand, name] = splitName(entry)
         return [{ test, entry, brand, name, scores }]
       }),

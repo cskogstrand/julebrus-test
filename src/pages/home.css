@@ -68,11 +68,6 @@
   font-size: var(--t-14);
   font-weight: 700;
 }
-.lead-note {
-  margin-left: auto;
-  color: var(--ink-2);
-  font-size: var(--t-13);
-}
 .lead-none {
   grid-column: 1 / -1;
   padding-block: 12px;
@@ -219,7 +214,6 @@
   font-size: var(--t-14);
   font-weight: 700;
 }
-.ov-note,
 .ov-meta {
   color: var(--ink-2);
   font-size: var(--t-13);

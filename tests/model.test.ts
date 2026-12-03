@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Entry, TasteTest } from "../shared/types.ts";
+import { unsealed } from "../shared/ranking.ts";
 import {
   avatarSrc,
   containerShape,
@@ -304,3 +305,15 @@ test("lukt teller som fjerde kriterium, og eldre poeng uten lukt snittes over tr
   assert.equal(scoreAverage(base), 6);
   assert.equal(scoreAverage({ ...base, smell: 10 }), 7);
 });
+
+test('poeng er forseglet til alle rundt bordet har gitt poeng eller står over', () => {
+  const sealedTest = {
+    participants: [{ id: 'a', name: 'A', userId: null }, { id: 'b', name: 'B', userId: null }],
+    scores: [{ entryId: 'e', participantId: 'a', taste: 8, texture: 8, christmas: 8, positive: '', negative: '' }],
+    skips: [] as { entryId: string; participantId: string }[],
+  }
+  assert.equal(unsealed(sealedTest, 'e'), false)
+  assert.equal(unsealed(sealedTest, 'tom'), false)
+  sealedTest.skips.push({ entryId: 'e', participantId: 'b' })
+  assert.equal(unsealed(sealedTest, 'e'), true)
+})

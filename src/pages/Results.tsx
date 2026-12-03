@@ -6,14 +6,16 @@ import {
   doorNumber,
   links,
   ranking,
+  roundTable,
   scoreAverage,
   scoresFor,
+  shows,
   testStatus,
+  unsealed,
   visibleEntries,
-  partial,
 } from '../model'
 import type { TestPageProps } from '../model'
-import { Avatar, Bottle, Button, DoorTab, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
+import { Avatar, Bottle, Button, DoorTab, EmptyState, RankMedal, Sealed, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
 import { Finale } from './Finale'
 import './results.css'
 
@@ -105,7 +107,9 @@ interface Row {
   christmas: number | null
   count: number | null
   average: number | null
-  // "2 av 4" while not everyone at the table has scored it.
+  // Every score, also those still sealed. The means use only `open`.
+  open: Score[]
+  // "2 av 4" while not everyone at the table has scored it, and the points are sealed.
   partial?: string
 }
 
@@ -169,22 +173,27 @@ export default function Results(p: TestPageProps) {
 
   const rows: Row[] = tasted(test, p.canManage, p.today).map((entry, order) => {
     const scores = scoresFor(test, entry.id)
+    const open = unsealed(test, entry.id) ? scores : []
     const place = standing.get(entry.id)
     return {
       entry,
       order,
       scores,
+      open,
       rank: place?.rank ?? null,
-      smell: mean(scores, 'smell'),
-      taste: mean(scores, 'taste'),
-      texture: mean(scores, 'texture'),
-      christmas: mean(scores, 'christmas'),
+      smell: mean(open, 'smell'),
+      taste: mean(open, 'taste'),
+      texture: mean(open, 'texture'),
+      christmas: mean(open, 'christmas'),
       count: scores.length || null,
       average: place?.average ?? null,
-      partial: place && partial(test, place),
+      partial:
+        scores.length && !open.length
+          ? `${scores.length} av ${roundTable(test, entry.id).length}`
+          : undefined,
     }
   })
-  const all = rows.flatMap((row) => row.scores)
+  const all = rows.flatMap((row) => row.open)
   const needle = fold(query)
   const matrix = p.route.query.visning === 'deltakere'
   const shown = sorted(
@@ -294,14 +303,20 @@ export default function Results(p: TestPageProps) {
                     const score = row.scores.find((s) => s.participantId === person.id)
                     return (
                       <td className="num" key={person.id}>
-                        {score ? points(scoreAverage(score)) : <Missing />}
+                        {!score ? (
+                          <Missing />
+                        ) : shows(test, score, p.me?.id) ? (
+                          points(scoreAverage(score))
+                        ) : (
+                          <Sealed />
+                        )}
                       </td>
                     )
                   })}
                   <td className="num col-points">
                     <span className="res-place">
                       {row.rank != null && <RankMedal rank={row.rank} />}
-                      {row.average == null ? <Missing /> : points(row.average)}
+                      {row.average != null ? points(row.average) : row.partial ? <Sealed lock /> : <Missing />}
                     </span>
                   </td>
                 </tr>
@@ -391,7 +406,7 @@ export default function Results(p: TestPageProps) {
                     {row.partial ?? row.count ?? <Missing text="ingen vurderinger" />}
                   </td>
                   <td role="cell" className="num col-points">
-                    {row.average == null ? <Missing /> : points(row.average)}
+                    {row.average != null ? points(row.average) : row.partial ? <Sealed lock /> : <Missing />}
                   </td>
                 </tr>
               ))}
