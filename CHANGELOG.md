@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.16
+
+<!-- release-source: 37a2a0cde4cd79ee742d604db7e943302c486198 -->
+
+- docs: add repository instructions and task-specific documentation
+- feat(scores): hide points until the whole table has scored
+
 ## 0.2.15
 
 <!-- release-source: 637973644a76110d45117ac9b01b119c14723edb -->
