@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.17
+
+<!-- release-source: cc8c720eb6bc2f132afa8a8fb616fe00ce988a58 -->
+
+- feat(day): vibrate on ½ key and sitting out
+- feat(day): vibrate on score taps and door peeks
+- style(calendar): show "Gi poeng" cue on doors
+
 ## 0.2.16
 
 <!-- release-source: 37a2a0cde4cd79ee742d604db7e943302c486198 -->
