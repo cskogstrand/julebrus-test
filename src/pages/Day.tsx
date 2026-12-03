@@ -260,9 +260,11 @@ function Sheet({
                   aria-pressed={halfOn}
                   aria-label={'½ poeng, ' + label}
                   disabled={whole === 10}
-                  onClick={() =>
-                    whole == null ? setArmed(!armed) : set(key, half ? whole : whole + 0.5)
-                  }
+                  onClick={() => {
+                    haptic()
+                    if (whole == null) setArmed(!armed)
+                    else set(key, half ? whole : whole + 0.5)
+                  }}
                 >
                   ½
                 </button>
@@ -353,7 +355,10 @@ function Sheet({
           variant="secondary"
           className="wide"
           disabled={busy}
-          onClick={() => void run(onSkip)}
+          onClick={() => {
+            haptic()
+            void run(onSkip)
+          }}
         >
           <Avatar name={person.name} userId={person.userId} />
           <span>{person.name} står over denne brusen</span>
