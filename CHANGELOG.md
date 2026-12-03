@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.18
+
+<!-- release-source: bfa433b8e323a925f40b200b047326addae48033 -->
+
+- revert(day): remove vibration on taps
+- fix(nav): stop Safari reloading the app on every page change
+
 ## 0.2.17
 
 <!-- release-source: cc8c720eb6bc2f132afa8a8fb616fe00ce988a58 -->
