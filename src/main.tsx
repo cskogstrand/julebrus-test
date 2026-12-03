@@ -108,6 +108,24 @@ function readRoute() {
   return parseRoute(location.hash)
 }
 
+// Safari 27 reloads the whole page on every hash navigation when the page comes over plain HTTP from the
+// local network, which is how the Home Assistant app is reached. pushState is no navigation, so routes
+// change with it and announce themselves with the hashchange the app already listens for.
+function pushHash(hash: string) {
+  if (hash === location.hash) return
+  history.pushState(null, '', hash)
+  dispatchEvent(new HashChangeEvent('hashchange'))
+}
+// Route links stay plain <a href="#/…"> for middle-click, copy and screen readers; a plain click goes
+// through pushHash. Runs after React's handlers, so one that prevents the default still wins.
+document.addEventListener('click', (event) => {
+  const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="#/"]')
+  if (!link || link.target || event.defaultPrevented || event.button) return
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  pushHash(link.getAttribute('href')!)
+})
+
 // ---- Theme ----
 
 type Theme = 'auto' | 'light' | 'dark'
@@ -395,7 +413,7 @@ function Search({
             event.preventDefault()
             if (!hits[0]) return
             onClose()
-            location.hash = hits[0].href
+            pushHash(hits[0].href)
           }}
         >
           <SearchIcon size={18} aria-hidden="true" />
@@ -543,10 +561,7 @@ function App() {
 
   const go = useCallback(
     (hash: string, replace = false) => {
-      if (!replace) {
-        location.hash = hash
-        return
-      }
+      if (!replace) return pushHash(hash)
       history.replaceState(history.state, '', hash)
       show(readRoute())
     },
@@ -937,7 +952,7 @@ function App() {
               onClick={() => {
                 guard.current = null
                 setLeave(null)
-                location.hash = leave.to
+                pushHash(leave.to)
               }}
             >
               Forlat uten å lagre
