@@ -245,7 +245,10 @@ export default function Calendar(p: TestPageProps) {
     const value = (
       <span className="door-value">
         {mainMissing ? (
-          <span className="door-cue">Mangler deg</span>
+          <span className="door-cue" title="Du har ikke gitt poeng">
+            <Pencil size={12} strokeWidth={2.5} aria-hidden="true" />
+            <span className="door-cue-word">Gi poeng</span>
+          </span>
         ) : (
           <>
             <span className="sr-only">Snitt </span>
