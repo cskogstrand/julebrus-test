@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, Circle, CircleCheck, Eye, Pencil, Plus, Trophy, Users } from 'lucide-react'
+import { Check, ChevronRight, Circle, CircleCheck, Eye, Medal, Pencil, Plus, Trophy, Users } from 'lucide-react'
 import type { Entry } from '../../shared/types'
 import { count, dateLabel, longDate, points } from '../format'
 import {
@@ -258,11 +258,13 @@ export default function Calendar(p: TestPageProps) {
         {bonus(missing.some((entry) => entry !== main))}
       </span>
     )
-    // ponytail: only first place shows on a door, so a trophy replaces the digit that read like a door number
-    const first = row?.rank === 1 && (
-      <span className="medal medal-1" title="1. plass totalt">
-        <Trophy size={12} strokeWidth={2.5} aria-hidden="true" />
-        <span className="sr-only">1. plass</span>
+    // The top three show on their door. An icon replaces the digit, which read like a door number.
+    const place = row?.rank
+    const PlaceIcon = place === 1 ? Trophy : Medal
+    const medal = !!place && place <= 3 && (
+      <span className={`medal medal-${place}`} title={`${place}. plass totalt`}>
+        <PlaceIcon size={12} strokeWidth={2.5} aria-hidden="true" />
+        <span className="sr-only">{place}. plass</span>
       </span>
     )
 
@@ -282,7 +284,7 @@ export default function Calendar(p: TestPageProps) {
           <span className="door-mid">
             <span className="door-portrait">
               <Bottle entry={main} testId={test.id} />
-              {!mainMissing && first}
+              {!mainMissing && medal}
             </span>
             {value}
           </span>
@@ -316,7 +318,7 @@ export default function Calendar(p: TestPageProps) {
         <span className="door-mid">
           <span className="door-portrait">
             <Bottle entry={main} testId={test.id} />
-            {first}
+            {medal}
           </span>
           {value}
         </span>
