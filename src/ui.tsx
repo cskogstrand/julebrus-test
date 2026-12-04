@@ -470,7 +470,7 @@ export function DoorTab({ n }: { n: number }) {
   );
 }
 
-// Round medal: 1 gold, 2 sky, 3 pink, the rest plain. Without a rank it shows a dash.
+// Round medal: 1 gold, 2 silver, 3 bronze, the rest plain. Without a rank it shows a dash.
 export function RankMedal({ rank }: { rank?: number }) {
   return (
     <span className={cls("medal", !!rank && rank <= 3 && "medal-" + rank)}>
