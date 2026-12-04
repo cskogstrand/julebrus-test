@@ -488,6 +488,10 @@ a.door.today:hover {
   background: var(--surface);
   color: var(--ink);
 }
+/* The mascot is drawn in the door's own ribbon colour, so it needs an outline to show. */
+.door.today svg.bottle {
+  --ribbon-edge: var(--on-ribbon-small);
+}
 .door-today-name {
   min-width: 0;
   font-size: var(--t-14);

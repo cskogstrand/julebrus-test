@@ -280,7 +280,10 @@ export default function Calendar(p: TestPageProps) {
             <span className="door-flag">I dag</span>
           </span>
           <span className="door-mid">
-            {!mainMissing && first}
+            <span className="door-portrait">
+              <Bottle entry={main} testId={test.id} />
+              {!mainMissing && first}
+            </span>
             {value}
           </span>
           <span className="door-today-name">
