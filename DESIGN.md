@@ -23,6 +23,8 @@ colors:
   lilac: "#e4dbf7"
   cell-ring: "#ffffff"
   gold: "#ffe27a"
+  silver: "#c3c9d3"
+  bronze: "#e7b48b"
   gold-ink: "#2b2a33"
   success: "#1a7f52"
   danger: "#c92a3a"
@@ -51,6 +53,8 @@ colors:
   lilac-dark: "#322a4d"
   cell-ring-dark: "rgb(255 255 255 / 0.1)"
   gold-dark: "#e9c24a"
+  silver-dark: "#b8bfca"
+  bronze-dark: "#c98b5e"
   success-dark: "#7dd6a8"
   danger-dark: "#ff8a93"
   warning-dark: "#f2cd6b"
@@ -261,9 +265,11 @@ components:
     backgroundColor: "{colors.gold}"
     textColor: "{colors.gold-ink}"
   rank-medal-2:
-    backgroundColor: "{colors.sky}"
+    backgroundColor: "{colors.silver}"
+    textColor: "{colors.gold-ink}"
   rank-medal-3:
-    backgroundColor: "{colors.pink}"
+    backgroundColor: "{colors.bronze}"
+    textColor: "{colors.gold-ink}"
   score-badge:
     backgroundColor: "{colors.ribbon-red}"
     textColor: "{colors.on-ribbon-light}"

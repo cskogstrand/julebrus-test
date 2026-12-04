@@ -31,6 +31,8 @@
   --danger: #c92a3a;
   --warning: #8a5a00;
   --gold: #ffe27a;
+  --silver: #c3c9d3;
+  --bronze: #e7b48b;
   --gold-ink: #2b2a33;
   --focus: #2b2a33;
   --bottle-label: #ffffff;
@@ -101,6 +103,8 @@
   --danger: #ff8a93;
   --warning: #f2cd6b;
   --gold: #e9c24a;
+  --silver: #b8bfca;
+  --bronze: #c98b5e;
   --focus: #f4f1f8;
   --bottle-label: #f4f1f8;
   --metal: #a49dba;
@@ -139,6 +143,8 @@
     --danger: #ff8a93;
     --warning: #f2cd6b;
     --gold: #e9c24a;
+    --silver: #b8bfca;
+    --bronze: #c98b5e;
     --focus: #f4f1f8;
     --bottle-label: #f4f1f8;
     --metal: #a49dba;
@@ -1132,10 +1138,12 @@ input[type='date'] {
   color: var(--gold-ink);
 }
 .medal-2 {
-  background: var(--sky);
+  background: var(--silver);
+  color: var(--gold-ink);
 }
 .medal-3 {
-  background: var(--pink);
+  background: var(--bronze);
+  color: var(--gold-ink);
 }
 .score {
   display: inline-grid;
