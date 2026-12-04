@@ -854,7 +854,7 @@ function App() {
                 Konto <small>@{user.username}</small>
               </a>
               {isAdmin && (
-                <a className="menu-item" href={links.admin}>
+                <a className="menu-item" href={links.admin()}>
                   Admin
                 </a>
               )}

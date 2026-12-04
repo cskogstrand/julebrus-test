@@ -169,6 +169,9 @@ test("ruter tolkes, og gamle adresser sendes videre", () => {
     query: { poeng: "p1", brus: "e1" },
   });
   assert.equal(parseRoute("#/t/abc/oppsett").tab, "bruser");
+  assert.equal(parseRoute("#/admin").adminTab, "brukere");
+  assert.equal(parseRoute(links.admin("produkter")).adminTab, "produkter");
+  assert.equal(parseRoute("#/admin/ukjent").adminTab, "brukere");
   assert.equal(parseRoute("#/t/abc/oppsett/test").tab, "test");
   assert.equal(parseRoute("#/t/abc/deltakere/p%201").participantId, "p 1");
   assert.equal(

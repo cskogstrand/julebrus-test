@@ -27,7 +27,9 @@ Administratoren kan importere 2025-testen under **Administrasjon**. Importen bru
 
 ## Administrasjon
 
-På **Administrasjon** kan en innlogget administrator opprette brukere og flytte smaksdata mellom installasjoner.
+På **Administrasjon** kan en innlogget administrator opprette brukere og flytte smaksdata mellom installasjoner. Siden er delt i fanene **Brukere**, **Brusvalg**, **Produkter** og **Database**, og hver fane har sin egen adresse. Ulagrede endringer i brusvalgene beholdes når du bytter fane.
+
+Under **Database**:
 
 - **Last ned JSON** eksporterer alle tester med deltakere, datoer, bonusbruser, produkter, bilder, vurderinger, kommentarer og hendelseslogg. Filen inneholder brukernavn til kontoer som testene refererer til. Passord, økter og API-nøkler inngår ikke.
 - **Importer fil** leser en Brusklubben-eksport på opptil 32 MiB. For å bevare statistikk på tvers av tester, opprett kontoene med samme brukernavn før import. Deltakere uten treff blir gjester med poengene i behold. Ved manglende testleder overtar administratoren som importerer filen. Eldre eksportfiler uten `reveal` importeres med skjulte luker, og bruser i filer uten produkter kobles til produkter på samme måte som ved oppdateringen. Brusbilder i eldre filer flyttes til produktene.

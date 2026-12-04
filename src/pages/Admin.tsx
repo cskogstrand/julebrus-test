@@ -19,8 +19,9 @@ import { brandsOf, productLabel, sameText } from '../../shared/products'
 import { post } from '../api'
 import { count, points } from '../format'
 import { links, listed } from '../model'
+import type { AdminTab } from '../model'
 import type { PageProps } from '../model'
-import { Avatar, Bottle, Button, Dialog, ErrorNote, Field, useRequest } from '../ui'
+import { Avatar, Bottle, Button, Dialog, ErrorNote, Field, SubTabs, useRequest } from '../ui'
 import { PictureField } from './account-picture'
 import { EditProduct } from './product-form'
 import './account.css'
@@ -330,9 +331,11 @@ function OptionList<T extends { name: string }>({
 function SodaChoices({
   p,
   send,
+  hidden,
 }: {
   p: PageProps
   send: (path: string, init?: RequestInit) => Promise<Response>
+  hidden: boolean
 }) {
   const { guardLeave } = p
   const saved = p.state.options
@@ -371,7 +374,7 @@ function SodaChoices({
     })
 
   return (
-    <section className="stack settings-group" aria-labelledby="admin-options">
+    <section className="stack settings-group" hidden={hidden} aria-labelledby="admin-options">
       <div className="stack tight">
         <h2 id="admin-options">Brusvalg</h2>
         <p className="muted">
@@ -568,7 +571,7 @@ function RenameBrand({
 
 type ProductSort = { key: 'brand' | 'uses'; dir: 'asc' | 'desc' }
 
-function Products({ p, send }: { p: PageProps; send: Send }) {
+function Products({ p, send, hidden }: { p: PageProps; send: Send; hidden: boolean }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ProductSort>({ key: 'brand', dir: 'asc' })
   const [editingId, setEditingId] = useState('')
@@ -628,7 +631,7 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
     })
 
   return (
-    <section className="stack settings-group" aria-labelledby="admin-products">
+    <section className="stack settings-group" hidden={hidden} aria-labelledby="admin-products">
       <div className="setting-row">
         <div className="stack tight">
           <h2 id="admin-products">Produkter</h2>
@@ -785,7 +788,15 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
   )
 }
 
+const tabLabels: Record<AdminTab, string> = {
+  brukere: 'Brukere',
+  brusvalg: 'Brusvalg',
+  produkter: 'Produkter',
+  database: 'Database',
+}
+
 export default function Admin(p: PageProps) {
+  const tab = p.route.adminTab ?? 'brukere'
   const [draft, setDraft] = useState(blankUser)
   const [file, setFile] = useState<File | null>(null)
   const [imported, setImported] = useState('')
@@ -918,8 +929,22 @@ export default function Admin(p: PageProps) {
   return (
     <div className="medium stack loose settings">
       <h1>Admin</h1>
+      {/* ponytail: sections stay mounted and hidden, so unsaved drafts survive a tab switch. */}
+      <SubTabs
+        label="Admin"
+        current={tab}
+        items={(Object.keys(tabLabels) as AdminTab[]).map((key) => ({
+          key,
+          label: tabLabels[key],
+          href: links.admin(key),
+        }))}
+      />
 
-      <section className="stack settings-group" aria-labelledby="admin-users">
+      <section
+        className="stack settings-group"
+        hidden={tab !== 'brukere'}
+        aria-labelledby="admin-users"
+      >
         <h2 id="admin-users">Brukere</h2>
         <ul className="card row-list user-list" aria-label="Brukerkontoer">
           {p.state.users.map((user) => (
@@ -1015,11 +1040,15 @@ export default function Admin(p: PageProps) {
         </form>
       </section>
 
-      <SodaChoices p={p} send={send} />
+      <SodaChoices p={p} send={send} hidden={tab !== 'brusvalg'} />
 
-      <Products p={p} send={send} />
+      <Products p={p} send={send} hidden={tab !== 'produkter'} />
 
-      <section className="stack settings-group" aria-labelledby="admin-database">
+      <section
+        className="stack settings-group"
+        hidden={tab !== 'database'}
+        aria-labelledby="admin-database"
+      >
         <h2 id="admin-database">Database</h2>
         <div className="card stack">
           <div className="setting-row">

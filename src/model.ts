@@ -37,15 +37,18 @@ export interface Route {
   date?: string;
   participantId?: string;
   tab?: "bruser" | "deltakere" | "test";
+  adminTab?: AdminTab;
   query: Record<string, string>;
 }
+
+export const adminTabs = ["brukere", "brusvalg", "produkter", "database"] as const;
+export type AdminTab = (typeof adminTabs)[number];
 
 const globalPages: Record<string, Route["page"]> = {
   kalendere: "home",
   ny: "new",
   "logg-inn": "login",
   konto: "account",
-  admin: "admin",
   bruser: "sodas",
 };
 
@@ -64,6 +67,12 @@ export function parseRoute(hash: string): Route {
     query: Object.fromEntries(new URLSearchParams(search)),
   };
   const [, a, b, c, d] = path.split("/").map(decode);
+  if (a === "admin")
+    return {
+      ...base,
+      page: "admin",
+      adminTab: adminTabs.find((tab) => tab === b) ?? "brukere",
+    };
   if (globalPages[a] && !b) return { ...base, page: globalPages[a] };
   if (a !== "t" || !b) return { ...base, page: "entry" };
   const test = { ...base, testId: b };
@@ -112,7 +121,8 @@ export const links = {
   create: "#/ny",
   login: "#/logg-inn",
   account: "#/konto",
-  admin: "#/admin",
+  admin: (tab: AdminTab = "brukere") =>
+    "#/admin" + (tab === "brukere" ? "" : "/" + tab),
   // Every soda the viewer can see across calendars; the query holds its filters, sorting and selection.
   sodas: (query: Record<string, string> = {}) => {
     const search = new URLSearchParams(query).toString();
