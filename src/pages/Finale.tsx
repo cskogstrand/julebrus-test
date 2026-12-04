@@ -28,7 +28,7 @@ export function Finale({
               <span
                 className={cls('cell podium-cell', place === 0 && 'settle')}
                 // The medal's colour: a shared place shares its cell.
-                data-pastel={(['butter', 'sky', 'pink'] as const)[Math.min(row.rank, 3) - 1]}
+                data-pastel={(['butter', 'silver', 'bronze'] as const)[Math.min(row.rank, 3) - 1]}
               >
                 <Bottle entry={entry} testId={test.id} size={place ? 'm' : 'l'} zoom />
               </span>

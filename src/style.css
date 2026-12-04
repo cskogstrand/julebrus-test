@@ -33,6 +33,8 @@
   --gold: #ffe27a;
   --silver: #c3c9d3;
   --bronze: #e7b48b;
+  --silver-soft: #e4e7ec;
+  --bronze-soft: #f5dfcc;
   --gold-ink: #2b2a33;
   --focus: #2b2a33;
   --bottle-label: #ffffff;
@@ -105,6 +107,8 @@
   --gold: #e9c24a;
   --silver: #b8bfca;
   --bronze: #c98b5e;
+  --silver-soft: #2e3340;
+  --bronze-soft: #432f22;
   --focus: #f4f1f8;
   --bottle-label: #f4f1f8;
   --metal: #a49dba;
@@ -145,6 +149,8 @@
     --gold: #e9c24a;
     --silver: #b8bfca;
     --bronze: #c98b5e;
+    --silver-soft: #2e3340;
+    --bronze-soft: #432f22;
     --focus: #f4f1f8;
     --bottle-label: #f4f1f8;
     --metal: #a49dba;
@@ -221,6 +227,12 @@
 }
 [data-pastel='pink'] {
   --pastel: var(--pink);
+}
+[data-pastel='silver'] {
+  --pastel: var(--silver-soft);
+}
+[data-pastel='bronze'] {
+  --pastel: var(--bronze-soft);
 }
 
 /* Base */

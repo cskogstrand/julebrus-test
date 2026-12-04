@@ -25,6 +25,8 @@ colors:
   gold: "#ffe27a"
   silver: "#c3c9d3"
   bronze: "#e7b48b"
+  silver-soft: "#e4e7ec"
+  bronze-soft: "#f5dfcc"
   gold-ink: "#2b2a33"
   success: "#1a7f52"
   danger: "#c92a3a"
@@ -55,6 +57,8 @@ colors:
   gold-dark: "#e9c24a"
   silver-dark: "#b8bfca"
   bronze-dark: "#c98b5e"
+  silver-soft-dark: "#2e3340"
+  bronze-soft-dark: "#432f22"
   success-dark: "#7dd6a8"
   danger-dark: "#ff8a93"
   warning-dark: "#f2cd6b"
@@ -310,14 +314,14 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"
   podium-cell:
-    backgroundColor: "{colors.sky}"
+    backgroundColor: "{colors.silver-soft}"
     rounded: "{rounded.card}"
     height: "112px"
   podium-cell-1:
     backgroundColor: "{colors.butter}"
     height: "160px"
   podium-cell-3:
-    backgroundColor: "{colors.pink}"
+    backgroundColor: "{colors.bronze-soft}"
   toast:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"
