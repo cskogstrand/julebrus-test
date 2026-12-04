@@ -146,8 +146,14 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
-.res-table tbody tr.res-first {
+.res-table tbody tr.res-top-1 {
   background: var(--butter);
+}
+.res-table tbody tr.res-top-2 {
+  background: var(--silver-soft);
+}
+.res-table tbody tr.res-top-3 {
+  background: var(--bronze-soft);
 }
 /* Everything but the soda keeps to the width of its content. */
 .res-table :is(.col-rank, .col-door, .num) {

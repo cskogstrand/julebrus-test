@@ -389,7 +389,7 @@ export default function Results(p: TestPageProps) {
             </thead>
             <tbody role="rowgroup">
               {shown.map((row) => (
-                <tr role="row" key={row.entry.id} className={cls(row.rank === 1 && 'res-first')}>
+                <tr role="row" key={row.entry.id} className={cls(!!row.rank && row.rank <= 3 && 'res-top-' + row.rank)}>
                   <td role="cell" className="col-rank">
                     <RankMedal rank={row.rank ?? undefined} />
                   </td>
