@@ -5,8 +5,15 @@
 .settings .card p {
   max-width: 68ch;
 }
-.settings-group + .settings-group {
-  margin-top: 16px;
+/* Admin shows one group at a time; `.stack` would otherwise override `hidden`. */
+.settings-group[hidden] {
+  display: none;
+}
+/* Four admin tabs fit one row on a 375 px phone with less side padding. */
+@media (max-width: 30rem) {
+  .settings > .segmented > a {
+    padding-inline: 10px;
+  }
 }
 .setting-row {
   display: flex;
