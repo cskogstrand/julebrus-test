@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.19
+
+<!-- release-source: 721bb5da298b049fc29840883170908e5db9b09a -->
+
+- feat(admin): split the admin page into tabs
+- feat(setup): flag duplicate sodas in a calendar
+
 ## 0.2.18
 
 <!-- release-source: bfa433b8e323a925f40b200b047326addae48033 -->
