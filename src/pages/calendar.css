@@ -699,9 +699,6 @@ a.door.today:hover {
   .door-today-name .soda-product {
     white-space: normal;
   }
-  .door-add {
-    font-size: var(--t-13);
-  }
 }
 
 @media (pointer: coarse) {
