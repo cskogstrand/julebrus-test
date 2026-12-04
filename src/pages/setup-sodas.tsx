@@ -15,7 +15,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { Entry, Product, TasteTest } from '../../shared/types'
-import { brandsOf, productKey, sameText, splitSodaName, tidy } from '../../shared/products'
+import { brandsOf, byProduct, productKey, sameText, splitSodaName, tidy } from '../../shared/products'
 import { post } from '../api'
 import { count, dateLabel, longDate } from '../format'
 import { addDays, doorNumber, isSugarFree, links, listed, ribbon } from '../model'
@@ -184,6 +184,7 @@ function Pick({
   note,
   label,
   labelOf,
+  taken,
   onChange,
   onAdd,
   onKeyDown,
@@ -193,6 +194,8 @@ function Pick({
   // The chosen option.
   current: string
   labelOf?: (option: string) => string
+  // Where another soda of the calendar already has the option, which greys it out.
+  taken?: (option: string) => string
   options: string[]
   // The list's first choice, for no value.
   empty: string
@@ -229,11 +232,14 @@ function Pick({
         }}
       >
         <option value="">{empty}</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {labelOf ? labelOf(option) : option}
-          </option>
-        ))}
+        {options.map((option) => {
+          const used = option !== known && taken?.(option)
+          return (
+            <option key={option} value={option} disabled={!!used}>
+              {(labelOf ? labelOf(option) : option) + (used ? ` (allerede i ${used})` : '')}
+            </option>
+          )
+        })}
         {!disabled && <option value={addChoice}>Ny brus …</option>}
       </select>
     </div>
@@ -356,6 +362,15 @@ export function Sodas({
 
   const rows = rowsOf(test, draft, brands)
   const unsaved = unsavedCount(draft)
+  // Sodas by product, saved and unsaved, so a soda that is in the calendar twice is flagged.
+  const groups = byProduct(rows.filter(complete).map((row) => ({ ...row, name: row.productName })))
+  const repeated = [...groups.values()].filter((list) => list.length > 1)
+  const twins = (row: Row) =>
+    (groups.get(productKey({ ...row, name: row.productName })) ?? []).filter((other) => other.key !== row.key)
+  const doorsOf = (list: Row[]) =>
+    new Intl.ListFormat('nb').format(
+      list.map((row) => `luke ${doorNumber(test, row.date)}${row.bonus ? ' (bonus)' : ''}`),
+    )
   const scoreCount = new Map<string, number>()
   for (const score of test.scores)
     scoreCount.set(score.entryId, (scoreCount.get(score.entryId) ?? 0) + 1)
@@ -711,6 +726,7 @@ export function Sodas({
     const name = row && label(row)
     // A save was stopped because this row has only a brand or only a name.
     const half = checked && !!row && named(row) && !complete(row)
+    const repeats = row && complete(row) ? twins(row) : []
     const where = `luke ${slot.door}, ${when(slot.date)}`
     const about = name ? `${name}, ${where}` : where
     const chosen = !!row?.productName.trim()
@@ -795,6 +811,7 @@ export function Sodas({
                   {(bonus ? 'Bonus ' : '') + when(slot.date)}
                   {row && <SodaMeta entry={row} />}
                   {scores > 0 && <span>{`${scores}/${n} poeng`}</span>}
+                  {repeats.length > 0 && <span className="chip warn">Duplikat</span>}
                 </span>
               </span>
               {fixed && <Lock size={14} aria-label="Låst" />}
@@ -890,6 +907,7 @@ export function Sodas({
                 id={id + 'n'}
                 current={row ? variantKey(row) : ''}
                 labelOf={variantLabel}
+                taken={(choice) => (row ? doorsOf(twins({ ...row, ...variantOf(choice) })) : '')}
                 options={row ? variantOptions(row) : []}
                 disabled={!row?.brand.trim()}
                 empty={row?.brand.trim() ? 'Velg navn' : 'Velg merke først'}
@@ -911,6 +929,12 @@ export function Sodas({
                 <p className="field-error" id={id + 'e'}>
                   <CircleAlert size={14} aria-hidden="true" />
                   {row.brand.trim() ? 'Velg navnet.' : 'Velg merket.'}
+                </p>
+              )}
+              {repeats.length > 0 && (
+                <p className="field-error warn">
+                  <CircleAlert size={14} aria-hidden="true" />
+                  Samme brus står også i {doorsOf(repeats)}.
                 </p>
               )}
             </div>
@@ -1114,6 +1138,15 @@ export function Sodas({
         <div className="banner error" role="alert" tabIndex={-1} ref={alert}>
           <CircleAlert size={18} aria-hidden="true" />
           <span>{request.error}</span>
+        </div>
+      )}
+      {repeated.length > 0 && (
+        <div className="banner warn">
+          <CircleAlert size={18} aria-hidden="true" />
+          <span>
+            Samme brus står flere ganger i kalenderen:{' '}
+            {repeated.map((list) => `${label(list[0])} i ${doorsOf(list)}`).join(', ')}.
+          </span>
         </div>
       )}
       {rows.some(locked) && (

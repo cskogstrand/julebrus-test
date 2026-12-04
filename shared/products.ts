@@ -7,7 +7,17 @@ const fold = (text: string) => tidy(text).toLocaleLowerCase('nb')
 export const productKey = (p: Omit<Product, 'id'>) =>
   [p.brand, p.name, p.color, p.sugar, p.container].map(fold).join('\n')
 
-export const sameText = (a: string, b: string) => fold(a) === fold(b)
+// The items of each product, so a calendar can flag a soda that is in it more than once.
+export function byProduct<T extends Omit<Product, 'id'>>(items: T[]) {
+  const groups = new Map<string, T[]>()
+  for (const item of items) {
+    const key = productKey(item)
+    groups.set(key, [...(groups.get(key) ?? []), item])
+  }
+  return groups
+}
+
+export const sameText =(a: string, b: string) => fold(a) === fold(b)
 
 // Splits a free-text soda name into brand and name: "A - B", "A; B" or a tab first, then the longest
 // known brand the text starts with, then everything before the first "jule…" word.

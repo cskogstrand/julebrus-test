@@ -885,6 +885,9 @@ input[type='date'] {
 .field-error {
   font-size: var(--t-13);
 }
+.field-error.warn {
+  color: var(--warning);
+}
 .choices {
   display: grid;
   gap: 8px;

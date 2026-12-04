@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AppState, Entry, Product, TasteTest } from '../shared/types.ts'
 import { osloToday } from '../shared/date.ts'
-import { similarBrands, splitSodaName } from '../shared/products.ts'
+import { byProduct, similarBrands, splitSodaName } from '../shared/products.ts'
 import { createApp } from '../server/index.ts'
 import { exportDatabase, importDatabase } from '../server/database-transfer.ts'
 import { HttpError, openStore } from '../server/store.ts'
@@ -98,6 +98,20 @@ test('navnet på en brus deles i merke og navn', () => {
   ]
   for (const [text, brands, brand, name] of cases)
     assert.deepEqual(splitSodaName(text, brands), { brand, name }, text)
+})
+
+test('samme produkt to ganger i en kalender grupperes sammen, uansett store og små bokstaver', () => {
+  const soda = (key: string, name: string, container = 'Glassflaske') => ({
+    key,
+    brand: 'Fjellbrus',
+    name,
+    color: 'Rød',
+    sugar: 'Ja',
+    container,
+  })
+  const groups = byProduct([soda('a', 'Julebrus'), soda('b', 'julebrus'), soda('c', 'Julebrus', 'Boks')])
+  const repeated = [...groups.values()].filter((list) => list.length > 1)
+  assert.deepEqual(repeated.map((list) => list.map((item) => item.key)), [['a', 'b']])
 })
 
 test('brusene kobles til produkter som finnes fra før eller opprettes, også i samlet lagring', async () => {
