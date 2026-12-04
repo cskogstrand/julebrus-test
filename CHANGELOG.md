@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.20
+
+<!-- release-source: 576b3513bfa0339a521eb53dfeabbb9fb4bcae77 -->
+
+- feat(calendar): show 2nd and 3rd place medals on doors
+- feat(calendar): show soda picture on today's door
+- style(calendar): keep add-soda cue at door label size
+- style: match hidden and waiting scores to neighbour type
+
 ## 0.2.19
 
 <!-- release-source: 721bb5da298b049fc29840883170908e5db9b09a -->
