@@ -137,8 +137,11 @@
 .who-wait {
   grid-area: 1 / 2;
 }
+/* Same type as the chip and score badge that share this slot. */
 .who-wait {
   color: var(--ink-2);
+  font-size: var(--t-13);
+  font-weight: 700;
 }
 .who-act {
   grid-area: 1 / 3;
