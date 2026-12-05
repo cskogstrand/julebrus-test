@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.21
+
+<!-- release-source: 081fa05af58afb15c6b12c3cfcf0c8cda4a624c0 -->
+
+- style(results): tint 2nd and 3rd place rows silver and bronze
+- style(finale): use silver and bronze on the podium
+- style(results): use silver and bronze for 2nd and 3rd place
+
 ## 0.2.20
 
 <!-- release-source: 576b3513bfa0339a521eb53dfeabbb9fb4bcae77 -->
