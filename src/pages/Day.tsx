@@ -724,7 +724,8 @@ function Soda({
             <ul>
               {table.map(({ participant, score, skipped }) => {
                 const mine = participant.id === me?.id
-                const may = mayScore && (p.canManage || mine)
+                // Saved points are locked for participants: only the leader or an administrator may change them.
+                const may = mayScore && (p.canManage || (mine && !score))
                 return (
                   <li key={participant.id} className="who" data-person={participant.id}>
                     <div className="who-line">
@@ -849,7 +850,8 @@ export default function Day(p: TestPageProps) {
     const entry =
       scorable.find((e) => e.id === query.brus) ?? scorable.find(unscored) ?? scorable[0]
     const person = entry && who(entry)
-    if (entry && person && (p.canManage || person.id === me?.id)) open = { entry, person }
+    const own = person?.id === me?.id && !!entry && unscored(entry)
+    if (entry && person && (p.canManage || own)) open = { entry, person }
   }
   const openKey = open ? open.entry.id + '/' + open.person.id : ''
   const lastKey = useRef('')

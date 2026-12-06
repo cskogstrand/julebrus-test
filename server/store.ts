@@ -758,6 +758,12 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           )
           break
         }
+        // Saved points are final for participants: only the test leader or an administrator may change them.
+        requireValue(
+          !previous || manager,
+          403,
+          `${participant.name} har allerede gitt poeng for ${entry.name}. Bare testlederen eller en administrator kan endre dem.`,
+        )
         if (skipped >= 0) skips.splice(skipped, 1)
         const score = {
           entryId: entry.id,
