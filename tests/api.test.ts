@@ -403,14 +403,16 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     await member.ok(path + '/scores', { ...score, taste: 0 })
     assert.deepEqual(await skips(), [])
     assert.equal((await skip(member, { ...seat, skip: true })).status, 409)
-    await member.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5 })
+    // Saved points are locked for the participant; the test leader can still change them.
+    assert.equal((await member.send(path + '/scores', { ...score, texture: 7.5 })).status, 403)
+    await owner.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5 })
     // Lukt is optional, so an earlier score can get it afterwards, and stays when later left out.
     const mine = async () =>
       (await member.state()).tests[0].scores.find((s) => s.participantId === pid)
     assert.equal((await mine())?.smell, undefined)
-    assert.equal((await member.send(path + '/scores', { ...score, smell: 11 })).status, 400)
-    await member.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5, smell: 8 })
-    await member.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5 })
+    assert.equal((await owner.send(path + '/scores', { ...score, smell: 11 })).status, 400)
+    await owner.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5, smell: 8 })
+    await owner.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5 })
     assert.equal((await mine())?.smell, 8)
     await owner.ok(path + '/scores', { ...score, participantId: guestId })
     await owner.ok(path + '/scores', { ...score, entryId: bonusId, participantId: guestId })
@@ -566,6 +568,8 @@ test('samtidige oppsett og innlegginger bevarer én administrator og én ordinæ
       organizer.ok(path + '/scores', { ...score, participantId: guestId }),
     ])
     assert.equal((await organizer.state()).tests[0].scores.length, 2)
+    // A test leader who is not an administrator can still change saved points.
+    await organizer.ok(path + '/scores', { ...score, taste: 5, participantId: guestId })
   } finally {
     await stop(server)
   }
@@ -757,7 +761,9 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
       await owner.ok(path, { ...period, reveal })
       // A settings update without reveal keeps the rule.
       await owner.ok(path, period)
-      await member.ok(path + '/scores', { ...own, entryId: bonus })
+      // Scored once under peek; the saved points are locked when the calendar opens.
+      if (reveal === 'peek') await member.ok(path + '/scores', { ...own, entryId: bonus })
+      else assert.equal((await member.send(path + '/scores', { ...own, entryId: bonus })).status, 403)
       const all = (await owner.state()).tests[0]
       assert.equal(all.reveal, reveal)
       assert.deepEqual((await member.state()).tests[0], all)
