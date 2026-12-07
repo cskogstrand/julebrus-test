@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.22
+
+<!-- release-source: a385bf2ddbed008f279c41787c2de8f697921d76 -->
+
+- feat(scores): lock saved points for participants
+
 ## 0.2.21
 
 <!-- release-source: 081fa05af58afb15c6b12c3cfcf0c8cda4a624c0 -->
