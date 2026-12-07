@@ -758,12 +758,6 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           )
           break
         }
-        // Saved points are final for participants: only the test leader or an administrator may change them.
-        requireValue(
-          !previous || manager,
-          403,
-          `${participant.name} har allerede gitt poeng for ${entry.name}. Bare testlederen eller en administrator kan endre dem.`,
-        )
         if (skipped >= 0) skips.splice(skipped, 1)
         const score = {
           entryId: entry.id,
@@ -776,11 +770,24 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           positive: field(data.positive, 'positiv kommentar', 1500, true),
           negative: field(data.negative, 'negativ kommentar', 1500, true),
         }
+        // Saved points are final for participants, who may still change their notes.
+        // Only the test leader or an administrator may change the points.
+        const pointsChanged =
+          !!previous &&
+          (['taste', 'texture', 'christmas', 'smell'] as const).some(
+            (key) => score[key] !== undefined && score[key] !== previous[key],
+          )
+        requireValue(
+          manager || !pointsChanged,
+          403,
+          `${participant.name} har allerede gitt poeng for ${entry.name}. Bare notatene kan endres; poengene kan bare testlederen eller en administrator endre.`,
+        )
         if (previous) Object.assign(previous, score)
         else test.scores.push(score)
+        const what = previous && !pointsChanged ? 'notatet' : 'poeng'
         record(
           test,
-          `${user.name} ${previous ? 'oppdaterte' : 'registrerte'} poeng for ${entry.name}${user.id === participant.userId ? '' : ' på vegne av ' + participant.name}.`,
+          `${user.name} ${previous ? 'oppdaterte' : 'registrerte'} ${what} for ${entry.name}${user.id === participant.userId ? '' : ' på vegne av ' + participant.name}.`,
         )
         break
       }

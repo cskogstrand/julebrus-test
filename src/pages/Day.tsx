@@ -104,6 +104,7 @@ function Sheet({
   p,
   person,
   existing,
+  locked,
   next,
   scorers,
   draft,
@@ -115,6 +116,8 @@ function Sheet({
   p: TestPageProps
   person: Participant
   existing?: Score
+  // Saved points a participant may no longer change; the notes stay editable.
+  locked?: boolean
   // The next person still waiting, when the viewer may score for them.
   next?: Participant
   scorers?: ReactNode
@@ -156,7 +159,7 @@ function Sheet({
     criteria.find(([key], i) => i > after && values[key] == null)?.[0] ??
     criteria.find(([key]) => values[key] == null)?.[0] ??
     null
-  const [open, setOpen] = useState<Criterion | null>(() => firstMissing(state.values))
+  const [open, setOpen] = useState<Criterion | null>(() => (locked ? null : firstMissing(state.values)))
   // ½ is a toggle on the pad: pressed before a number, that number lands on its half.
   const [armed, setArmed] = useState(false)
   function toggle(key: Criterion | null) {
@@ -198,7 +201,7 @@ function Sheet({
       <div className="sheet-head">
         <h2 className="sheet-title" tabIndex={-1}>
           <Avatar name={person.name} userId={person.userId} />
-          {person.name} gir poeng
+          {person.name} {locked ? 'endrer notat' : 'gir poeng'}
         </h2>
         <button
           type="button"
@@ -211,6 +214,7 @@ function Sheet({
         </button>
       </div>
       {scorers}
+      {locked && <p className="muted small">Poengene er lagret og låst. Notatet kan du endre.</p>}
       {criteria.map(([key, label]) => {
         const value = state.values[key]
         const whole = value == null ? null : Math.floor(value)
@@ -227,6 +231,7 @@ function Sheet({
               className="criterion-toggle"
               aria-expanded={expanded}
               aria-controls={id + key + 'pad'}
+              disabled={locked}
               onClick={() => toggle(expanded ? null : key)}
             >
               <Icon size={18} aria-hidden="true" />
@@ -495,6 +500,7 @@ function Scoring({
           p={p}
           person={person}
           existing={table[at]?.score}
+          locked={!!table[at]?.score && !p.canManage}
           next={next}
           draft={draftOf(person.id)}
           onDraft={(draft) => onDraft(person.id, draft)}
@@ -724,8 +730,7 @@ function Soda({
             <ul>
               {table.map(({ participant, score, skipped }) => {
                 const mine = participant.id === me?.id
-                // Saved points are locked for participants: only the leader or an administrator may change them.
-                const may = mayScore && (p.canManage || (mine && !score))
+                const may = mayScore && (p.canManage || mine)
                 return (
                   <li key={participant.id} className="who" data-person={participant.id}>
                     <div className="who-line">
@@ -777,7 +782,7 @@ function Soda({
                           className="who-act"
                           onClick={() => onShow(participant)}
                         >
-                          {score ? 'Endre' : 'Gi poeng'}
+                          {!score ? 'Gi poeng' : p.canManage ? 'Endre' : 'Endre notat'}
                           <span className="sr-only"> for {participant.name}</span>
                         </Button>
                       )}
@@ -850,8 +855,7 @@ export default function Day(p: TestPageProps) {
     const entry =
       scorable.find((e) => e.id === query.brus) ?? scorable.find(unscored) ?? scorable[0]
     const person = entry && who(entry)
-    const own = person?.id === me?.id && !!entry && unscored(entry)
-    if (entry && person && (p.canManage || own)) open = { entry, person }
+    if (entry && person && (p.canManage || person.id === me?.id)) open = { entry, person }
   }
   const openKey = open ? open.entry.id + '/' + open.person.id : ''
   const lastKey = useRef('')

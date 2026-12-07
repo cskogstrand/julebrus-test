@@ -403,8 +403,14 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     await member.ok(path + '/scores', { ...score, taste: 0 })
     assert.deepEqual(await skips(), [])
     assert.equal((await skip(member, { ...seat, skip: true })).status, 409)
-    // Saved points are locked for the participant; the test leader can still change them.
+    // Saved points are locked for the participant, who may still change the notes; the test leader can change both.
     assert.equal((await member.send(path + '/scores', { ...score, texture: 7.5 })).status, 403)
+    assert.equal((await member.send(path + '/scores', { ...score, taste: 0, smell: 5 })).status, 403)
+    await member.ok(path + '/scores', { ...score, taste: 0, positive: 'Frisk' })
+    assert.equal(
+      (await member.state()).tests[0].scores.find((s) => s.participantId === pid)?.positive,
+      'Frisk',
+    )
     await owner.ok(path + '/scores', { ...score, texture: 7.5, christmas: 9.5 })
     // Lukt is optional, so an earlier score can get it afterwards, and stays when later left out.
     const mine = async () =>
@@ -761,9 +767,7 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
       await owner.ok(path, { ...period, reveal })
       // A settings update without reveal keeps the rule.
       await owner.ok(path, period)
-      // Scored once under peek; the saved points are locked when the calendar opens.
-      if (reveal === 'peek') await member.ok(path + '/scores', { ...own, entryId: bonus })
-      else assert.equal((await member.send(path + '/scores', { ...own, entryId: bonus })).status, 403)
+      await member.ok(path + '/scores', { ...own, entryId: bonus })
       const all = (await owner.state()).tests[0]
       assert.equal(all.reveal, reveal)
       assert.deepEqual((await member.state()).tests[0], all)
