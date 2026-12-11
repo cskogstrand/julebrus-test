@@ -80,13 +80,14 @@ export function Crit({ label, value }: { label: string; value: number | null | u
 }
 
 type SortKey = 'rank' | 'door' | 'name' | 'smell' | 'taste' | 'texture' | 'christmas' | 'count' | 'average'
-interface Sort {
+export interface Sort {
   key: SortKey
   dir: 'asc' | 'desc'
 }
 
 // `first` is the direction of the first click: best first for values, natural order for the rest.
-const columns: { key: SortKey; label: string; first: Sort['dir']; className: string }[] = [
+type Column = { key: SortKey; label: string; first: Sort['dir']; className: string }
+export const columns: Column[] = [
   { key: 'rank', label: 'Plass', first: 'asc', className: 'col-rank' },
   { key: 'door', label: 'Luke', first: 'asc', className: 'col-door' },
   { key: 'name', label: 'Brus', first: 'asc', className: 'col-soda' },
@@ -113,11 +114,16 @@ interface Row {
   partial?: string
 }
 
+// What a sortable row needs: the soda, its calendar position and a value per sort column.
+type Sortable = { entry: Entry; order: number } & Partial<
+  Record<Exclude<SortKey, 'door' | 'name'>, number | null>
+>
+
 // Stable: equal rows keep their calendar order, and rows without a value come last in both
 // directions.
-function sorted(rows: Row[], { key, dir }: Sort) {
-  const pick = (row: Row) =>
-    key === 'door' ? row.order : key === 'name' ? row.entry.name : row[key]
+export function sorted<T extends Sortable>(rows: T[], { key, dir }: Sort) {
+  const pick = (row: T) =>
+    key === 'door' ? row.order : key === 'name' ? row.entry.name : (row[key] ?? null)
   return [...rows].sort((a, b) => {
     const x = pick(a)
     const y = pick(b)
@@ -127,7 +133,83 @@ function sorted(rows: Row[], { key, dir }: Sort) {
   })
 }
 
-const fold = (text: string) => text.toLocaleLowerCase('nb').trim()
+export const fold = (text: string) => text.toLocaleLowerCase('nb').trim()
+
+// ponytail: native select on narrow screens, the phone's own picker sheet is the modal
+export function SortSelect({
+  sort,
+  setSort,
+  only = columns,
+}: {
+  sort: Sort
+  setSort: (sort: Sort) => void
+  only?: Column[]
+}) {
+  return (
+    <div className="res-sort">
+      <label htmlFor="res-sort">Sorter etter</label>
+      <select
+        id="res-sort"
+        value={sort.key}
+        onChange={(event) => {
+          const column = only.find((c) => c.key === event.target.value)!
+          setSort({ key: column.key, dir: column.first })
+        }}
+      >
+        {only.map((column) => (
+          <option key={column.key} value={column.key}>
+            {column.label}
+          </option>
+        ))}
+      </select>
+      <Button
+        variant="secondary"
+        aria-label={sort.dir === 'asc' ? 'Stigende, bytt til synkende' : 'Synkende, bytt til stigende'}
+        onClick={() => setSort({ ...sort, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
+      >
+        {sort.dir === 'asc' ? <ArrowUp size={18} aria-hidden="true" /> : <ArrowDown size={18} aria-hidden="true" />}
+      </Button>
+    </div>
+  )
+}
+
+// The column headers as sort buttons: the first click sorts by `first`, the next turns it round.
+export function SortHeads({
+  sort,
+  setSort,
+  only = columns,
+}: {
+  sort: Sort
+  setSort: (sort: Sort) => void
+  only?: Column[]
+}) {
+  return only.map((column) => {
+    const active = sort.key === column.key
+    const Icon = !active ? ChevronsUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
+    return (
+      <th
+        key={column.key}
+        role="columnheader"
+        scope="col"
+        className={column.className}
+        aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+      >
+        <button
+          type="button"
+          onClick={() =>
+            setSort({
+              key: column.key,
+              dir: !active ? column.first : sort.dir === 'asc' ? 'desc' : 'asc',
+            })
+          }
+        >
+          {column.label}
+          <Icon size={14} aria-hidden="true" />
+        </button>
+      </th>
+    )
+  })
+}
 
 function NoResults(p: TestPageProps) {
   const { test } = p
@@ -326,65 +408,14 @@ export default function Results(p: TestPageProps) {
         </div>
       ) : (
         <div className="table-wrap res-wrap">
-          {/* ponytail: native select on narrow screens, the phone's own picker sheet is the modal */}
-          <div className="res-sort">
-            <label htmlFor="res-sort">Sorter etter</label>
-            <select
-              id="res-sort"
-              value={sort.key}
-              onChange={(event) => {
-                const column = columns.find((c) => c.key === event.target.value)!
-                setSort({ key: column.key, dir: column.first })
-              }}
-            >
-              {columns.map((column) => (
-                <option key={column.key} value={column.key}>
-                  {column.label}
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="secondary"
-              aria-label={sort.dir === 'asc' ? 'Stigende, bytt til synkende' : 'Synkende, bytt til stigende'}
-              onClick={() => setSort({ ...sort, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
-            >
-              {sort.dir === 'asc' ? <ArrowUp size={18} aria-hidden="true" /> : <ArrowDown size={18} aria-hidden="true" />}
-            </Button>
-          </div>
+          <SortSelect sort={sort} setSort={setSort} />
           <table className="table res-table res-standings" role="table">
             <caption className="sr-only">
               Stillingen: poeng er snittet av lukt, smak, konsistens og julescore.
             </caption>
             <thead role="rowgroup">
               <tr role="row">
-                {columns.map((column) => {
-                  const active = sort.key === column.key
-                  const Icon = !active ? ChevronsUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
-                  return (
-                    <th
-                      key={column.key}
-                      role="columnheader"
-                      scope="col"
-                      className={column.className}
-                      aria-sort={
-                        active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
-                      }
-                    >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSort({
-                            key: column.key,
-                            dir: !active ? column.first : sort.dir === 'asc' ? 'desc' : 'asc',
-                          })
-                        }
-                      >
-                        {column.label}
-                        <Icon size={14} aria-hidden="true" />
-                      </button>
-                    </th>
-                  )
-                })}
+                <SortHeads sort={sort} setSort={setSort} />
               </tr>
             </thead>
             <tbody role="rowgroup">

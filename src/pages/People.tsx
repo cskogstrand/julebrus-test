@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronRight, Minus, Plus, Settings2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Minus, Plus, Search, Settings2 } from 'lucide-react'
+import { standings } from '../../shared/ranking'
 import type { Entry, Participant, Score, TasteTest } from '../../shared/types'
 import { count, criteria, dateLabel, points } from '../format'
 import {
@@ -14,8 +15,9 @@ import {
   visibleEntries,
 } from '../model'
 import type { TestPageProps } from '../model'
-import { Avatar, Bottle, Button, DoorTab, EmptyState, SodaTitle, cls } from '../ui'
-import { Crit, Missing, Soda, tasted } from './Results'
+import { Avatar, Bottle, Button, DoorTab, EmptyState, RankMedal, SodaTitle, cls } from '../ui'
+import { Crit, Missing, Soda, SortHeads, SortSelect, columns, fold, sorted, tasted } from './Results'
+import type { Sort } from './Results'
 import './people.css'
 
 // What one participant has given the sodas in play, as far as the viewer `meId` may see it.
@@ -96,7 +98,7 @@ function Who({ p, person, list }: { p: TestPageProps; person: Participant; list?
       ) : (
         <h2 id="ppl-sheet-name">{person.name}</h2>
       )}
-      <span className="chip plain">{person.userId ? 'Konto' : 'Gjest'}</span>
+      {!person.userId && <span className="chip plain">Gjest</span>}
       {!!person.userId && person.userId === p.test.ownerId && (
         <span className="chip">Testleder</span>
       )}
@@ -192,6 +194,9 @@ function AcrossCalendars({ p, person }: { p: TestPageProps; person: Participant 
   )
 }
 
+// The standings columns without the count, which is always one here.
+const personal = columns.filter((column) => column.key !== 'count')
+
 function Sheet({
   p,
   person,
@@ -202,9 +207,40 @@ function Sheet({
   entries: Entry[]
 }) {
   const { test } = p
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<Sort>({ key: 'door', dir: 'asc' })
   const stats = statsFor(test, entries, person, p.me?.id)
   const mayScore = p.canManage || p.me?.id === person.id
   const notes = stats.given.some(({ score }) => score.positive || score.negative)
+  // The person's own places: the standings of a table with only them, over the scores the viewer may see.
+  const places = new Map(
+    standings({
+      ...test,
+      entries,
+      participants: [person],
+      scores: stats.given.map((row) => row.score),
+      skips: [],
+    }).map((row) => [row.entryId, row.rank]),
+  )
+  const rows = entries.map((entry, order) => {
+    const score = stats.given.find((row) => row.entry === entry)?.score
+    return {
+      entry,
+      order,
+      score,
+      rank: places.get(entry.id) ?? null,
+      smell: score?.smell ?? null,
+      taste: score?.taste ?? null,
+      texture: score?.texture ?? null,
+      christmas: score?.christmas ?? null,
+      average: score ? scoreAverage(score) : null,
+    }
+  })
+  const needle = fold(query)
+  const shown = sorted(
+    rows.filter((row) => fold(row.entry.name).includes(needle)),
+    sort,
+  )
   return (
     <section className="ppl-sheet stack" aria-labelledby="ppl-sheet-name">
       <a className="back-link ppl-back" href={links.people(test.id)}>
@@ -216,26 +252,42 @@ function Sheet({
         <Who p={p} person={person} />
         <PersonStats test={test} stats={stats} />
       </div>
-      {entries.length ? (
+      {entries.length > 0 && (
+        <div className="search-field ppl-search">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label={'Søk etter brus i poengene til ' + person.name}
+            placeholder="Søk etter brus"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+      )}
+      {needle && (
+        <p className="muted small res-status" role="status">
+          {shown.length
+            ? `Viser ${shown.length} av ${count(rows.length, 'brus', 'bruser')}.`
+            : `Ingen bruser passer «${query.trim()}».`}
+          {!shown.length && (
+            <Button variant="secondary" onClick={() => setQuery('')}>
+              Vis alle bruser
+            </Button>
+          )}
+        </p>
+      )}
+      {!entries.length ? (
+        <p className="card muted">
+          Ingen luker er åpnet ennå. Poengene til {person.name} kommer her, brus for brus.
+        </p>
+      ) : shown.length > 0 && (
         <div className="table-wrap res-wrap">
+          <SortSelect sort={sort} setSort={setSort} only={personal} />
           <table className="table res-table ppl-scores" role="table">
             <caption className="sr-only">Poengene {person.name} har gitt, brus for brus</caption>
             <thead role="rowgroup">
               <tr role="row">
-                <th role="columnheader" scope="col" className="col-door">
-                  Luke
-                </th>
-                <th role="columnheader" scope="col" className="col-soda">
-                  Brus
-                </th>
-                {criteria.map(([key, label]) => (
-                  <th role="columnheader" scope="col" className="num" key={key}>
-                    {label}
-                  </th>
-                ))}
-                <th role="columnheader" scope="col" className="num col-points">
-                  Poeng
-                </th>
+                <SortHeads sort={sort} setSort={setSort} only={personal} />
                 {notes && (
                   <th role="columnheader" scope="col" className="col-notes">
                     Notater
@@ -244,10 +296,12 @@ function Sheet({
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {entries.map((entry) => {
-                const score = stats.given.find((row) => row.entry === entry)?.score
+              {shown.map(({ entry, score, rank }) => {
                 return (
                   <tr role="row" key={entry.id}>
+                    <td role="cell" className="col-rank">
+                      <RankMedal rank={rank ?? undefined} />
+                    </td>
                     <td role="cell" className="col-door">
                       <DoorTab n={doorNumber(test, entry.date)} />
                     </td>
@@ -285,10 +339,6 @@ function Sheet({
             </tbody>
           </table>
         </div>
-      ) : (
-        <p className="card muted">
-          Ingen luker er åpnet ennå. Poengene til {person.name} kommer her, brus for brus.
-        </p>
       )}
       {person.userId ? (
         <AcrossCalendars p={p} person={person} />

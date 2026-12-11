@@ -238,3 +238,13 @@
 .ppl-log .button {
   justify-self: start;
 }
+
+/* Search above the score sheet */
+.ppl-search {
+  max-width: 320px;
+}
+@media (max-width: 599px) {
+  .ppl-search {
+    max-width: none;
+  }
+}
