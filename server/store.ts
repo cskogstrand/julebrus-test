@@ -746,13 +746,21 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         // `skip` true or false marks the participant as sitting the soda out, or undoes it.
         if (data.skip !== undefined) {
           requireValue(typeof data.skip === 'boolean', 400, 'Ugyldig «står over».')
-          requireValue(!previous, 409, `${participant.name} har allerede gitt poeng for ${entry.name}.`)
-          if (data.skip === (skipped >= 0)) break
-          if (data.skip) skips.push({ entryId: entry.id, participantId: participant.id })
-          else skips.splice(skipped, 1)
+          // Saved points block sitting out, except for the leader, who clears them when someone keyed in by mistake.
+          requireValue(
+            !previous || (manager && data.skip),
+            409,
+            `${participant.name} har allerede gitt poeng for ${entry.name}.`,
+          )
+          if (previous) test.scores.splice(test.scores.indexOf(previous), 1)
+          else if (data.skip === (skipped >= 0)) break
+          if (!data.skip) skips.splice(skipped, 1)
+          else if (skipped < 0) skips.push({ entryId: entry.id, participantId: participant.id })
           record(
             test,
-            data.skip
+            previous
+              ? `${user.name} nullstilte poengene til ${participant.name} for ${entry.name}, som står over.`
+              : data.skip
               ? `${user.name} markerte at ${participant.name} står over ${entry.name}.`
               : `${user.name} angret at ${participant.name} står over ${entry.name}.`,
           )

@@ -126,7 +126,7 @@ function Sheet({
   onDraft: (draft: Draft | null) => void
   onClose: () => void
   onSave: (score: Omit<Score, 'entryId' | 'participantId'>, next?: Participant) => Promise<void>
-  // Present while the person has no score: they sit this soda out instead.
+  // Present while the person can sit this soda out: before saving, or for the leader, who clears saved points.
   onSkip?: () => Promise<void>
 }) {
   const [state, setState] = useState<Draft>(
@@ -174,6 +174,10 @@ function Sheet({
   }
   // Saving waits for a number on every criterion.
   const left = criteria.filter(([key]) => state.values[key] == null).length
+  // A participant who has started scoring is clearly at the table, so a stray tap cannot seat them out.
+  const started =
+    !p.canManage &&
+    (left < criteria.length || !!state.positive.trim() || !!state.negative.trim())
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -354,12 +358,29 @@ function Sheet({
         <Button
           variant="secondary"
           className="wide"
-          disabled={busy}
-          onClick={() => void run(onSkip)}
+          disabled={busy || started}
+          aria-describedby={started ? id + 'started' : undefined}
+          onClick={() => {
+            if (
+              existing &&
+              !confirm(`Nullstille poengene til ${person.name} og la ${person.name} stå over denne brusen?`)
+            )
+              return
+            void run(onSkip)
+          }}
         >
           <Avatar name={person.name} userId={person.userId} />
-          <span>{person.name} står over denne brusen</span>
+          <span>
+            {existing ? 'Nullstill poengene: ' : ''}
+            {person.name} står over denne brusen
+          </span>
         </Button>
+      )}
+      {onSkip && started && (
+        <p className="muted small" id={id + 'started'}>
+          Du har begynt å gi poeng, så du kan ikke stå over. Testlederen kan nullstille og la deg stå
+          over.
+        </p>
       )}
     </form>
   )
@@ -511,7 +532,7 @@ function Scoring({
             onSaved(person, to)
           }}
           onSkip={
-            table[at]?.score || table[at]?.skipped
+            table[at]?.skipped || (table[at]?.score && !p.canManage)
               ? undefined
               : async () => {
                   await post('tests/' + encodeURIComponent(test.id) + '/scores', {
