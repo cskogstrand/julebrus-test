@@ -403,6 +403,11 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     await member.ok(path + '/scores', { ...score, taste: 0 })
     assert.deepEqual(await skips(), [])
     assert.equal((await skip(member, { ...seat, skip: true })).status, 409)
+    // The leader can clear saved points and seat the participant out instead.
+    await owner.ok(path + '/scores', { ...seat, skip: true })
+    assert.deepEqual(await skips(), [seat])
+    assert.ok(!(await member.state()).tests[0].scores.some((s) => s.participantId === pid))
+    await member.ok(path + '/scores', { ...score, taste: 0 })
     // Saved points are locked for the participant, who may still change the notes; the test leader can change both.
     assert.equal((await member.send(path + '/scores', { ...score, texture: 7.5 })).status, 403)
     assert.equal((await member.send(path + '/scores', { ...score, taste: 0, smell: 5 })).status, 403)
