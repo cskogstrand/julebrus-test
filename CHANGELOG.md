@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.23
+
+<!-- release-source: 183c2c058be5f1d115706e4f9affc36e725d833e -->
+
+- feat(people): add search, sorting and own places to score sheet
+- feat(scores): block sitting out once scoring starts
+- feat(scores): let participants edit notes on saved points
+
 ## 0.2.22
 
 <!-- release-source: a385bf2ddbed008f279c41787c2de8f697921d76 -->
