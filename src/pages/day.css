@@ -227,6 +227,8 @@
 }
 /* One row to switch scorer; it scrolls sideways inside the card when the table is large. */
 .scorers {
+  /* Positioned, so the hidden labels scroll with the row. Otherwise they widen the page and shift the tab bar. */
+  position: relative;
   display: flex;
   gap: 6px;
   margin-inline: -12px;
