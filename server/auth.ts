@@ -197,10 +197,14 @@ export async function updateAccount(
   })
 }
 
+function sessionSecret(request: IncomingMessage) {
+  return (
+    /(?:^|;\s*)julebrus_session=([a-f0-9]{64})(?:;|$)/.exec(request.headers.cookie ?? '')?.[1] ?? ''
+  )
+}
+
 export function sessionHash(request: IncomingMessage) {
-  const secret = /(?:^|;\s*)julebrus_session=([a-f0-9]{64})(?:;|$)/.exec(
-    request.headers.cookie ?? '',
-  )?.[1]
+  const secret = sessionSecret(request)
   return secret ? digest(secret) : ''
 }
 
@@ -255,9 +259,28 @@ export function setSession(
         Date.now() + sessionLifetime * 1000,
       )
   })
+  setCookie(response, secret, secure)
+}
+
+// Extends a session in use, at most once a day. The secret stays the same so parallel tabs keep working.
+export function renewSession(
+  db: DatabaseSync,
+  request: IncomingMessage,
+  response: ServerResponse,
+  secure: boolean,
+) {
+  const now = Date.now()
+  const expires = now + sessionLifetime * 1000
+  const { changes } = db
+    .prepare('UPDATE sessions SET expires=? WHERE hash=? AND expires>? AND expires<=?')
+    .run(expires, sessionHash(request), now, expires - 24 * 60 * 60 * 1000)
+  if (changes) setCookie(response, sessionSecret(request), secure)
+}
+
+function setCookie(response: ServerResponse, secret: string, secure: boolean) {
   response.setHeader(
     'Set-Cookie',
-    `julebrus_session=${secret}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${user ? sessionLifetime : 0}${secure ? '; Secure' : ''}`,
+    `julebrus_session=${secret}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${secret ? sessionLifetime : 0}${secure ? '; Secure' : ''}`,
   )
 }
 

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
 import { createApp } from '../server/index.ts'
@@ -113,6 +114,45 @@ function day(offset: number) {
   date.setUTCDate(date.getUTCDate() + offset)
   return date.toISOString().slice(0, 10)
 }
+
+test('en økt i bruk fornyes, men en utløpt økt gjør ikke det', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-api-'))
+  const path = join(dir, 'sessions.sqlite')
+  const { base, server } = await start(path)
+  const db = new DatabaseSync(path)
+  try {
+    const setup = await fetch(base + '/api/setup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...adminAccount, setupKey: 'local-test-key' }),
+    })
+    const cookie = setup.headers.get('set-cookie')!.split(';')[0]
+    const open = async () => {
+      const response = await fetch(base + '/api/state', { headers: { cookie } })
+      const { user } = (await response.json()) as AppState
+      return { user, renewed: response.headers.get('set-cookie') }
+    }
+    const expire = (at: number) => db.prepare('UPDATE sessions SET expires=?').run(at)
+    const day = 24 * 60 * 60 * 1000
+
+    assert.equal((await open()).renewed, null)
+
+    expire(Date.now() + day)
+    const { user, renewed } = await open()
+    assert.ok(user)
+    assert.equal(renewed?.split(';')[0], cookie)
+    assert.match(renewed!, /HttpOnly; SameSite=Strict; Path=\/; Max-Age=1209600/)
+    const { expires } = db.prepare('SELECT expires FROM sessions').get() as { expires: number }
+    assert.ok(expires > Date.now() + 13 * day)
+
+    expire(Date.now() - 1)
+    assert.deepEqual(await open(), { user: null, renewed: null })
+  } finally {
+    db.close()
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
 
 test('åpne skjermer hører straks når noen lagrer', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-api-'))
