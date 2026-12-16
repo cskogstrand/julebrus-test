@@ -16,6 +16,7 @@ import {
   loginLimiter,
   needsSetup,
   sameSecret,
+  renewSession,
   sessionUser,
   setSession,
   tokenUser,
@@ -373,6 +374,7 @@ export function createApp(options: ServerOptions) {
         return
       }
       if (request.method === 'GET' && path === '/api/state') {
+        renewSession(db, request, response, secure)
         json(response, state(db, sessionUser(db, request)))
         return
       }
