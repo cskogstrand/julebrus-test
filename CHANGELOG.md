@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.24
+
+<!-- release-source: 8e1628304b3b6b3ab93e64d2bc1b4766eb60effd -->
+
+- fix: keep the bottom menu in place after scoring
+- fix: keep users logged in while they use the app
+
 ## 0.2.23
 
 <!-- release-source: 183c2c058be5f1d115706e4f9affc36e725d833e -->
