@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.25
+
+<!-- release-source: 707fcd3d230a5ece7c84929c6a202e9d42569c2a -->
+
+- feat(api): serve soda pictures by id
+- feat(api): list sodas still missing scores
+
 ## 0.2.24
 
 <!-- release-source: 8e1628304b3b6b3ab93e64d2bc1b4766eb60effd -->
