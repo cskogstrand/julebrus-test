@@ -21,6 +21,7 @@ I en test med skjulte luker (`reveal` er `hidden`, eller `peek` for nøkler med 
 | `/api/v1/tests/{id}/today` | `date` (i dag, norsk tid), `photo` (om dagens brus har bilde) og `entries` med dagens bruser, hovedbrusen først og bonusbruser etter. Hver brus har feltene fra `calendar`, pluss `average`, `count` og `rank` fra resultatlisten. `average` og `rank` er `null` før første vurdering. |
 | `/api/v1/tests/{id}/today.jpg` | Ikke JSON, men bildet av dagens brus (`image/jpeg`). Hovedbrusens bilde brukes først, ellers bildet til første bonusbrus som har et. En brus uten eget bilde bruker produktbildet. Svarer 404 når ingen av dagens bruser har bilde. |
 | `/api/v1/tests/{id}/unscored` | `date` (i dag, norsk tid) og `entries` med bruser til og med i dag som minst én deltaker ikke har gitt poeng, eldste først. Hver brus har feltene fra `calendar`, pluss `missing` med `id` og `name` for deltakerne som mangler. Deltakere som står over brusen, regnes som ferdige. Listen er tom når alle er ajour. |
+| `/api/v1/tests/{id}/entries/{entryId}.jpg` | Ikke JSON, men bildet av brusen med denne `id`-en (`image/jpeg`). En brus uten eget bilde bruker produktbildet. Svarer 404 når brusen ikke finnes, ikke har bilde eller er skjult for nøkkelen. |
 
 For å finne test-ID-en kan du sette nøkkelen i skallvariabelen `JULEBRUS_TOKEN` og hente listen.
 
@@ -144,5 +145,36 @@ cards:
 
       {% else %}Ingen brus i dag.{% endfor %}
 ```
+
+### Bruser som mangler poeng, med bilder
+
+`/unscored` gir brusene noen ikke har gitt poeng, og `/entries/{entryId}.jpg` gir bildet av hver av dem. Legg til en ressurs til i `rest:`-listen.
+
+```yaml
+# secrets.yaml
+julebrus_unscored_url: "https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/unscored"
+```
+
+```yaml
+# configuration.yaml, under rest:
+  - resource: !secret julebrus_unscored_url
+    headers:
+      Authorization: !secret julebrus_authorization
+    scan_interval: 300
+    sensor:
+      - name: "Julebrus ikke smakt"
+        unique_id: julebrus_ikke_smakt
+        icon: mdi:bottle-soda-outline
+        value_template: "{{ value_json.entries | length }}"
+        json_attributes: [date, entries]
+```
+
+Sett opp ett Generic Camera per plass i listen, på samme måte som for dagens brus, med denne malen som **Still image URL**. Bytt `[0]` med `[1]`, `[2]` og så videre for de neste kameraene.
+
+```text
+https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/entries/{{ ((state_attr('sensor.julebrus_ikke_smakt', 'entries') or []) | map(attribute='id') | list)[0] | default('ingen') }}.jpg
+```
+
+Adressen følger brusens `id`, så bildet hører til brusen sensoren viser, også når listen endrer seg. Plassen må ha en brus med bilde når kameraet settes opp. Tomme plasser svarer 404 etterpå.
 
 API-svarene og ICS-feeden inngår i de automatiske testene. YAML-oppsettet og Remote Calendar-oppsettet er kontrollert mot dokumentasjonen og gjenstår å prøve i en kjørende Home Assistant-instans.
