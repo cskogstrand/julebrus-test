@@ -192,12 +192,19 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
   if (path === '/api/v1/tests') {
     return { tests: visibleTests(db, user).map((test) => summary(view(test))) }
   }
-  const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|calendar\.ics|leaderboard|today|today\.jpg|unscored))?$/.exec(
+  const match = /^\/api\/v1\/tests\/([^/]+)(?:\/(calendar|calendar\.ics|leaderboard|today|today\.jpg|unscored|entries\/([^/]+)\.jpg))?$/.exec(
     path,
   )
   requireValue(match, 404, 'Ukjent API-endepunkt.')
   const test = view(readTest(db, user, match[1]))
   if (match[2] === 'calendar.ics') return icsCalendar(test)
+  if (match[3]) {
+    // view() strips the photo and product from hidden sodas, so they answer 404 too.
+    const entry = test.entries.find((e) => e.id === match[3])
+    const jpeg = entry && sodaPhoto(db, test, entry, visibleTests(db, user).map(view))
+    requireValue(jpeg, 404, 'Fant ikke bilde av brusen.')
+    return jpeg
+  }
   if (match[2] === 'unscored') {
     // Someone sitting a soda out counts as done.
     const done = new Set(

@@ -1491,3 +1491,47 @@ test('bruser til og med i dag som mangler poeng kan hentes med en API-nøkkel', 
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('bildet av en brus kan hentes på id uten å avsløre skjulte bruser', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-bilde-'))
+  const { server, base } = await start(join(dir, 'bilde.sqlite'))
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Bilder', startDate: day(-1), endDate: day(1) })
+    const path = '/tests/' + id
+    await owner.ok(path + '/participants', { userId: memberId })
+    const add = async (name: string, offset: number, extra = {}): Promise<string> =>
+      (await owner.ok(path + '/entries', { name, date: day(offset), ...extra })).id
+    const own = await add('Ringnes Julebrus', -1, { photo })
+    const product = await add('Ringnes Julebrus', 0)
+    const bare = await add('Uten bilde', 0, { bonus: true })
+    const secret = await add('Hemmelig brus', 1, { photo })
+    const { token } = await member.ok('/tokens', { name: 'Dashboard', access: 'participant' })
+    const { token: full } = await owner.ok('/tokens', { name: 'Full', access: 'full' })
+    const picture = (entryId: string, key?: string) =>
+      fetch(base + '/api/v1' + path + '/entries/' + entryId + '.jpg', {
+        headers: key
+          ? { authorization: 'Basic ' + Buffer.from('ha:' + key).toString('base64') }
+          : {},
+      })
+
+    for (const entryId of [own, product]) {
+      const response = await picture(entryId, token)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('content-type'), 'image/jpeg')
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes)
+    }
+    assert.equal((await picture(bare, token)).status, 404)
+    assert.equal((await picture('ukjent', token)).status, 404)
+    assert.equal((await picture(own)).status, 401)
+
+    assert.equal((await picture(secret, token)).status, 404)
+    assert.equal((await picture(secret, full)).status, 200)
+    await owner.ok(path, { name: 'Bilder', startDate: day(-1), endDate: day(1), reveal: 'peek' })
+    assert.equal((await owner.state()).tests[0].reveal, 'peek')
+    assert.equal((await picture(secret, token)).status, 404)
+  } finally {
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
