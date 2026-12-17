@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.26
+
+<!-- release-source: e062ca897a778a0fe6a11cc1a3cb86995067357b -->
+
+- feat(api): add signed picture links to unscored sodas
+
 ## 0.2.25
 
 <!-- release-source: 707fcd3d230a5ece7c84929c6a202e9d42569c2a -->
