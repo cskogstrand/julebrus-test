@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
-import type { AppState, TasteTest, User } from '../shared/types.ts'
+import type { AppState, Entry, TasteTest, User } from '../shared/types.ts'
 import { maxPhotoBytes } from '../shared/photo.ts'
 import { standings } from '../shared/ranking.ts'
 import { osloToday } from '../shared/date.ts'
@@ -13,12 +13,14 @@ import {
   checkPassword,
   createAccount,
   digest,
+  findKey,
   loginLimiter,
   needsSetup,
   sameSecret,
   renewSession,
   sessionUser,
   setSession,
+  signPicture,
   tokenUser,
   updateAccount,
 } from './auth.ts'
@@ -34,6 +36,7 @@ import {
   productPhoto,
   productPhotos,
   sodaPhoto,
+  sodaPhotoId,
   readTest,
   record,
   requireValue,
@@ -132,7 +135,7 @@ async function requestBody(request: IncomingMessage, byteLimit = 16_384): Promis
   return value
 }
 
-// `immutable` only where the URL carries the image's SHA-256, so a new image always gets a new URL.
+// `immutable` only where the URL carries or signs the image's SHA-256, so a new image always gets a new URL.
 function jpeg(response: ServerResponse, bytes: unknown, immutable = false) {
   response.setHeader(
     'Cache-Control',
@@ -185,9 +188,21 @@ function summary(test: TasteTest) {
   }
 }
 
-function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
+const badLink = 'Bildelenken er ugyldig eller utløpt.'
+
+// `link` is the query of a signed picture link, which stands in for the API key.
+function integration(
+  db: DatabaseSync,
+  request: IncomingMessage,
+  path: string,
+  link: URLSearchParams | undefined,
+  publicOrigin: string | undefined,
+) {
   requireValue(request.method === 'GET', 405, 'Integrasjons-API-et støtter bare lesing.')
-  const { user, access } = tokenUser(db, request)
+  const expires = Number(link?.get('expires'))
+  const key = link ? findKey(db, 'id', link.get('key') ?? '') : tokenUser(db, request)
+  requireValue(key && (!link || expires * 1000 > Date.now()), 403, badLink)
+  const { user, access } = key
   const today = osloToday()
   if (path === '/api/v1/tests') {
     return { tests: visibleTests(db, user).map((test) => summary(view(test))) }
@@ -201,7 +216,17 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
   if (match[3]) {
     // view() strips the photo and product from hidden sodas, so they answer 404 too.
     const entry = test.entries.find((e) => e.id === match[3])
-    const jpeg = entry && sodaPhoto(db, test, entry, visibleTests(db, user).map(view))
+    const tests = visibleTests(db, user).map(view)
+    if (link) {
+      const photoId = entry && sodaPhotoId(db, entry, tests)
+      requireValue(
+        photoId &&
+          sameSecret(link.get('signature'), signPicture(key.hash, test.id, entry.id, photoId, expires)),
+        403,
+        badLink,
+      )
+    }
+    const jpeg = entry && sodaPhoto(db, test, entry, tests)
     requireValue(jpeg, 404, 'Fant ikke bilde av brusen.')
     return jpeg
   }
@@ -210,16 +235,29 @@ function integration(db: DatabaseSync, request: IncomingMessage, path: string) {
     const done = new Set(
       [...test.scores, ...(test.skips ?? [])].map((s) => s.entryId + ':' + s.participantId),
     )
+    const tests = visibleTests(db, user).map(view)
+    const https = request.headers['x-forwarded-proto'] === 'https'
+    const origin = publicOrigin || (https ? 'https://' : 'http://') + request.headers.host
+    // The end of tomorrow in UTC: the same link all day, and valid for at least 24 hours.
+    const expires = (Math.floor(Date.now() / 86_400_000) + 2) * 86_400
+    const image = (entry: Entry) => {
+      const photoId = sodaPhotoId(db, entry, tests)
+      if (!photoId) return null
+      const signature = signPicture(key.hash, test.id, entry.id, photoId, expires)
+      const picture = `/api/v1/tests/${encodeURIComponent(test.id)}/entries/${encodeURIComponent(entry.id)}.jpg`
+      return `${origin}${picture}?key=${key.id}&expires=${expires}&signature=${signature}`
+    }
     const entries = test.entries
       .filter((entry) => entry.date <= today)
       .sort((a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus))
-      .map(({ photoId, ...entry }) => ({
+      .map((entry) => ({
         ...entry,
         missing: test.participants
           .filter((p) => !done.has(entry.id + ':' + p.id))
           .map((p) => ({ id: p.id, name: p.name })),
       }))
       .filter((entry) => entry.missing.length)
+      .map(({ photoId, ...entry }) => ({ ...entry, image: image({ ...entry, photoId }) }))
     return { date: today, entries }
   }
   // Today's sodas, the main one before any bonus sodas.
@@ -355,9 +393,11 @@ export function createApp(options: ServerOptions) {
         if (response.statusCode < 400) notify()
       })
     try {
-      let path
+      let path, query
       try {
-        path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)
+        const url = new URL(request.url ?? '/', 'http://localhost')
+        path = decodeURIComponent(url.pathname)
+        query = url.searchParams
       } catch {
         throw new HttpError(400, 'Ugyldig URL.')
       }
@@ -366,9 +406,11 @@ export function createApp(options: ServerOptions) {
         return
       }
       if (path.startsWith('/api/v1/')) {
+        const link =
+          query.has('signature') && /\/entries\/[^/]+\.jpg$/.test(path) ? query : undefined
         let result
         try {
-          result = integration(db, request, path)
+          result = integration(db, request, path, link, options.publicOrigin)
         } catch (error) {
           // Lets Basic-only clients such as Home Assistant's Remote Calendar ask for the key.
           if (error instanceof HttpError && error.status === 401) {
@@ -376,7 +418,7 @@ export function createApp(options: ServerOptions) {
           }
           throw error
         }
-        if (result instanceof Uint8Array) jpeg(response, result)
+        if (result instanceof Uint8Array) jpeg(response, result, Boolean(link))
         else if (typeof result !== 'string') json(response, result)
         else {
           response.setHeader('Cache-Control', 'no-store')

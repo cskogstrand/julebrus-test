@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TokenAccess, User } from '../shared/types.ts'
@@ -217,27 +217,45 @@ export function sessionUser(db: DatabaseSync, request: IncomingMessage): User | 
   return row as unknown as User | undefined
 }
 
+interface ApiKey {
+  user: User
+  access: TokenAccess
+  id: string
+  hash: string
+}
+
+export function findKey(db: DatabaseSync, column: 'id' | 'hash', value: string): ApiKey | undefined {
+  const row = db
+    .prepare(
+      `SELECT ${publicColumns}, t.access, t.id AS keyId, t.hash FROM users u JOIN tokens t ON t.userId=u.id WHERE t.${column}=?`,
+    )
+    .get(value)
+  if (!row) return
+  const { access, keyId, hash, ...user } = row as unknown as User & {
+    access: TokenAccess
+    keyId: string
+    hash: string
+  }
+  return { user, access, id: keyId, hash }
+}
+
 // Accepts `Bearer <key>`, or Basic auth with the key as password for clients that only do Basic.
-export function tokenUser(
-  db: DatabaseSync,
-  request: IncomingMessage,
-): { user: User; access: TokenAccess } {
+export function tokenUser(db: DatabaseSync, request: IncomingMessage): ApiKey {
   const [scheme, value = ''] = (request.headers.authorization ?? '').split(' ')
   const secret = /^basic$/i.test(scheme)
     ? Buffer.from(value, 'base64').toString().split(':').slice(1).join(':')
     : /^bearer$/i.test(scheme) && value
   const token = /^jb_[a-f0-9]{64}$/i.exec(secret || '')?.[0]
-  const row =
-    token &&
-    db
-      .prepare(
-        `SELECT ${publicColumns}, t.access FROM users u JOIN tokens t ON t.userId=u.id WHERE t.hash=?`,
-      )
-      .get(digest(token))
-  requireValue(row, 401, 'En gyldig API-nøkkel kreves.')
-  const { access, ...user } = row as unknown as User & { access: TokenAccess }
-  return { user, access }
+  const key = token && findKey(db, 'hash', digest(token))
+  requireValue(key, 401, 'En gyldig API-nøkkel kreves.')
+  return key
 }
+
+// A picture link is signed with the stored hash of the key that gave it, so it dies with the key.
+export const signPicture = (hash: string, testId: string, entryId: string, photoId: string, expires: number) =>
+  createHmac('sha256', hash)
+    .update(JSON.stringify([testId, entryId, photoId, expires]))
+    .digest('base64url')
 
 export function setSession(
   db: DatabaseSync,
