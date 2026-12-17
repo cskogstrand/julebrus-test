@@ -1446,3 +1446,48 @@ test('dagens brus kan hentes som JSON og bilde med en API-nøkkel', async () => 
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('bruser til og med i dag som mangler poeng kan hentes med en API-nøkkel', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-mangler-'))
+  const { server, base } = await start(join(dir, 'mangler.sqlite'))
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Mangler', startDate: day(-1), endDate: day(1) })
+    const path = '/tests/' + id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const leader = (await owner.state()).tests[0].participants.find((p) => p.id !== pid)!.id
+    const add = async (name: string, offset: number, extra = {}): Promise<string> =>
+      (await owner.ok(path + '/entries', { name, date: day(offset), ...extra })).id
+    const bonus = await add('Dagens bonus', 0, { bonus: true, photo })
+    const main = await add('Dagens brus', 0)
+    const yesterday = await add('Gårsdagens brus', -1)
+    await add('Morgendagens brus', 1)
+    const { token } = await member.ok('/tokens', { name: 'Dashboard' })
+    const { token: full } = await owner.ok('/tokens', { name: 'Full', access: 'full' })
+    const missing = async (key = token) => {
+      const result = await member.ok('/v1' + path + '/unscored', undefined, key)
+      assert.equal(result.date, day(0))
+      assert.ok(result.entries.every((e: object) => !('photoId' in e)))
+      return result.entries.map((e: { id: string; missing: { id: string }[] }) => [
+        e.id,
+        e.missing.map((p) => p.id).sort(),
+      ])
+    }
+    const both = [leader, pid].sort()
+    const score = { taste: 6, texture: 7, christmas: 8 }
+
+    // Oldest first, bonus sodas after the main one, and never tomorrow's, not even with full access.
+    assert.deepEqual(await missing(), [[yesterday, both], [main, both], [bonus, both]])
+    assert.deepEqual(await missing(full), await missing())
+
+    // A score or sitting out removes the participant, and a finished soda leaves the list.
+    await owner.ok(path + '/scores', { ...score, participantId: pid, entryId: yesterday })
+    assert.deepEqual((await missing())[0], [yesterday, [leader]])
+    await owner.ok(path + '/scores', { entryId: yesterday, participantId: leader, skip: true })
+    assert.deepEqual(await missing(), [[main, both], [bonus, both]])
+    assert.equal((await fetch(base + '/api/v1' + path + '/unscored')).status, 401)
+  } finally {
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
