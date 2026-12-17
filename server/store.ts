@@ -355,9 +355,12 @@ export function sodaPhoto(db: DatabaseSync, test: TasteTest, entry: Entry, tests
       db.prepare('SELECT jpeg FROM photos WHERE testId=? AND id=?').get(test.id, entry.photoId)
     return row ? (row.jpeg as Uint8Array) : undefined
   }
-  const id = entry.photoId ?? productPhotos(db, tests).get(entry.productId)?.[0]?.id
+  const id = sodaPhotoId(db, entry, tests)
   return id ? productPhoto(db, entry.productId, id) : undefined
 }
+
+export const sodaPhotoId = (db: DatabaseSync, entry: Entry, tests: TasteTest[]) =>
+  entry.photoId ?? (entry.productId && productPhotos(db, tests).get(entry.productId)?.[0]?.id)
 
 // Adds a photo to the product's photos. From a soda it is dated by the soda and remembers it.
 export function addProductPhoto(

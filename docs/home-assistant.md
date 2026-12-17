@@ -20,7 +20,7 @@ I en test med skjulte luker (`reveal` er `hidden`, eller `peek` for nøkler med 
 | `/api/v1/tests/{id}/calendar.ics` | Ikke JSON, men en iCalendar-feed (`text/calendar`). Hver brus er en heldagshendelse med brusens `id` som `UID`. Bonusbruser har «(bonus)» etter navnet, og skjulte kommende bruser heter «Skjult brus». Bruser med vurderinger har snitt, antall vurderinger og plassering i beskrivelsen. |
 | `/api/v1/tests/{id}/today` | `date` (i dag, norsk tid), `photo` (om dagens brus har bilde) og `entries` med dagens bruser, hovedbrusen først og bonusbruser etter. Hver brus har feltene fra `calendar`, pluss `average`, `count` og `rank` fra resultatlisten. `average` og `rank` er `null` før første vurdering. |
 | `/api/v1/tests/{id}/today.jpg` | Ikke JSON, men bildet av dagens brus (`image/jpeg`). Hovedbrusens bilde brukes først, ellers bildet til første bonusbrus som har et. En brus uten eget bilde bruker produktbildet. Svarer 404 når ingen av dagens bruser har bilde. |
-| `/api/v1/tests/{id}/unscored` | `date` (i dag, norsk tid) og `entries` med bruser til og med i dag som minst én deltaker ikke har gitt poeng, eldste først. Hver brus har feltene fra `calendar`, pluss `missing` med `id` og `name` for deltakerne som mangler. Deltakere som står over brusen, regnes som ferdige. Listen er tom når alle er ajour. |
+| `/api/v1/tests/{id}/unscored` | `date` (i dag, norsk tid) og `entries` med bruser til og med i dag som minst én deltaker ikke har gitt poeng, eldste først. Hver brus har feltene fra `calendar`, pluss `missing` med `id` og `name` for deltakerne som mangler, og `image`, en signert lenke til bildet, eller `null` uten bilde. Deltakere som står over brusen, regnes som ferdige. Listen er tom når alle er ajour. |
 | `/api/v1/tests/{id}/entries/{entryId}.jpg` | Ikke JSON, men bildet av brusen med denne `id`-en (`image/jpeg`). En brus uten eget bilde bruker produktbildet. Svarer 404 når brusen ikke finnes, ikke har bilde eller er skjult for nøkkelen. |
 
 For å finne test-ID-en kan du sette nøkkelen i skallvariabelen `JULEBRUS_TOKEN` og hente listen.
@@ -148,7 +148,7 @@ cards:
 
 ### Bruser som mangler poeng, med bilder
 
-`/unscored` gir brusene noen ikke har gitt poeng, og `/entries/{entryId}.jpg` gir bildet av hver av dem. Legg til en ressurs til i `rest:`-listen.
+`/unscored` gir brusene noen ikke har gitt poeng, med en lenke til bildet av hver av dem. Legg til en ressurs til i `rest:`-listen.
 
 ```yaml
 # secrets.yaml
@@ -169,12 +169,13 @@ julebrus_unscored_url: "https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/u
         json_attributes: [date, entries]
 ```
 
-Sett opp ett Generic Camera per plass i listen, på samme måte som for dagens brus, med denne malen som **Still image URL**. Bytt `[0]` med `[1]`, `[2]` og så videre for de neste kameraene.
+Et kort kan bruke `image` rett i `<img src>`, uten nøkkel, innlogging eller Generic Camera. Dette er den anbefalte måten å vise bildene på.
 
-```text
-https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/entries/{{ ((state_attr('sensor.julebrus_ikke_smakt', 'entries') or []) | map(attribute='id') | list)[0] | default('ingen') }}.jpg
-```
+- **Adresse:** lenken bruker `PUBLIC_ORIGIN` når den er satt, ellers adressen i API-kallet. Skjermen som viser kortet, må nå den samme adressen. Bruk derfor ikke `localhost` eller et internt containernavn i `julebrus_unscored_url`. Bak en HTTPS-proxy uten `PUBLIC_ORIGIN` må proxyen sende `Host` og `X-Forwarded-Proto: https`.
+- **HTTPS:** nettleseren kan blokkere bilder over `http` når dashbordet kjører på `https`.
+- **Varighet:** lenken er lik hele døgnet (UTC) og virker i minst 24 og høyst 48 timer. Den byttes også når brusen får nytt bilde, og da slutter den gamle å virke.
+- **Tilgang:** alle som har lenken, kan se det ene bildet til den utløper. Lenken slutter å virke når API-nøkkelen som ga den, tilbakekalles, eller når kontoen mister tilgang til testen. Et bilde nettleseren alt har lastet, kan fortsatt ligge i hurtiglageret. Ugyldige og utløpte lenker svarer 403.
 
-Adressen følger brusens `id`, så bildet hører til brusen sensoren viser, også når listen endrer seg. Plassen må ha en brus med bilde når kameraet settes opp. Tomme plasser svarer 404 etterpå.
+Trenger du en kamera-entitet i stedet, kan Generic Camera hente `/api/v1/tests/{id}/entries/{entryId}.jpg` med API-nøkkelen, på samme måte som for dagens brus.
 
 API-svarene og ICS-feeden inngår i de automatiske testene. YAML-oppsettet og Remote Calendar-oppsettet er kontrollert mot dokumentasjonen og gjenstår å prøve i en kjørende Home Assistant-instans.

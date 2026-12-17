@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
+import { signPicture } from '../server/auth.ts'
 import { createApp } from '../server/index.ts'
 import { openStore } from '../server/store.ts'
 import type { AppState, TasteTest } from '../shared/types.ts'
@@ -21,8 +22,8 @@ import {
   productPhotoUrl,
 } from '../shared/photo.ts'
 
-async function start(databasePath: string) {
-  const { server } = createApp({ databasePath, setupKey: 'local-test-key' })
+async function start(databasePath: string, publicOrigin?: string) {
+  const { server } = createApp({ databasePath, publicOrigin, setupKey: 'local-test-key' })
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
     server.listen(0, '127.0.0.1', resolve)
@@ -1531,6 +1532,98 @@ test('bildet av en brus kan hentes på id uten å avsløre skjulte bruser', asyn
     assert.equal((await owner.state()).tests[0].reveal, 'peek')
     assert.equal((await picture(secret, token)).status, 404)
   } finally {
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('signerte bildelenker virker uten nøkkel, men bare for bildet de ble laget for', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-lenke-'))
+  const file = join(dir, 'lenke.sqlite')
+  let { server, base } = await start(file)
+  const db = new DatabaseSync(file)
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Lenker', startDate: day(-1), endDate: day(1) })
+    const path = '/tests/' + id
+    await owner.ok(path + '/participants', { userId: memberId })
+    const add = async (name: string, offset: number, extra = {}): Promise<string> =>
+      (await owner.ok(path + '/entries', { name, date: day(offset), ...extra })).id
+    const own = await add('Ringnes Julebrus', -1, { photo })
+    const product = await add('Ringnes Julebrus', 0)
+    const bare = await add('Uten bilde', 0, { bonus: true })
+    await add('Hemmelig brus', 1, { photo })
+    const { token, id: keyId } = await member.ok('/tokens', { name: 'Dashboard', access: 'participant' })
+    const images = async (): Promise<Record<string, string>> =>
+      Object.fromEntries(
+        (await member.ok('/v1' + path + '/unscored', undefined, token)).entries.map(
+          (e: { id: string; image: string | null }) => [e.id, e.image],
+        ),
+      )
+    const status = async (url: string) => (await fetch(url)).status
+
+    const links = await images()
+    assert.deepEqual(Object.keys(links).sort(), [own, product, bare].sort())
+    assert.equal(links[bare], null)
+    assert.deepEqual(await images(), links)
+    for (const entryId of [own, product]) {
+      assert.ok(links[entryId].startsWith(base + '/api/v1/'))
+      const response = await fetch(links[entryId])
+      assert.equal(response.status, 200)
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes)
+    }
+
+    // A changed signature, another soda, a later expiry and another endpoint are all refused.
+    const edit = (name: string, value: string) => {
+      const url = new URL(links[own])
+      url.searchParams.set(name, value)
+      return url.href
+    }
+    const until = Number(new URL(links[own]).searchParams.get('expires'))
+    assert.ok(until * 1000 >= Date.now() + 86_400_000)
+    assert.equal(await status(edit('signature', 'feil')), 403)
+    assert.equal(await status(links[own].replace(own, product)), 403)
+    assert.equal(await status(edit('expires', String(until + 1))), 403)
+    assert.equal(await status(links[own].replace('/entries/' + own + '.jpg', '')), 401)
+
+    // An expired link is refused even with a correct signature.
+    const { hash } = db.prepare('SELECT hash FROM tokens WHERE id=?').get(keyId) as { hash: string }
+    const photoId = (await owner.state()).tests[0].entries.find((e) => e.id === own)!.photoId!
+    assert.equal(signPicture(hash, id, own, photoId, until), new URL(links[own]).searchParams.get('signature'))
+    const past = Math.floor(Date.now() / 1000) - 1
+    const expired = new URL(edit('expires', String(past)))
+    expired.searchParams.set('signature', signPicture(hash, id, own, photoId, past))
+    assert.equal(await status(expired.href), 403)
+
+    // A new picture gives a new link and ends the old one.
+    await owner.ok(path + '/entries', {
+      id: own,
+      name: 'Ringnes Julebrus',
+      date: day(-1),
+      photo: replacement,
+    })
+    const renewed = (await images())[own]
+    assert.notEqual(renewed, links[own])
+    assert.equal(await status(links[own]), 403)
+    assert.equal(await status(renewed), 200)
+
+    // PUBLIC_ORIGIN replaces the address of the call.
+    await stop(server)
+    ;({ server, base } = await start(file, 'https://brus.example'))
+    const response = await fetch(base + '/api/v1' + path + '/unscored', {
+      headers: { authorization: 'Bearer ' + token },
+    })
+    const entries = (await response.json()).entries as { id: string; image: string }[]
+    const link = new URL(entries.find((e) => e.id === own)!.image)
+    assert.equal(link.origin, 'https://brus.example')
+    const local = base + link.pathname + link.search
+    assert.equal(await status(local), 200)
+
+    // Revoking the key ends its links.
+    db.prepare('DELETE FROM tokens WHERE id=?').run(keyId)
+    assert.equal(await status(local), 403)
+  } finally {
+    db.close()
     await stop(server)
     await rm(dir, { recursive: true, force: true })
   }
