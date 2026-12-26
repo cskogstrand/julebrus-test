@@ -87,9 +87,8 @@
   gap: 8px 12px;
 }
 .inline-form {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: end;
-  max-width: 760px;
+  max-width: 560px;
 }
 .copy-row .button {
   min-width: 118px;
@@ -109,6 +108,14 @@
 }
 .key-list .error-note {
   flex-basis: 100%;
+}
+
+.code {
+  font-size: var(--t-14);
+}
+.copy-row:has(.code) {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
 }
 
 /* Admin */
@@ -183,6 +190,13 @@
 
 /* Soda options: a row per value with its name, its look and the row's actions. On phones the name and a
    select take a line each, and the rest shares the last one. */
+.option-group + .option-group {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.option-uses {
+  flex-basis: 100%;
+}
 .option-list {
   display: grid;
   gap: 12px;
@@ -238,6 +252,7 @@
 /* Products: a table from tablet width. On phones each product is a card of lines, and the header keeps
    only its two sort buttons. */
 .product-search {
+  flex: 1 1 240px;
   max-width: 400px;
 }
 .product-table th.product-brand {
@@ -325,10 +340,10 @@
     display: inline;
   }
   .product-table .product-actions {
-    grid-area: 3 / 2 / 4 / -1;
+    grid-area: 2 / 3;
+    display: grid;
+    justify-items: end;
     width: auto;
-    margin-top: 6px;
-    text-align: left;
   }
 }
 

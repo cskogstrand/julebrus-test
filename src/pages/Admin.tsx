@@ -18,25 +18,26 @@ import type { Product, SodaOptions } from '../../shared/types'
 import { brandsOf, productLabel, sameText } from '../../shared/products'
 import { post } from '../api'
 import { count, points } from '../format'
-import { links, listed } from '../model'
+import { isSugarFree, links, listed } from '../model'
 import type { AdminTab } from '../model'
 import type { PageProps } from '../model'
 import { Avatar, Bottle, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useRequest } from '../ui'
-import { useUnsaved } from '../unsaved'
+import { confirmDiscard, useUnsaved } from '../unsaved'
 import { PictureField } from './account-picture'
-import { ApiKeys, HomeAssistant } from './home-assistant'
+import { HomeAssistant } from './home-assistant'
 import { EditProduct } from './product-form'
+import { editable, following, mergeText, toSave, withOptions } from './register'
+import type { OptionDraft } from './register'
 import './account.css'
 
 const clearPhrase = 'TØM DATABASE'
 const maxFileSize = 32 * 1024 * 1024
-const roleLabel = { admin: 'Administrator', user: 'Bruker' }
 const blankUser = { firstName: '', lastName: '', username: '', password: '', role: 'user' }
 
 const fileSize = (bytes: number) =>
   bytes < 1024 * 1024
-    ? Math.max(1, Math.round(bytes / 1024)) + ' KiB'
-    : points(bytes / 1024 / 1024) + ' MiB'
+    ? Math.max(1, Math.round(bytes / 1024)) + ' KB'
+    : points(bytes / 1024 / 1024) + ' MB'
 
 function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
   const [shown, setShown] = useState(false)
@@ -101,7 +102,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
 
   return (
     <Dialog
-      title={'Rediger ' + user.name}
+      title={'Endre ' + user.name}
       unsaved={picture !== undefined || JSON.stringify(draft) !== JSON.stringify(opened)}
       onClose={() => !busy && onClose()}
     >
@@ -145,12 +146,12 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
         </Field>
         <Field
           label="Rolle"
-          hint="Administratorer styrer brukere, database og alle kalendere."
+          hint="Administratorer styrer kontoer, data og alle kalendere."
           error={errors.role}
         >
           <select value={draft.role} onChange={edit('role')}>
-            <option value="user">{roleLabel.user}</option>
-            <option value="admin">{roleLabel.admin}</option>
+            <option value="user">Vanlig konto</option>
+            <option value="admin">Administrator</option>
           </select>
         </Field>
         <Field
@@ -159,7 +160,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
             'Valgfritt, 10–256 tegn. Med nytt passord blir ' +
             (user.id === p.state.user?.id
               ? 'du logget ut på de andre enhetene dine.'
-              : 'brukeren logget ut overalt.')
+              : 'kontoen logget ut overalt.')
           }
           error={errors.password}
         >
@@ -185,6 +186,15 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
   )
 }
 
+type Send = (path: string, init?: RequestInit) => Promise<Response>
+
+const sendJson = (send: Send, path: string, body: object) =>
+  send(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then((response) => response.json())
+
 type Shape = SodaOptions['containers'][number]['shape']
 const shapeLabel: Record<Shape, string> = {
   glass: 'Glassflaske-form',
@@ -206,6 +216,7 @@ function OptionList<T extends { name: string }>({
   rows,
   blank,
   marked,
+  uses,
   onChange,
   children,
 }: {
@@ -217,6 +228,8 @@ function OptionList<T extends { name: string }>({
   blank: T
   // Point out names the server will refuse: empty ones and repeats.
   marked: boolean
+  // How many sodas get the row's new name.
+  uses: (row: T) => number
   onChange: (rows: T[], message?: string) => void
   children: (row: T, set: (patch: Partial<T>) => void, label: string) => ReactNode
 }) {
@@ -247,7 +260,7 @@ function OptionList<T extends { name: string }>({
   }
 
   return (
-    <div className="card stack">
+    <div className="stack option-group">
       <div className="stack tight">
         <h3 id={id}>{title}</h3>
         <p className="muted">{help}</p>
@@ -256,6 +269,7 @@ function OptionList<T extends { name: string }>({
         {rows.map((row, i) => {
           const label = labelOf(row, i)
           const name = row.name.trim()
+          const used = uses(row)
           return (
             <li key={i}>
               <input
@@ -314,6 +328,11 @@ function OptionList<T extends { name: string }>({
                   <Trash2 size={18} aria-hidden="true" />
                 </button>
               </div>
+              {used > 0 && (
+                <p className="muted small option-uses" role="status">
+                  {count(used, 'brus', 'bruser')} får det nye navnet.
+                </p>
+              )}
             </li>
           )
         })}
@@ -335,56 +354,73 @@ function OptionList<T extends { name: string }>({
   )
 }
 
-function SodaChoices({
-  p,
-  send,
+// Asks before sodas that become alike are made one.
+function MergeQuestion({
+  text,
+  onYes,
+  onClose,
 }: {
-  p: PageProps
-  send: (path: string, init?: RequestInit) => Promise<Response>
+  text: string
+  onYes: () => void
+  onClose: () => void
 }) {
-  const saved = p.state.options
+  return (
+    <Dialog title="Slå sammen brusene?" onClose={onClose}>
+      <p>{text}</p>
+      <div className="row end">
+        <Button variant="secondary" data-autofocus onClick={onClose}>
+          Avbryt
+        </Button>
+        <Button onClick={onYes}>Slå sammen</Button>
+      </div>
+    </Dialog>
+  )
+}
+
+function SodaChoices({ p, send }: { p: PageProps; send: Send }) {
+  const saved = editable(p.state.options)
+  const products = p.state.products
   // Unsaved lists, kept apart from the state so a refresh never wipes what is typed.
-  const [draft, setDraft] = useState<SodaOptions | null>(null)
+  const [draft, setDraft] = useState<OptionDraft | null>(null)
   const [message, setMessage] = useState('')
+  const [merging, setMerging] = useState('')
   const saving = useRequest()
   const options = draft ?? saved
   const changed = JSON.stringify(options) !== JSON.stringify(saved)
 
   useUnsaved(
-    changed &&
-      'Du har ulagrede endringer i brusvalgene. De går tapt hvis du forlater siden uten å lagre.',
+    changed && 'Endringene i farger, sukker og emballasje er ikke lagret.',
   )
 
-  function edit(patch: Partial<SodaOptions>, text = '') {
+  function edit(patch: Partial<OptionDraft>, text = '') {
     if (saving.busy) return
     setDraft({ ...options, ...patch })
     setMessage(text)
   }
 
-  const save = () =>
-    saving.run(async () => {
-      await send('options', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(options),
-      })
+  function save() {
+    setMerging('')
+    void saving.run(async () => {
+      await sendJson(send, 'options', toSave(options))
       await p.reload()
       setDraft(null)
       setMessage('')
-      p.notify('Brusvalgene er lagret.')
+      p.notify('Endringene er lagret.')
     })
+  }
 
   return (
     // The old address of these lists opens them.
     <Fold title="Farger, sukker og emballasje" open={'valglister' in p.route.query}>
       <p className="muted">
-        Valgene testlederen har for farge, sukker og emballasje under Oppsett → Bruser.
+        Valgene når en brus legges inn. Et nytt navn følger med til alle brusene som har det gamle.
       </p>
       <OptionList
         title="Farger"
         help="Fargen fyller brusens figur, poengmerke og dagens luke."
         noun="farge"
         rows={options.colors}
+        uses={(row) => following(products, 'colors', row)}
         blank={blank.colors}
         marked={!!saving.error}
         onChange={(colors, text) => edit({ colors }, text)}
@@ -406,6 +442,7 @@ function SodaChoices({
         help="Bruser med et sukkerfritt valg får merket «Sukkerfri»."
         noun="sukkervalg"
         rows={options.sugars}
+        uses={(row) => following(products, 'sugars', row)}
         blank={blank.sugars}
         marked={!!saving.error}
         onChange={(sugars, text) => edit({ sugars }, text)}
@@ -427,6 +464,7 @@ function SodaChoices({
         help="Formen bestemmer hvordan figuren tegnes."
         noun="emballasje"
         rows={options.containers}
+        uses={(row) => following(products, 'containers', row)}
         blank={blank.containers}
         marked={!!saving.error}
         onChange={(containers, text) => edit({ containers }, text)}
@@ -451,14 +489,19 @@ function SodaChoices({
       <p className="sr-only" role="status">
         {message}
       </p>
-      <p className="muted">
-        Verdier som allerede er lagret på bruser, endres ikke når du endrer en liste. Slike bruser
-        beholder verdien sin til testlederen velger en ny.
-      </p>
+      <p className="muted">Fjerner du et valg, beholder brusene det til noen endrer dem.</p>
       <ErrorNote>{saving.error}</ErrorNote>
       <div className="row">
-        <Button disabled={!changed} busy={saving.busy && 'Lagrer …'} onClick={() => void save()}>
-          Lagre brusvalg
+        <Button
+          disabled={!changed}
+          busy={saving.busy && 'Lagrer …'}
+          onClick={() => {
+            const question = mergeText(withOptions(products, options))
+            if (question) setMerging(question)
+            else save()
+          }}
+        >
+          Lagre
         </Button>
         {changed && (
           <Button
@@ -470,22 +513,16 @@ function SodaChoices({
               saving.setError('')
             }}
           >
-            Forkast endringer
+            Forkast endringene
           </Button>
         )}
       </div>
+      {merging && (
+        <MergeQuestion text={merging} onYes={save} onClose={() => setMerging('')} />
+      )}
     </Fold>
   )
 }
-
-type Send = (path: string, init?: RequestInit) => Promise<Response>
-
-const sendJson = (send: Send, path: string, body: object) =>
-  send(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }).then((response) => response.json())
 
 const fold = (text: string) => text.trim().toLocaleLowerCase('nb')
 
@@ -503,10 +540,12 @@ function RenameBrand({
   const [from, setFrom] = useState(brands[0] ?? '')
   const [to, setTo] = useState('')
   const { busy, error, run } = useRequest()
-  const taken = brands.find((brand) => !sameText(brand, from) && sameText(brand, to))
+  const [merging, setMerging] = useState('')
+  const products = p.state.products
+  const affected = products.filter((product) => sameText(product.brand, from)).length
 
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function save() {
+    setMerging('')
     void run(async () => {
       const result: { products: number; merged: number } = await sendJson(send, 'brands', {
         from,
@@ -514,22 +553,32 @@ function RenameBrand({
       })
       await p.reload()
       p.notify(
-        `${count(result.products, 'produkt', 'produkter')} fra ${from} heter nå ${to.trim()}.` +
-          (result.merged
-            ? ` Slått sammen med ${count(result.merged, 'produkt', 'produkter')} som fantes fra før.`
-            : ''),
+        `${count(result.products, 'brus', 'bruser')} fra ${from} har nå merket ${to.trim()}.` +
+          (result.merged ? ` ${result.merged} er slått sammen med en som fantes fra før.` : ''),
       )
       onClose()
     })
   }
 
   return (
-    <Dialog title="Gi merket nytt navn" onClose={() => !busy && onClose()}>
-      <form className="stack" onSubmit={save}>
-        <p className="muted">
-          Alle produktene og brusene med merket får det nye navnet. Slik rydder du opp i ulike
-          skrivemåter av samme merke.
-        </p>
+    <Dialog
+      title="Endre navn på et merke"
+      unsaved={!!to && 'Det nye navnet er ikke lagret.'}
+      onClose={() => !busy && onClose()}
+    >
+      <form
+        className="stack"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const question = mergeText(
+            products.map((product) =>
+              sameText(product.brand, from) ? { ...product, brand: to } : product,
+            ),
+          )
+          if (question) setMerging(question)
+          else save()
+        }}
+      >
         <Field label="Merke">
           <select value={from} onChange={(event) => setFrom(event.currentTarget.value)}>
             {brands.map((brand) => (
@@ -537,14 +586,7 @@ function RenameBrand({
             ))}
           </select>
         </Field>
-        <Field
-          label="Nytt navn"
-          hint={
-            taken
-              ? `${taken} finnes fra før. Produkter som da blir like, slås sammen.`
-              : 'Opptil 80 tegn.'
-          }
-        >
+        <Field label="Nytt navn" hint={`Gjelder ${count(affected, 'brus', 'bruser')}.`}>
           <input
             data-autofocus
             required
@@ -556,14 +598,21 @@ function RenameBrand({
         </Field>
         <ErrorNote>{error}</ErrorNote>
         <div className="row end">
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => confirmDiscard(!!to && 'Det nye navnet er ikke lagret.', onClose)}
+          >
             Avbryt
           </Button>
           <Button type="submit" busy={busy && 'Lagrer …'}>
-            Gi nytt navn
+            Lagre
           </Button>
         </div>
       </form>
+      {merging && (
+        <MergeQuestion text={merging} onYes={save} onClose={() => setMerging('')} />
+      )}
     </Dialog>
   )
 }
@@ -631,40 +680,36 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
 
   return (
     <section className="stack" aria-labelledby="admin-products">
-      <div className="setting-row">
-        <div className="stack tight">
-          <h2 id="admin-products">Brusregister</h2>
-          <p className="muted">
-            Hver brus i kalenderne peker på et produkt: merke, navn, farge, sukker og emballasje.
-            Rett skrivefeil her, så endres navnet overalt.
-          </p>
+      <h2 id="admin-products" className="sr-only">
+        Brusregister
+      </h2>
+      <div className="row spread">
+        <div className="search-field product-search">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Søk i brusene"
+            placeholder="Søk etter brus"
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+          />
         </div>
         <Button variant="secondary" disabled={!brands.length} onClick={() => setRenaming(true)}>
-          Gi merket nytt navn
+          Endre navn på et merke
         </Button>
-      </div>
-      <div className="search-field product-search">
-        <Search size={18} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label="Søk etter produkt"
-          placeholder="Søk etter merke, navn eller variant"
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
       </div>
       <p className="muted small" role="status">
         {needle
           ? shown.length
-            ? `Viser ${shown.length} av ${count(products.length, 'produkt', 'produkter')}.`
-            : `Ingen produkter passer «${query.trim()}».`
-          : count(products.length, 'produkt', 'produkter') + '.'}
+            ? `Viser ${shown.length} av ${count(products.length, 'brus', 'bruser')}.`
+            : `Ingen bruser passer «${query.trim()}».`
+          : count(products.length, 'brus', 'bruser')}
       </p>
       {shown.length > 0 && (
         <div className="table-wrap">
           <table className="table compact product-table">
             <caption className="sr-only">
-              Produktene, med hvor mange bruser i kalenderne som bruker hvert av dem
+              Alle brusene, med hvor mange luker hver av dem er i
             </caption>
             <thead>
               <tr>
@@ -676,7 +721,7 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
                 <th scope="col">Farge</th>
                 <th scope="col">Sukker</th>
                 <th scope="col">Emballasje</th>
-                {header('uses', 'I bruk', 'desc')}
+                {header('uses', 'Luker', 'desc')}
                 <th scope="col">
                   <span className="sr-only">Handlinger</span>
                 </th>
@@ -686,7 +731,9 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
               {shown.map((product) => {
                 const used = uses.get(product.id) ?? 0
                 const label = productLabel(product)
-                const variant = [product.color, product.sugar, product.container].filter(Boolean)
+                const sugar =
+                  product.sugar && (isSugarFree(product.sugar) ? 'Sukkerfri' : 'Med sukker')
+                const variant = [product.color, sugar, product.container].filter(Boolean)
                 return (
                   <tr key={product.id}>
                     <td className="product-figure">
@@ -697,26 +744,26 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
                     </th>
                     <td className="product-name">
                       {product.name}
-                      <small>{variant.join(' · ') || 'Ingen variant'}</small>
+                      <small>{variant.join(' · ') || 'Uten detaljer'}</small>
                     </td>
                     <td className="product-detail">{product.color || '–'}</td>
-                    <td className="product-detail">{product.sugar || '–'}</td>
+                    <td className="product-detail">{sugar || '–'}</td>
                     <td className="product-detail">{product.container || '–'}</td>
                     <td className="num product-uses">
                       {used}
-                      <span> {used === 1 ? 'brus' : 'bruser'}</span>
+                      <span> {used === 1 ? 'luke' : 'luker'}</span>
                     </td>
                     <td className="product-actions">
                       <Button
                         variant="secondary"
                         compact
-                        aria-label={'Rediger ' + label}
+                        aria-label={'Endre ' + label}
                         onClick={(event) => {
                           event.currentTarget.focus()
                           setEditingId(product.id)
                         }}
                       >
-                        Rediger
+                        Endre
                       </Button>
                       {!used && (
                         <Button
@@ -740,10 +787,6 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
           </table>
         </div>
       )}
-      <p className="muted">
-        Bare produkter ingen brus bruker, kan slettes. Nye produkter lages når testlederen velger et
-        nytt merke, navn eller en ny variant under Oppsett → Bruser.
-      </p>
       {editing && (
         <EditProduct
           key={editing.id}
@@ -760,9 +803,7 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
           title={`Slette ${productLabel(removing)}?`}
           onClose={() => !removal.busy && setRemoving(null)}
         >
-          <p>
-            Produktet forsvinner fra listen. Ingen brus bruker det, så ingen kalender endres.
-          </p>
+          <p>Brusen er ikke i noen luke, så ingen kalender endres.</p>
           <ErrorNote>{removal.error}</ErrorNote>
           <div className="row end">
             <Button
@@ -778,7 +819,7 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
               busy={removal.busy && 'Sletter …'}
               onClick={() => void remove(removing)}
             >
-              Slett produktet
+              Slett brusen
             </Button>
           </div>
         </Dialog>
@@ -813,7 +854,6 @@ export default function Admin(p: PageProps) {
   const creating = useRequest()
   const exporting = useRequest()
   const importing = useRequest()
-  const archive = useRequest()
   const clearing = useRequest()
 
   // Database requests. A session that has expired or lost its admin role refreshes the state,
@@ -849,7 +889,7 @@ export default function Admin(p: PageProps) {
       await post('users', draft)
       setDraft(blankUser)
       await p.reload()
-      p.notify('Brukerkontoen til ' + name + ' er opprettet.')
+      p.notify('Kontoen til ' + name + ' er opprettet.')
     })
   }
   const usernameError = creating.error.startsWith('Brukernavnet') ? creating.error : undefined
@@ -870,14 +910,14 @@ export default function Admin(p: PageProps) {
       link.click()
       link.remove()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      p.notify('JSON-eksporten er klar for nedlasting.')
+      p.notify('Filen er klar.')
     })
 
   const importData = () =>
     importing.run(async () => {
       if (!file) return
       setImported('')
-      if (file.size > maxFileSize) throw new Error('Velg en JSON-fil på maksimalt 32 MiB.')
+      if (file.size > maxFileSize) throw new Error('Filen er for stor. Den kan være på opptil 32 MB.')
       const response = await send('import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -888,14 +928,9 @@ export default function Admin(p: PageProps) {
       if (picker.current) picker.current.value = ''
       await p.reload()
       const message =
-        'Import fullført: ' +
-        (result.importedTests === 1 ? '1 ny kalender' : result.importedTests + ' nye kalendere') +
-        (result.skippedTests
-          ? '. ' +
-            (result.skippedTests === 1
-              ? '1 uendret kalender ble hoppet over.'
-              : result.skippedTests + ' uendrede kalendere ble hoppet over.')
-          : '.')
+        count(result.importedTests, 'kalender', 'kalendere') +
+        ' er hentet inn.' +
+        (result.skippedTests ? ` ${result.skippedTests} fantes fra før og ble hoppet over.` : '')
       setImported(message)
       p.notify(message)
     })
@@ -925,7 +960,7 @@ export default function Admin(p: PageProps) {
       // The app has no accounts now: the login page shows the first-time setup.
       await p.reload()
       p.go(links.login, true)
-      p.notify('Databasen er tømt. Sett opp den første administratorkontoen på nytt.')
+      p.notify('Alt er slettet. Lag den første administratorkontoen på nytt.')
     })
   }
 
@@ -944,8 +979,10 @@ export default function Admin(p: PageProps) {
 
       {tab === 'brukere' && (
         <section className="stack" aria-labelledby="admin-users">
-          <h2 id="admin-users">Kontoer</h2>
-          <ul className="card row-list user-list" aria-label="Brukerkontoer">
+          <h2 id="admin-users" className="sr-only">
+            Kontoer
+          </h2>
+          <ul className="card row-list user-list" aria-label="Kontoer">
             {p.state.users.map((user) => (
               <li key={user.id}>
                 <div className="user-who">
@@ -956,29 +993,26 @@ export default function Admin(p: PageProps) {
                     <small>@{user.username}</small>
                   </div>
                 </div>
-                <span className={user.role === 'admin' ? 'chip info' : 'chip plain'}>
-                  {roleLabel[user.role ?? 'user']}
-                </span>
+                {user.role === 'admin' && <span className="chip info">Administrator</span>}
                 <Button
                   variant="secondary"
-                  aria-label={'Rediger ' + user.name}
+                  aria-label={'Endre ' + user.name}
                   onClick={(event) => {
                     // Safari leaves a clicked button unfocused, and the dialog hands focus back to this one.
                     event.currentTarget.focus()
                     setEditingId(user.id)
                   }}
                 >
-                  Rediger
+                  Endre
                 </Button>
               </li>
             ))}
           </ul>
           <form className="card stack" ref={userForm} onSubmit={createUser}>
             <div className="stack tight">
-              <h3>Ny bruker</h3>
+              <h3>Ny konto</h3>
               <p className="muted">
-                Kontoen kan logge inn med en gang. Gi brukernavnet og passordet videre til den som
-                skal bruke den.
+                Gi brukernavnet og passordet videre til den som skal bruke kontoen.
               </p>
             </div>
             <div className="user-form">
@@ -1023,17 +1057,11 @@ export default function Admin(p: PageProps) {
                   onChange={edit('password')}
                 />
               </Field>
-              <Field label="Rolle" hint="Administratorer styrer brukere, database og alle kalendere.">
-                <select value={draft.role} onChange={edit('role')}>
-                  <option value="user">{roleLabel.user}</option>
-                  <option value="admin">{roleLabel.admin}</option>
-                </select>
-              </Field>
             </div>
             {!usernameError && !passwordError && <ErrorNote>{creating.error}</ErrorNote>}
             <div className="row">
               <Button type="submit" busy={creating.busy && 'Oppretter …'}>
-                Opprett bruker
+                Opprett konto
               </Button>
             </div>
           </form>
@@ -1042,54 +1070,51 @@ export default function Admin(p: PageProps) {
 
       {tab === 'produkter' && (
         <>
-          <Products p={p} send={send} />
           <SodaChoices p={p} send={send} />
+          <Products p={p} send={send} />
         </>
       )}
 
-      {tab === 'home-assistant' && (
-        <>
-          <ApiKeys p={p} />
-          <HomeAssistant tests={p.tests} today={p.today} />
-        </>
-      )}
+      {tab === 'home-assistant' && <HomeAssistant p={p} />}
 
       {tab === 'database' && (
         <section className="stack" aria-labelledby="admin-database">
-          <h2 id="admin-database">Data</h2>
+          <h2 id="admin-database" className="sr-only">
+            Data
+          </h2>
           <div className="card stack">
             <div className="setting-row">
               <div className="stack tight">
-                <h3>Eksporter</h3>
+                <h3>Last ned kalenderne</h3>
                 <p className="muted">
-                  Last ned alle kalendere med deltakere, bruser, bilder, poeng og logg. Filen
-                  inneholder brukernavn for å koble deltakere ved import. Passord og API-nøkler er
-                  utelatt.
+                  Filen har kalendere, deltakere med brukernavn, bruser, bilder og poeng. Den har ikke
+                  kontoer, passord, profilbilder, API-nøkler eller valglister.
                 </p>
               </div>
               <Button
                 variant="secondary"
-                busy={exporting.busy && 'Eksporterer …'}
+                busy={exporting.busy && 'Henter …'}
                 onClick={() => void exportData()}
               >
                 <Download size={18} aria-hidden="true" />
-                Last ned JSON
+                Last ned fil
               </Button>
             </div>
             <ErrorNote>{exporting.error}</ErrorNote>
           </div>
           <div className="card stack">
             <div className="stack tight">
-              <h3>Importer</h3>
+              <h3>Hent inn kalendere</h3>
               <p className="muted" id="admin-import-hint">
-                Velg en eksport fra Brusklubben på opptil 32 MiB. Deltakere kobles til kontoer med
-                samme brukernavn. De øvrige blir gjester. Identiske kalendere hoppes over.
+                Velg en fil som er lastet ned herfra, på opptil 32 MB. Deltakere uten konto med samme
+                brukernavn blir gjester. Uendrede kalendere hoppes over. Er en av dem endret her,
+                hentes ingenting inn.
               </p>
             </div>
             <div className="file-pick">
               <label className="button secondary file-button">
                 <Upload size={18} aria-hidden="true" />
-                Velg JSON-fil
+                Velg fil
                 <input
                   ref={picker}
                   className="sr-only"
@@ -1104,17 +1129,17 @@ export default function Admin(p: PageProps) {
                   }}
                 />
               </label>
-              <span className="muted">
-                {file ? file.name + ' · ' + fileSize(file.size) : 'Ingen fil valgt'}
-              </span>
-              <Button
-                variant="secondary"
-                disabled={!file}
-                busy={importing.busy && 'Importerer …'}
-                onClick={() => void importData()}
-              >
-                Importer fil
-              </Button>
+              {file && (
+                <>
+                  <span className="muted">{file.name + ' · ' + fileSize(file.size)}</span>
+                  <Button
+                    busy={importing.busy && 'Henter inn …'}
+                    onClick={() => void importData()}
+                  >
+                    Hent inn
+                  </Button>
+                </>
+              )}
             </div>
             <ErrorNote>{importing.error}</ErrorNote>
             {imported && (
@@ -1123,41 +1148,22 @@ export default function Admin(p: PageProps) {
                 {imported}
               </p>
             )}
-            <div className="row spread">
-              <p className="muted">Fjorårets test med 25 bruser og 100 vurderinger følger med appen.</p>
-              <Button
-                variant="secondary"
-                busy={archive.busy && 'Importerer …'}
-                onClick={() =>
-                  void archive.run(async () => {
-                    const { id } = await post<{ id: string }>('tests/import-2025')
-                    await p.reload()
-                    p.notify('2025-arkivet er importert.')
-                    p.go(links.test(id))
-                  })
-                }
-              >
-                Importer 2025-arkivet
-              </Button>
-            </div>
-            <ErrorNote>{archive.error}</ErrorNote>
           </div>
           <div className="card stack danger-zone">
             <div className="setting-row">
               <div className="stack tight">
                 <h3>
                   <TriangleAlert size={20} aria-hidden="true" />
-                  Tøm database
+                  Slett alt
                 </h3>
                 <p className="muted">
-                  Alle kalendere, poeng, brukerkontoer, API-nøkler og innlogginger slettes permanent,
-                  og brusvalgene går tilbake til standardlistene. Ta en eksport først hvis du vil
-                  beholde noe.
+                  Sletter alle kalendere, poeng, bruser, kontoer og API-nøkler for godt. Du kan laste
+                  ned kalenderne først, men ikke kontoene.
                 </p>
               </div>
               <Button variant="danger" onClick={() => setConfirming(true)}>
                 <Trash2 size={18} aria-hidden="true" />
-                Tøm database
+                Slett alt
               </Button>
             </div>
           </div>
@@ -1168,11 +1174,10 @@ export default function Admin(p: PageProps) {
         <EditUser key={editing.id} p={p} user={editing} onClose={() => setEditingId('')} />
       )}
       {confirming && (
-        <Dialog title="Tømme databasen?" onClose={closeConfirmation}>
+        <Dialog title="Slette alt?" onClose={closeConfirmation}>
           <p>
-            Alle kalendere, poeng, brukerkontoer, API-nøkler og innlogginger slettes permanent,
-            brusvalgene går tilbake til standardlistene, og du blir logget ut. Etterpå må appen
-            settes opp på nytt med serverens oppsettsnøkkel.
+            Alle kalendere, poeng, bruser, valglister, kontoer og API-nøkler slettes for godt, og du
+            blir logget ut. Etterpå må appen settes opp på nytt med serverens oppsettsnøkkel.
           </p>
           <form className="stack" onSubmit={clear}>
             <Field
@@ -1200,8 +1205,8 @@ export default function Admin(p: PageProps) {
               <Button variant="secondary" disabled={clearing.busy} onClick={closeConfirmation}>
                 Avbryt
               </Button>
-              <Button type="submit" variant="danger" busy={clearing.busy && 'Tømmer …'}>
-                Tøm databasen
+              <Button type="submit" variant="danger" busy={clearing.busy && 'Sletter …'}>
+                Slett alt
               </Button>
             </div>
           </form>

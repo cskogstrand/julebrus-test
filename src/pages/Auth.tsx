@@ -23,11 +23,9 @@ export default function Auth(p: PageProps) {
   return (
     <div className="narrow stack">
       <h1>{setup ? 'Sett opp appen' : 'Logg inn'}</h1>
-      <p className="muted">
-        {setup
-          ? 'Appen har ingen kontoer ennå. Opprett den første administratoren.'
-          : 'Logg inn for å gi poeng og se familiens kalendere.'}
-      </p>
+      {setup && (
+        <p className="muted">Appen har ingen kontoer ennå. Opprett den første administratoren.</p>
+      )}
       <form className="card stack" onSubmit={submit}>
         {setup && (
           <div className="cols-2">
@@ -73,7 +71,11 @@ export default function Auth(p: PageProps) {
           {setup ? 'Opprett administrator' : 'Logg inn'}
         </Button>
       </form>
-      {!setup && <p className="muted small">Kontoer opprettes av en administrator.</p>}
+      {!setup && (
+        <p className="muted">
+          Glemt passordet, eller mangler du konto? Spør den som styrer appen.
+        </p>
+      )}
       <p className="muted small">Versjon {appVersion}</p>
     </div>
   )
