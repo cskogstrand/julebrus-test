@@ -70,14 +70,16 @@ Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** leg
 
 - **Dine egne poeng** kan du endre til alle rundt bordet er ferdige. Da låses de, og du kan bare endre notatet. Testlederen og administratorer kan alltid rette poeng.
 - **Andres poeng** er skjult til alle er ferdige. Imens ser du hvem dere venter på.
-- **Jeg smaker ikke denne** gjør at du står over brusen. Valget er borte når du har begynt å gi poeng. **Angre** tar deg med igjen.
+- **Jeg smaker ikke denne** gjør at du står over brusen. Du kan velge det så lenge du kan endre poengene dine. Har du lagret poeng, spør appen først, for de blir slettet. **Angre** tar deg med igjen.
 - **Neste** går rett til neste brus du mangler. Knappen blir rød når alle er ferdige med brusen dere smaker.
 
-Testlederen kan gi poeng for alle. **Lagre og neste** går til neste gjest som mangler, så én mobil kan sendes rundt. Deltakere med konto er ikke med i runden, siden de har egen mobil.
+Testlederen kan gi poeng for alle. **Lagre og neste** går til neste gjest som mangler, så én mobil kan sendes rundt. Deltakere med konto er ikke med i runden, siden de har egen mobil. Øverst på neste ark står det hvem som nettopp fikk poeng eller står over.
 
 Har noen andre lagret poeng for samme person mens arket var åpent, sier appen fra og viser det som er lagret. Du velger selv om du vil beholde det eller lagre det du har ført.
 
-Ligger dere etter, viser **Luker** hvor mange bruser som er igjen, den eldste du mangler, og hvem som mangler på de andre.
+Ligger dere etter, viser **Luker** hvor mange bruser som er igjen, hvor mange av dem du mangler, den eldste av dem, og hvem som mangler på de andre. Mangler du ingen, står det **Du er ferdig**, og hvor mange bruser som venter på andre.
+
+**Kalendere** viser hvor mange bruser du mangler i hver kalender.
 
 ## Resultater
 
@@ -86,7 +88,7 @@ Snittet er gjennomsnittet av de fire poengene, og alle deltakere teller likt. Nu
 - **Stilling** viser bruser med plass. **Mangler poeng** under viser resten, og hvem dere venter på.
 - **Per deltaker** viser hva hver deltaker ga hver brus. Trykk på et navn for å se poengene til én deltaker.
 
-Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Fram til da står det hvem som leder. Blir noen bruser aldri smakt, kan testlederen velge **Avslutt kalenderen**. Da står alle som mangler, over brusene.
+Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Fram til da står det hvem som leder. Blir noen bruser aldri smakt, kan testlederen velge **Avslutt kalenderen**. Da står alle som mangler, over brusene, og vinneren vises øverst på **Luker**. Under **Kalendere** er en kalender merket **Mangler poeng** når siste dag er passert og noen fortsatt mangler, og **Avsluttet** først når alle er ferdige.
 
 ## Alle bruser
 
