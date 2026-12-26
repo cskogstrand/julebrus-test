@@ -570,6 +570,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           400,
           'Noen bruser ligger utenfor datoene. Flytt dem først, eller velg andre datoer.',
         )
+        const before = { ...test }
         Object.assign(test, { name, startDate, endDate, reveal })
         if (data.singleTen !== undefined) test.singleTen = singleTenField(data.singleTen, false)
         if (data.photo !== undefined) {
@@ -582,7 +583,14 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           }
           if (old && old !== test.photoId) dropPhoto(db, test, old)
         }
-        record(test, `${user.name} endret oppsettet.`)
+        const rules = [
+          { rule: 'Bare én tier per kategori', was: !!before.singleTen, on: !!test.singleTen },
+          { rule: 'La deltakerne tjuvtitte', was: before.reveal !== 'hidden', on: reveal !== 'hidden' },
+        ].filter(({ was, on }) => was !== on)
+        for (const { rule, on } of rules) record(test, `${user.name} slo ${on ? 'på' : 'av'} «${rule}».`)
+        const fields = ['name', 'startDate', 'endDate', 'photoId'] as const
+        if (!rules.length || fields.some((key) => before[key] !== test[key]))
+          record(test, `${user.name} endret oppsettet.`)
         break
       }
       case 'entries': {
@@ -841,29 +849,26 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         if (previous ? pointsChanged : seat >= 0) requireOpen()
         const whose = participant.userId === user.id ? 'din' : 'til ' + participant.name
         const lowered = tensGivenUp(test, score, previous, data.lower, manager, whose)
-        const tens = criteria.flatMap(([key, label]) => {
-          const from = previous?.[key]
-          const to = score[key]
-          if (!test.singleTen || to === undefined || from === to || (from !== 10 && to !== 10)) return []
-          return [label.toLowerCase() + (from === undefined ? ' ' : ` fra ${decimal(from)} til `) + decimal(to)]
-        })
         if (seat >= 0) skips.splice(seat, 1)
         if (previous) Object.assign(previous, score)
         else test.scores.push(score)
         const did = !previous ? 'ga poeng til' : `endret ${pointsChanged ? 'poengene' : 'notatet'} for`
         const behalf = user.id === participant.userId ? '' : ' på vegne av ' + participant.name
-        record(
-          test,
-          `${user.name} ${did} ${entry.name}${behalf}${tens.length ? ': ' + tens.join(', ') : ''}.`,
-        )
-        // Past the lock on a finished soda, so it is always in the log.
+        record(test, `${user.name} ${did} ${entry.name}${behalf}.`)
+        // A lowered ten is always in the log, since it passes the lock on a finished soda. A sealed soda's
+        // points stay out of it: neither what it had nor that it is the one that takes the ten.
+        const taker = unsealed(test, entry.id) ? `, for å gi tieren til ${entry.name}` : ''
+        const sealed = new Set<string>()
         for (const { other, key, label, saved, to } of lowered) {
           saved[key] = to
-          record(
-            test,
-            `${user.name} satte ned ${label.toLowerCase()} for ${other.name} fra 10 til ${decimal(to)}${behalf}, for å gi tieren til ${entry.name}.`,
-          )
+          if (!unsealed(test, other.id)) sealed.add(other.name)
+          else
+            record(
+              test,
+              `${user.name} satte ned ${label.toLowerCase()} for ${other.name} fra 10 til ${decimal(to)}${behalf}${taker}.`,
+            )
         }
+        for (const name of sealed) record(test, `${user.name} endret poengene for ${name}${behalf}.`)
         break
       }
       // Whoever lacks points on a soda up to today sits it out. A soda nobody tasted gets no score, so it

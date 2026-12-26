@@ -1406,20 +1406,13 @@ test('én tier per kategori: en ny tier krever at den gamle settes ned i samme l
     assert.equal(await status(give(c, { taste: 10, smell: 10 }, both)), 200)
     const after = await scoreOf(a)
     assert.deepEqual([after?.smell, after?.taste, after?.texture], [0, 9.5, 7])
+    // Both sodas are sealed, so the log says that points changed, but no number or criterion.
     assert.deepEqual(
-      (await current()).activity.slice(0, 3).map((line) => line.text),
-      [
-        'Deltaker satte ned smak for Test Nordlys fra 10 til 9,5, for å gi tieren til Test Tindebrus.',
-        'Deltaker satte ned lukt for Test Nordlys fra 10 til 0, for å gi tieren til Test Tindebrus.',
-        'Deltaker ga poeng til Test Tindebrus: lukt 10, smak 10.',
-      ],
+      (await current()).activity.slice(0, 2).map((line) => line.text),
+      ['Deltaker endret poengene for Test Nordlys.', 'Deltaker ga poeng til Test Tindebrus.'],
     )
-    // Taking the ten back shows too.
     assert.equal(await status(give(c, { taste: 8, smell: 10 })), 200)
-    assert.equal(
-      (await current()).activity[0].text,
-      'Deltaker endret poengene for Test Tindebrus: smak fra 10 til 8.',
-    )
+    assert.equal((await current()).activity[0].text, 'Deltaker endret poengene for Test Tindebrus.')
     // Sitting out frees the ten.
     await member.ok(path + '/scores', { entryId: c, participantId: (await scoreOf(c))!.participantId, skip: true })
     assert.equal(await status(give(b, { texture: 10, smell: 10 })), 200)
@@ -1431,7 +1424,8 @@ test('én tier per kategori: en ny tier krever at den gamle settes ned i samme l
 test('en låst tier kan bare settes ned av den som ga den, når den flyttes', async () => {
   const { server, base } = await start(':memory:')
   try {
-    const { owner, member, path, leader, guest, sodas, plain, scoreOf, give, lower } = await tenTable(base)
+    const { owner, member, path, current, leader, pid, guest, sodas, plain, scoreOf, give, lower } =
+      await tenTable(base)
     const [a, b, c] = sodas
     await give(a, { taste: 10 })
     for (const who of [leader, guest]) await give(a, {}, {}, owner, who)
@@ -1456,6 +1450,48 @@ test('en låst tier kan bare settes ned av den som ga den, når den flyttes', as
       [9, plain.texture, 10],
     )
     assert.equal((await give(a, { taste: 10 })).status, 403)
+
+    // The log has the numbers of the finished soda, but not which sealed soda took the ten.
+    const log = async (n: number) => (await current()).activity.slice(0, n).map((line) => line.text)
+    assert.deepEqual(await log(2), [
+      'Deltaker satte ned smak for Test Nordlys fra 10 til 9.',
+      'Deltaker ga poeng til Test Fjellbrus.',
+    ])
+    // The other way around the sealed soda is the one lowered.
+    assert.equal((await give(c, { taste: 10 }, { lower: [await lower(b, { taste: 8 })] }, owner, pid)).status, 200)
+    assert.deepEqual(await log(2), [
+      'Arrangør endret poengene for Test Fjellbrus på vegne av Deltaker.',
+      'Arrangør endret poengene for Test Tindebrus på vegne av Deltaker.',
+    ])
+    // Both finished: nothing to hide.
+    assert.equal((await give(a, { taste: 10 }, { lower: [await lower(c, { taste: 9.5 })] }, owner, pid)).status, 200)
+    assert.equal(
+      (await log(1))[0],
+      'Arrangør satte ned smak for Test Tindebrus fra 10 til 9,5 på vegne av Deltaker, for å gi tieren til Test Nordlys.',
+    )
+  } finally {
+    await stop(server)
+  }
+})
+
+test('loggen nevner regelen som slås av eller på', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, path, current } = await tenTable(base)
+    const set = async (values: object) => {
+      const before = (await current()).activity.length
+      await owner.ok(path, { name: 'Tiere', startDate: day(-3), endDate: day(1), ...values })
+      const { activity } = await current()
+      return activity.slice(0, activity.length - before).map((line) => line.text)
+    }
+    assert.deepEqual(await set({ singleTen: false }), ['Arrangør slo av «Bare én tier per kategori».'])
+    assert.deepEqual(await set({ singleTen: true }), ['Arrangør slo på «Bare én tier per kategori».'])
+    assert.deepEqual(await set({ reveal: 'peek' }), ['Arrangør slo på «La deltakerne tjuvtitte».'])
+    assert.deepEqual(await set({ reveal: 'hidden', name: 'Nytt navn' }), [
+      'Arrangør endret oppsettet.',
+      'Arrangør slo av «La deltakerne tjuvtitte».',
+    ])
+    assert.deepEqual(await set({}), ['Arrangør endret oppsettet.'])
   } finally {
     await stop(server)
   }

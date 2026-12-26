@@ -43,7 +43,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 
 - En konto samler egne poeng fra flere kalendere. En gjest kan delta med navn alene.
 - Egne poeng kan endres til alle rundt bordet er ferdige med brusen. Andres poeng er skjult til da. Etterpå kan bare testlederen og administratorer rette poeng, mens notatet fortsatt kan endres.
-- I nye kalendere kan hver deltaker gi én tier per kategori. Den kan flyttes til en ny brus, og da får den gamle et lavere tall i samme lagring. Det er det eneste en deltaker kan endre etter at en brus er låst, og det står i aktivitetsloggen. Testlederen kan slå regelen av.
+- I nye kalendere kan hver deltaker gi én tier per kategori. Den kan flyttes til en ny brus, og da får den gamle et lavere tall i samme lagring. Det er det eneste en deltaker kan endre etter at en brus er låst, og det står i aktivitetsloggen. Loggen viser aldri poeng for en brus noen fortsatt mangler. Testlederen kan slå regelen av.
 - En brus får plass i stillingen når ingen mangler. Den som står over, regnes som ferdig, og når brusen er ferdig, kan bare testlederen og administratorer ta personen med igjen. En ny deltaker står over brusene de andre er ferdige med.
 - Likt snitt avgjøres av smak, julescore, konsistens og lukt, i den rekkefølgen, og appen sier hva som skilte brusene. Er førsteplassen fortsatt delt når kalenderen er ferdig, kan testlederen eller en administrator velge vinneren, og angre.
 - Testlederen kan avslutte en kalender med bruser som aldri blir smakt. Alle som mangler, står da over.
