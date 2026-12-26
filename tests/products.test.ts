@@ -292,6 +292,140 @@ test('administrator gir nytt navn, slår sammen og sletter produkter', async () 
   }
 })
 
+const pixel =
+  'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCRADKW/9k='
+// Another image: the same JPEG with a comment segment.
+const comment = Buffer.from(pixel.split(',')[1], 'base64')
+const pixel2 =
+  'data:image/jpeg;base64,' +
+  Buffer.concat([
+    comment.subarray(0, 2),
+    Buffer.from('fffe000361', 'hex'),
+    comment.subarray(2),
+  ]).toString('base64')
+
+test('testlederen retter en brus i egne kalendere, og administrator retter overalt', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-retting-'))
+  const { base, stop } = await start(join(dir, 'p.sqlite'))
+  try {
+    const { admin, leader, member, memberId } = await family(base)
+    const period = { startDate: day(-1), endDate: day(3) }
+    const create = async (who: typeof admin, name: string) => {
+      const { id } = await who.ok('/tests', { name, ...period })
+      await who.ok('/tests/' + id + '/participants', { userId: memberId })
+      return id as string
+    }
+    const [mine, second, foreign] = [
+      await create(leader, 'Min'),
+      await create(leader, 'Min andre'),
+      await create(admin, 'Andres'),
+    ]
+    const soda = { brand: 'Aas', productName: 'Julebrus', color: '', sugar: 'Ja', container: 'Boks' }
+    const add = async (who: typeof admin, id: string, date: string, extra = {}) =>
+      (await who.ok('/tests/' + id + '/entries', { ...soda, date, ...extra })).id as string
+    const door = await add(leader, mine, day(-1), { photo: pixel })
+    const other = await add(leader, second, day(0))
+    const entry = async (testId: string, id: string, who = admin) =>
+      (await who.state()).tests.find((t) => t.id === testId)!.entries.find((e) => e.id === id)!
+    const correct = (who: typeof admin, id: string, body: object, testId = mine) =>
+      who.send('/tests/' + testId + '/correct', { id, ...body })
+    const participantId = (await leader.state()).tests.find((t) => t.id === mine)!.participants[0].id
+    await leader.ok('/tests/' + mine + '/scores', { entryId: door, participantId, taste: 5, texture: 5, christmas: 5 })
+
+    // Only the test leader or an administrator, and only sodas in that calendar.
+    assert.equal((await correct(member, door, { color: 'Rød' })).status, 403)
+    assert.equal((await correct(leader, 'x', { color: 'Rød' }, foreign)).status, 404)
+    assert.equal((await correct(leader, other, { color: 'Rød' })).status, 404)
+    assert.equal((await correct(leader, door, { brand: '' })).status, 400)
+
+    // Only their own calendars use it: the product itself is corrected, in both.
+    const before = await entry(mine, door)
+    const fixed = await correct(leader, door, { brand: 'Aass', color: 'Rød' })
+    assert.deepEqual([fixed.status, fixed.value.id, fixed.value.tests.sort()], [200, door, [mine, second].sort()])
+    const after = await entry(mine, door)
+    assert.deepEqual(after, { ...before, brand: 'Aass', name: 'Aass Julebrus', color: 'Rød' })
+    assert.equal((await entry(second, other)).productId, before.productId)
+    let state = await leader.state()
+    assert.equal(state.products.length, 1)
+    assert.equal(state.tests.find((t) => t.id === mine)!.scores.length, 1)
+    assert.equal(state.tests.find((t) => t.id === second)!.activity[0].text, 'Leder rettet Aass Julebrus.')
+    assert.deepEqual((await correct(leader, door, { color: 'Rød' })).value, { id: door, tests: [] })
+
+    // Someone else's calendar has it too, behind a door that is still closed.
+    const secret = await add(admin, foreign, day(2), { brand: 'Aass', color: 'Rød' })
+    const elsewhere = async (who: typeof admin) =>
+      JSON.stringify((await who.state()).tests.find((t) => t.id === foreign))
+    const [adminSaw, memberSaw] = [await elsewhere(admin), await elsewhere(member)]
+    assert.equal((await correct(leader, door, { brand: 'AASS' })).status, 409)
+    const split = await correct(leader, door, { color: 'Brun', photo: pixel2 })
+    assert.deepEqual(split.value.tests.sort(), [mine, second].sort())
+    assert.ok(!JSON.stringify(split.value).includes(foreign))
+    assert.deepEqual([await elsewhere(admin), await elsewhere(member)], [adminSaw, memberSaw])
+    const own = await entry(mine, door)
+    assert.notEqual(own.productId, before.productId)
+    assert.notEqual(own.photoId, before.photoId)
+    assert.equal((await entry(second, other)).productId, own.productId)
+    // The new product keeps the earlier photo as well.
+    const product = (id?: string) => admin.state().then((s) => s.products.find((p) => p.id === id)!)
+    assert.deepEqual((await product(own.productId)).photos!.map((p) => p.id).sort(), [own.photoId, before.photoId].sort())
+    assert.deepEqual((await product(before.productId)).photos!.map((p) => p.id), [before.photoId])
+
+    // Corrected back into the shared product: the calendars meet again and the leftover is gone.
+    await leader.ok('/tests/' + mine + '/correct', { id: door, color: 'Rød' })
+    assert.equal((await entry(mine, door)).productId, before.productId)
+    assert.equal((await entry(mine, door)).photoId, own.photoId)
+    assert.equal((await admin.state()).products.length, 1)
+    assert.deepEqual([await elsewhere(admin), await elsewhere(member)], [adminSaw, memberSaw])
+
+    // An administrator corrects it everywhere, from any door.
+    const all = await admin.ok('/tests/' + mine + '/correct', { id: door, productName: 'Juleøl', photo: null })
+    assert.equal(all.tests.length, 3)
+    assert.equal((await entry(foreign, secret)).name, 'Aass Juleøl')
+    assert.equal((await entry(mine, door)).photoId, undefined)
+  } finally {
+    await stop()
+  }
+})
+
+test('retting av en brus bak en lukket luke røper den ikke for deltakerne', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-retting-'))
+  const { base, stop } = await start(join(dir, 'p.sqlite'))
+  try {
+    const { leader, member, memberId } = await family(base)
+    const { id } = await leader.ok('/tests', { name: 'Luker', startDate: day(0), endDate: day(3) })
+    const path = '/tests/' + id
+    await leader.ok(path + '/participants', { userId: memberId })
+    const open = { brand: 'Åpen', productName: 'Brus', date: day(0) }
+    await leader.ok(path + '/entries', open)
+    const { id: door } = await leader.ok(path + '/entries', {
+      brand: 'Gammelthemmelig',
+      productName: 'Brus',
+      date: day(2),
+      photo: pixel,
+    })
+    const before = await member.state()
+    const { token } = await member.ok('/tokens', { name: 'Dashboard' })
+    const check = async () => {
+      const state = await member.state()
+      assert.deepEqual({ ...state, tokens: [] }, { ...before, tokens: [] })
+      const api = await fetch(base + '/api/v1' + path, { headers: { authorization: 'Bearer ' + token } })
+      assert.ok(!/hemmelig/i.test(JSON.stringify(state) + (await api.text())))
+      const { entries } = (await leader.state()).tests[0]
+      const { productId, photoId } = entries.find((e) => e.id === door)!
+      if (photoId)
+        assert.equal((await member.send(`/products/${productId}/photos/${photoId}`)).status, 404)
+    }
+    await leader.ok(path + '/correct', { id: door, brand: 'Nytthemmelig', photo: pixel2 })
+    await check()
+    // The same product as an open door: its photo from the closed door stays secret.
+    await leader.ok(path + '/correct', { id: door, brand: 'Åpen' })
+    await check()
+    assert.equal((await member.send(path + '/correct', { id: door, brand: 'X' })).status, 403)
+  } finally {
+    await stop()
+  }
+})
+
 test('deltakere ser bare produktene bak bruser de kan se', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-produkter-'))
   const { base, stop } = await start(join(dir, 'p.sqlite'))

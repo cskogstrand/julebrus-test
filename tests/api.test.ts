@@ -726,11 +726,8 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
       seen.scores,
       full.scores.filter((s) => s.entryId !== future),
     )
-    assert.deepEqual(
-      seen.activity,
-      full.activity.filter((a) => !a.text.includes('Hemmelig')),
-    )
-    assert.equal(full.activity.length - seen.activity.length, 3)
+    // The log waits until every door is open: a renamed soda is still in it under its old name.
+    assert.deepEqual(seen.activity, [])
     for (const secret of ['Hemmelig', full.entries[2].photoId!]) {
       assert.ok(JSON.stringify(full).includes(secret))
       assert.ok(!JSON.stringify(seen).includes(secret))

@@ -26,7 +26,7 @@ import {
 } from './auth.ts'
 import { importArchive } from './archive.ts'
 import { exportDatabase, importDatabase } from './database-transfer.ts'
-import { linkAllEntries, productsFor, renameBrand, saveProduct } from './products.ts'
+import { correctSoda, linkAllEntries, productsFor, renameBrand, saveProduct } from './products.ts'
 import {
   createTest,
   field,
@@ -504,7 +504,7 @@ export function createApp(options: ServerOptions) {
       // Bodies that can carry a photo: a soda, the test's header picture, an account picture, a
       // product photo.
       const large =
-        /^\/api\/(?:tests\/[^/]+(?:\/(entries|calendar))?|account|users\/[^/]+|admin\/products\/[^/]+)$/.exec(
+        /^\/api\/(?:tests\/[^/]+(?:\/(entries|calendar|correct))?|account|users\/[^/]+|admin\/products\/[^/]+)$/.exec(
           path,
         )
       if (large) {
@@ -605,6 +605,11 @@ export function createApp(options: ServerOptions) {
           requireValue(user.role === 'admin', 403, 'Bare administratorer kan endre brukere.')
           const authorize = () => requireAdmin(db, request)
           json(response, await updateAccount(db, request, edited[1], body, true, authorize))
+          return
+        }
+        const corrected = /^\/api\/tests\/([^/]+)\/correct$/.exec(path)
+        if (corrected) {
+          json(response, correctSoda(db, user, corrected[1], body))
           return
         }
         const match = /^\/api\/tests\/([^/]+)(?:\/(entries|participants|scores|calendar|finish))?$/.exec(

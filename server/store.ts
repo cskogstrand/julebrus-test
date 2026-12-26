@@ -474,10 +474,8 @@ export function forViewer(
     }),
     scores: test.scores.filter((s) => !ids.has(s.entryId)),
     skips: test.skips?.filter((s) => !ids.has(s.entryId)),
-    activity: test.activity.filter((a) => {
-      const text = a.text.toLocaleLowerCase('nb')
-      return !secret.some((e) => text.includes(e.name.toLocaleLowerCase('nb')))
-    }),
+    // The log names sodas, also by names they no longer have, so it waits until every door is open.
+    activity: secret.length ? [] : test.activity,
   }
 }
 

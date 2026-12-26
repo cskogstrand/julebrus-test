@@ -5,6 +5,7 @@ import { osloToday } from '../shared/date.ts'
 import { brandsOf, productKey, productLabel, sameText, splitSodaName } from '../shared/products.ts'
 import {
   addProductPhoto,
+  canManage,
   catalog,
   decodePhoto,
   field,
@@ -13,6 +14,8 @@ import {
   placePhoto,
   productField,
   productPhotos,
+  readTest,
+  record,
   requireValue,
   storedTest,
   transaction,
@@ -139,25 +142,33 @@ function useCount(db: DatabaseSync, id: string) {
   return Number(row?.n ?? 0)
 }
 
-// Moves every soda from one product to another and deletes the first.
-function merge(db: DatabaseSync, from: Product, into: Product) {
+// The tests with a soda linked to the product.
+function testsUsing(db: DatabaseSync, productId: string) {
   const products = catalog(db)
-  const rows = db
+  return db
     .prepare(
-      `SELECT id, document FROM tests WHERE EXISTS (SELECT 1 FROM json_each(tests.document,'$.entries') AS e
+      `SELECT document FROM tests WHERE EXISTS (SELECT 1 FROM json_each(tests.document,'$.entries') AS e
       WHERE json_extract(e.value,'$.productId') = ?)`,
     )
-    .all(from.id)
-  const update = db.prepare('UPDATE tests SET document = ? WHERE id = ?')
+    .all(productId)
+    .map((row) => storedTest(row.document, products))
+}
+
+function saveTest(db: DatabaseSync, test: TasteTest) {
+  db.prepare('UPDATE tests SET document = ? WHERE id = ?').run(JSON.stringify(test), test.id)
+}
+
+// Moves every soda from one product to another and deletes the first.
+function merge(db: DatabaseSync, from: Product, into: Product) {
+  const tests = testsUsing(db, from.id)
   // Its photos go along; one the other product already has is kept once.
   db.prepare('UPDATE OR IGNORE product_photos SET productId = ? WHERE productId = ?').run(
     into.id,
     from.id,
   )
-  for (const row of rows) {
-    const test = storedTest(row.document, products)
+  for (const test of tests) {
     for (const entry of test.entries) if (entry.productId === from.id) linkEntry(entry, into)
-    update.run(JSON.stringify(test), row.id)
+    saveTest(db, test)
   }
   db.prepare('DELETE FROM products WHERE id = ?').run(from.id)
 }
@@ -221,6 +232,102 @@ export function saveProduct(db: DatabaseSync, id: string, data: Body) {
       container: field(data.container, 'emballasje', 80, true),
     })
     return { id: saved.id, merged: saved.id !== id, label: productLabel(saved) }
+  })
+}
+
+// Moves the sodas in `tests` from one product to another and leaves every other calendar as it was. A
+// product made for this takes a copy of all the photos, each still tied to the soda it came from. One that
+// existed gets only those from `tests`, since other calendars show its photos too.
+function moveSodas(db: DatabaseSync, tests: TasteTest[], from: Product, values: Omit<Product, 'id'>) {
+  const known = new Set(catalog(db).keys())
+  const into = findOrCreateProduct(db, values)
+  db.prepare(
+    `INSERT OR IGNORE INTO product_photos (productId, id, jpeg, date, testId, entryId)
+    SELECT ?, id, jpeg, date, testId, entryId FROM product_photos
+    WHERE productId = ? AND (? OR testId IN (SELECT value FROM json_each(?))) ORDER BY rowid`,
+  ).run(into.id, from.id, known.has(into.id) ? 0 : 1, JSON.stringify(tests.map((t) => t.id)))
+  for (const test of tests) {
+    for (const entry of test.entries) {
+      if (entry.productId !== from.id) continue
+      linkEntry(entry, into)
+      placePhoto(db, test.id, entry)
+    }
+    saveTest(db, test)
+  }
+  // The old product goes when nothing uses it, unless it holds a photo the new one did not get.
+  if (!useCount(db, from.id))
+    db.prepare(
+      `DELETE FROM products WHERE id = ? AND NOT EXISTS (SELECT 1 FROM product_photos AS old
+      WHERE old.productId = products.id AND old.id NOT IN (SELECT id FROM product_photos WHERE productId = ?))`,
+    ).run(from.id, into.id)
+}
+
+// Corrects the soda behind a door: brand, name, colour, sugar and container for every soda with the same
+// product, and the door's own photo. Left-out fields stay as they are, and points and photos stay with
+// the soda. Administrators correct the product everywhere; a test leader only in their own calendars.
+export function correctSoda(db: DatabaseSync, user: User, testId: string, data: Body) {
+  return transaction(db, () => {
+    const test = readTest(db, user, testId)
+    requireValue(
+      canManage(user, test),
+      403,
+      'Bare testlederen eller en administrator kan endre kalenderen.',
+    )
+    const id = field(data.id, 'brus-ID', 80)
+    const entry = test.entries.find((e) => e.id === id)
+    const product = entry?.productId ? catalog(db).get(entry.productId) : undefined
+    requireValue(entry && product, 404, 'Fant ikke brusen.')
+    const own = (input: unknown, current: string, label: string) =>
+      input === undefined ? current : field(input, label, 80, true)
+    const values = {
+      brand: data.brand === undefined ? product.brand : productField(data.brand, 'merke'),
+      name:
+        data.productName === undefined
+          ? product.name
+          : productField(data.productName, 'navn på brusen'),
+      color: own(data.color, product.color, 'farge'),
+      sugar: own(data.sugar, product.sugar, 'sukker'),
+      container: own(data.container, product.container, 'emballasje'),
+    }
+    const using = testsUsing(db, product.id)
+    const tests = using.filter((t) => canManage(user, t))
+    const key = productKey(values)
+    const respelled = key === productKey(product)
+    const changed = (Object.keys(values) as (keyof typeof values)[]).some(
+      (name) => values[name] !== product[name],
+    )
+    if (changed) {
+      const alone = tests.length === using.length
+      const taken = [...catalog(db).values()].some((p) => p.id !== product.id && productKey(p) === key)
+      // Upper and lower case do not make another product, so there is none to move to.
+      requireValue(
+        user.role === 'admin' || alone || !respelled,
+        409,
+        'Bare en administrator kan endre små og store bokstaver i denne brusen.',
+      )
+      if (user.role === 'admin' || (alone && !taken)) changeProduct(db, product, values)
+      else moveSodas(db, tests, product, values)
+    }
+    if (!changed && data.photo === undefined) return { id, tests: [] }
+
+    if (data.photo !== undefined) {
+      const saved = readTest(db, user, testId)
+      const soda = saved.entries.find((e) => e.id === id)!
+      if (data.photo === null) delete soda.photoId
+      else {
+        const photo = decodePhoto(data.photo)
+        addProductPhoto(db, soda.productId!, photo, soda.date, { testId, entryId: id })
+        soda.photoId = photo.id
+      }
+      saveTest(db, saved)
+    }
+    const { name } = readTest(db, user, testId).entries.find((e) => e.id === id)!
+    for (const { id: changedId } of changed ? tests : [test]) {
+      const saved = readTest(db, user, changedId)
+      record(saved, `${user.name} rettet ${name}.`)
+      saveTest(db, saved)
+    }
+    return { id, tests: changed ? tests.map((t) => t.id) : [testId] }
   })
 }
 
