@@ -6,12 +6,11 @@ import { post } from '../api'
 import { InstallButton, ThemeSwitch } from '../appearance'
 import { links } from '../model'
 import type { PageProps } from '../model'
-import { Avatar, Button, ErrorNote, Field, useRequest } from '../ui'
+import { Avatar, Button, ErrorNote, Field, Fold, useRequest } from '../ui'
+import { confirmDiscard, useUnsaved } from '../unsaved'
 import { PictureField } from './account-picture'
 import { KeyList } from './home-assistant'
 import './account.css'
-
-const roleLabel = { admin: 'Administrator', user: 'Bruker' }
 
 // Moves focus to the field an error is shown on.
 function useInvalidFocus(error: unknown) {
@@ -30,20 +29,27 @@ function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: 
   const { busy, error, run } = useRequest()
   const usernameError = error.startsWith('Brukernavnet') ? error : undefined
   const form = useInvalidFocus(usernameError)
+  const unsaved =
+    (firstName !== user.firstName ||
+      lastName !== user.lastName ||
+      username !== user.username ||
+      picture !== undefined) &&
+    'Endringene i kontoen er ikke lagret.'
+  useUnsaved(unsaved)
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void run(async () => {
       await post('account', { firstName, lastName, username, ...(picture !== undefined && { avatar: picture }) })
       await p.reload()
-      p.notify('Profilen er lagret.')
+      p.notify('Endringene er lagret.')
       onClose()
     })
   }
 
   return (
     <form className="stack" ref={form} onSubmit={save}>
-      <h2 id="account-profile">Rediger profil</h2>
+      <h2 id="account-profile">Endre konto</h2>
       <PictureField
         name={firstName.trim() || user.name}
         userId={user.id}
@@ -89,9 +95,9 @@ function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: 
       {!usernameError && <ErrorNote>{error}</ErrorNote>}
       <div className="row">
         <Button type="submit" busy={busy && 'Lagrer …'}>
-          Lagre profil
+          Lagre
         </Button>
-        <Button variant="secondary" disabled={busy} onClick={onClose}>
+        <Button variant="secondary" disabled={busy} onClick={() => confirmDiscard(unsaved, onClose)}>
           Avbryt
         </Button>
       </div>
@@ -101,7 +107,7 @@ function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: 
 
 function Profile({ p, user }: { p: PageProps; user: User }) {
   const [editing, setEditing] = useState(false)
-  // Focus comes back to "Rediger profil" when the form closes.
+  // Focus comes back to "Endre" when the form closes.
   const edited = useRef(false)
   return (
     <section
@@ -115,25 +121,24 @@ function Profile({ p, user }: { p: PageProps; user: User }) {
         <div className="profile">
           <Avatar name={user.name} userId={user.id} />
           <div className="profile-name">
-            <div className="row">
-              <h2>{user.name}</h2>
-              <span className="chip">{roleLabel[user.role]}</span>
-            </div>
-            <p className="muted">@{user.username}</p>
+            <h2>{user.name}</h2>
+            <p className="muted">
+              @{user.username}
+              {user.role === 'admin' && ' · Administrator'}
+            </p>
           </div>
-          <div className="row">
-            <Button
-              variant="secondary"
-              autoFocus={edited.current}
-              onClick={() => {
-                edited.current = true
-                setEditing(true)
-              }}
-            >
-              <Pencil size={18} aria-hidden="true" />
-              Rediger profil
-            </Button>
-          </div>
+          <Button
+            variant="secondary"
+            autoFocus={edited.current}
+            aria-label="Endre konto"
+            onClick={() => {
+              edited.current = true
+              setEditing(true)
+            }}
+          >
+            <Pencil size={18} aria-hidden="true" />
+            Endre
+          </Button>
         </div>
       )}
     </section>
@@ -149,6 +154,7 @@ function Password({ p, user }: { p: PageProps; user: User }) {
   const currentError = error.startsWith('Feil nåværende') ? error : undefined
   const nextError = error.startsWith('Passordet') ? error : undefined
   const form = useInvalidFocus(currentError || nextError || mismatch)
+  useUnsaved(Object.values(draft).some(Boolean) && 'Passordet er ikke byttet.')
   const edit = (key: keyof typeof blankPassword) => (event: FormEvent<HTMLInputElement>) => {
     setDraft({ ...draft, [key]: event.currentTarget.value })
     setMismatch(false)
@@ -169,13 +175,11 @@ function Password({ p, user }: { p: PageProps; user: User }) {
   }
 
   return (
-    <section className="card stack" aria-labelledby="account-password">
-      <div className="stack tight">
-        <h2 id="account-password">Bytt passord</h2>
-        <p className="muted">
-          Med nytt passord blir du logget ut på de andre enhetene dine. API-nøklene virker som før.
-        </p>
-      </div>
+    <Fold title="Bytt passord">
+      <p className="muted">
+        Du blir logget ut på de andre enhetene dine.
+        {p.state.tokens.length > 0 && ' API-nøklene virker som før.'}
+      </p>
       <form className="stack" ref={form} onSubmit={save}>
         {/* Tells password managers which login the new password belongs to. */}
         <input hidden readOnly autoComplete="username" value={user.username} />
@@ -222,7 +226,7 @@ function Password({ p, user }: { p: PageProps; user: User }) {
           </Button>
         </div>
       </form>
-    </section>
+    </Fold>
   )
 }
 
@@ -232,9 +236,7 @@ export default function Account(p: PageProps) {
     return (
       <div className="narrow stack">
         <h1>Konto</h1>
-        <p className="muted">
-          Logg inn for å se kontoen din.
-        </p>
+        <p className="muted">Logg inn for å se kontoen din.</p>
         <div className="row">
           <a className="button" href={links.login}>
             {p.state.setupRequired ? 'Sett opp appen' : 'Logg inn'}
@@ -246,7 +248,6 @@ export default function Account(p: PageProps) {
     <div className="medium stack loose settings">
       <h1>Konto</h1>
       <Profile p={p} user={user} />
-      <Password p={p} user={user} />
       <section className="card stack" aria-labelledby="account-look">
         <h2 id="account-look">Utseende</h2>
         <ThemeSwitch />
@@ -254,6 +255,7 @@ export default function Account(p: PageProps) {
           <InstallButton />
         </div>
       </section>
+      <Password p={p} user={user} />
       {/* New keys are made under Admin; keys from before that can still be ended here. */}
       {user.role !== 'admin' && p.state.tokens.length > 0 && (
         <section className="card stack" aria-labelledby="account-keys">
