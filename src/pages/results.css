@@ -4,7 +4,7 @@
   gap: 10px 40px;
   padding-block: 14px;
 }
-.res-summary h2 {
+:is(.res-summary, .res-missing) h2 {
   font-size: var(--t-16);
   font-weight: 700;
   letter-spacing: 0;
@@ -54,33 +54,48 @@
   }
 }
 
-/* View switch and search */
-.res-bar {
+/* Sodas without a place yet */
+.res-missing {
+  padding-bottom: 4px;
+}
+.res-missing h2 {
+  margin-bottom: 4px;
+}
+.res-missing li {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
+  gap: 12px;
+  min-height: 56px;
+  padding-block: 8px;
 }
-.res-bar .search-field {
-  flex: 1 1 240px;
-  max-width: 320px;
+.res-missing li + li {
+  border-top: 1px solid var(--line);
 }
-.res-status {
-  display: flex;
-  flex-wrap: wrap;
+.res-missing li > div {
+  min-width: 0;
+}
+/* Under the name: door 32, portrait 28 and two gaps of 10. */
+.res-missing p {
+  padding-left: 80px;
+  color: var(--ink-2);
+  font-size: var(--t-14);
+}
+.res-missing li:hover .res-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+/* Above the link that covers the row. */
+.res-missing .link {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 8px 12px;
-}
-/* Empty, the live region stays in the page but takes no room in the stack. */
-.res-status:empty {
-  position: absolute;
-}
-@media (max-width: 599px) {
-  .res-bar .search-field {
-    flex-basis: 100%;
-    max-width: none;
-  }
+  min-height: 44px;
+  font-size: var(--t-14);
 }
 
 /* The soda as its character, in every results table */
@@ -106,10 +121,6 @@
 .res-soda .door-tab,
 .res-table .door-tab {
   min-width: 32px;
-}
-.res-soda small {
-  color: var(--ink-2);
-  font-weight: 500;
 }
 .res-name {
   font-weight: 700;
@@ -194,9 +205,6 @@
   .res-wrap .res-table.table :is(th, td):last-child {
     padding-right: 16px;
   }
-  .res-standings .col-count {
-    display: none;
-  }
 }
 @container (max-width: 780px) {
   .res-table.table,
@@ -229,10 +237,6 @@
   .res-table.table tbody .col-soda {
     flex: 1 1 0;
     min-width: 0;
-  }
-  .res-table.table .col-count,
-  .res-table .res-soda small {
-    display: none;
   }
   .res-table.table .res-crit {
     display: flex;
@@ -353,11 +357,6 @@
     flex: 1;
     min-width: 0;
     background-color: var(--surface);
-  }
-  .res-sort .button {
-    flex: none;
-    width: 44px;
-    padding: 0;
   }
 }
 @container (max-width: 330px) {
