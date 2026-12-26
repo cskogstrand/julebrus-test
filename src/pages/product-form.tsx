@@ -1,6 +1,6 @@
 import { Fragment, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ArrowLeftRight, Camera, ImagePlus, Pencil, Plus, Undo2 } from 'lucide-react'
+import { ArrowLeftRight, Camera, ImagePlus, Pencil, Plus, Trash2, Undo2 } from 'lucide-react'
 import type { Entry, Product, SodaOptions, TasteTest } from '../../shared/types'
 import { brandsOf, productKey, productLabel, sameText, similarBrands, splitSodaName, tidy } from '../../shared/products'
 import { post } from '../api'
@@ -300,6 +300,8 @@ export function NewSoda({
   options,
   brands,
   addColor,
+  busy,
+  error,
   onAdd,
   onClose,
 }: {
@@ -308,6 +310,8 @@ export function NewSoda({
   options: SodaOptions
   brands: string[]
   addColor?: (color: Color) => Promise<void>
+  busy?: boolean
+  error?: string
   onAdd: (values: ProductValues, photo?: string) => void
   onClose: () => void
 }) {
@@ -349,11 +353,14 @@ export function NewSoda({
           about={tidy(draft.brand + ' ' + draft.name) || 'den nye brusen'}
           onPhoto={setPhoto}
         />
+        <ErrorNote>{error}</ErrorNote>
         <div className="row end dialog-actions">
-          <Button variant="secondary" onClick={() => confirmDiscard(unsaved, onClose)}>
+          <Button variant="secondary" disabled={busy} onClick={() => confirmDiscard(unsaved, onClose)}>
             Avbryt
           </Button>
-          <Button type="submit">Legg til</Button>
+          <Button type="submit" busy={busy && 'Legger til …'}>
+            Legg til
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -405,6 +412,9 @@ export function SodaPicker({
   sodas,
   note,
   status,
+  busy,
+  error,
+  children,
   onPick,
   onNew,
   onClose,
@@ -415,12 +425,15 @@ export function SodaPicker({
   note?: (soda: ProductValues) => { text: string; blocked?: boolean } | undefined
   // What the last pick did, when the list stays open for the next door.
   status?: string
+  busy?: boolean
+  error?: string
+  // Above the search.
+  children?: ReactNode
   onPick: (soda: ProductValues) => void
   onNew: (start: Pick<ProductValues, 'brand' | 'name'>) => void
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
-  const input = useRef<HTMLInputElement>(null)
   const words = tidy(query).toLocaleLowerCase('nb').split(' ')
   const brands = brandsOf(sodas)
   const found = sodas.filter((soda) => {
@@ -429,9 +442,9 @@ export function SodaPicker({
   })
   return (
     <Dialog title={title} onClose={onClose} className="soda-picker">
+      {children}
       <div className="soda-picker-head">
         <input
-          ref={input}
           type="search"
           // On a phone the keyboard would cover the list.
           data-autofocus={matchMedia('(pointer: fine)').matches || undefined}
@@ -452,6 +465,7 @@ export function SodaPicker({
       <p className={status ? 'muted small' : 'sr-only'} role="status">
         {status}
       </p>
+      <ErrorNote>{error}</ErrorNote>
       {brands
         .map((brand) => ({ brand, list: found.filter((soda) => sameText(soda.brand, brand)) }))
         .filter(({ list }) => list.length)
@@ -465,7 +479,7 @@ export function SodaPicker({
                   <li key={productKey(soda)}>
                     <button
                       type="button"
-                      disabled={said?.blocked}
+                      disabled={busy || said?.blocked}
                       onClick={() => {
                         onPick(soda)
                         setQuery('')
@@ -502,6 +516,8 @@ interface Question {
   title: string
   text: string
   yes: string
+  // What a yes does, when it is not to save.
+  act?: () => void
 }
 function Ask({ question, onYes, onClose }: { question: Question; onYes: () => void; onClose: () => void }) {
   return (
@@ -814,6 +830,25 @@ export function EditEntry({
     })
   }
 
+  const remove = () => {
+    setAsking(undefined)
+    void run(async () => {
+      await post('tests/' + encodeURIComponent(test.id) + '/calendar', {
+        entries: rearranged(test, '', brands, {}).filter((row) => row.id !== entry.id),
+      })
+      await p.reload()
+      p.notify(`${label} er tatt ut av ${door(entry.date)}.`)
+      onClose()
+    })
+  }
+
+  const removal: Question = {
+    title: 'Fjerne brusen?',
+    text: `${label} tas ut av ${door(entry.date)}. Den blir i listen over bruser.`,
+    yes: 'Fjern brusen',
+    act: remove,
+  }
+
   function choose(soda: ProductValues, jpeg?: string) {
     setSwap({ soda, photo: jpeg })
     setChoosing(false)
@@ -914,6 +949,12 @@ export function EditEntry({
             <ArrowLeftRight size={18} aria-hidden="true" />
             {swap ? 'Velg en annen brus' : 'Bytt til en annen brus'}
           </Button>
+          {!locked && (
+            <Button variant="quiet" onClick={() => setAsking(removal)}>
+              <Trash2 size={18} aria-hidden="true" />
+              Fjern fra luken
+            </Button>
+          )}
         </div>
         <ErrorNote>{error}</ErrorNote>
         <div className="row end dialog-actions">
@@ -953,7 +994,7 @@ export function EditEntry({
           onClose={() => setAdding(undefined)}
         />
       )}
-      {asking && <Ask question={asking} onYes={save} onClose={() => setAsking(undefined)} />}
+      {asking && <Ask question={asking} onYes={asking.act ?? save} onClose={() => setAsking(undefined)} />}
     </Dialog>
   )
 }
