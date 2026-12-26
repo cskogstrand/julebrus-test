@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Check, DoorClosed, DoorOpen, Plus } from 'lucide-react'
-import type { Reveal, TasteTest } from '../../shared/types'
+import type { TasteTest } from '../../shared/types'
 import { photoUrl } from '../../shared/photo'
 import { post } from '../api'
 import { count, dateLabel, periodLabel } from '../format'
 import {
+  addDays,
   canManage,
   doorCount,
+  finished,
   links,
   pastel,
   progress,
@@ -24,10 +26,10 @@ import {
   Field,
   NamePlate,
   RankMedal,
-  RevealField,
   ScoreBadge,
   useRequest,
 } from '../ui'
+import { useUnsaved } from '../unsaved'
 import './home.css'
 
 export const statusChip = {
@@ -78,7 +80,7 @@ function CalendarCard({
           <>
             <p className="lead-label">
               <RankMedal rank={1} />
-              {status === 'ended' ? 'Vinner' : 'Leder nå'}
+              {finished(test, p.today) ? 'Vinner' : 'Leder nå'}
             </p>
             <Bottle entry={lead} testId={test.id} />
             <NamePlate name={lead} />
@@ -97,22 +99,27 @@ function CalendarCard({
 }
 
 function NewCalendar(p: PageProps) {
-  const year = p.today.slice(0, 4)
+  // This December, or the next one when it is over.
+  const year = Number(p.today.slice(0, 4)) + (p.today.slice(5) > '12-24' ? 1 : 0)
   const [start, setStart] = useState(year + '-12-01')
   const [end, setEnd] = useState(year + '-12-24')
-  const [reveal, setReveal] = useState<Reveal>('hidden')
+  // The suggested name follows the year until the leader writes one.
+  const [typed, setTyped] = useState<string>()
+  const name = typed ?? 'Julebrus ' + (start.slice(0, 4) || year)
   const { busy, error, run } = useRequest()
+  useUnsaved(
+    (typed !== undefined || start !== year + '-12-01' || end !== year + '-12-24') &&
+      'Kalenderen er ikke opprettet.',
+  )
   const doors = start && end && start <= end ? doorCount({ startDate: start, endDate: end }) : 0
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = String(new FormData(event.currentTarget).get('name')).trim()
     void run(async () => {
       const { id } = await post<{ id: string }>('tests', {
-        name,
+        name: name.trim(),
         startDate: start,
         endDate: end,
-        reveal,
       })
       await p.reload()
       p.notify('Kalenderen er opprettet. Legg inn brusene.')
@@ -129,7 +136,13 @@ function NewCalendar(p: PageProps) {
       <h1>Ny kalender</h1>
       <form className="card stack" onSubmit={submit}>
         <Field label="Navn">
-          <input name="name" required maxLength={160} placeholder="Familiens julebrustest" />
+          <input
+            required
+            maxLength={160}
+            autoComplete="off"
+            value={name}
+            onChange={(event) => setTyped(event.currentTarget.value)}
+          />
         </Field>
         <div className="cols-2">
           <Field label="Første dag">
@@ -139,8 +152,9 @@ function NewCalendar(p: PageProps) {
               value={start}
               onChange={(event) => {
                 const date = event.currentTarget.value
+                // The last day follows, so the number of doors stays.
+                if (date && doors) setEnd(addDays(date, doors - 1))
                 setStart(date)
-                if (date > end) setEnd(date)
               }}
             />
           </Field>
@@ -158,7 +172,6 @@ function NewCalendar(p: PageProps) {
           {doors > 0 && count(doors, 'luke', 'luker') + ', én per dag. '}
           Du blir testleder og første deltaker.
         </p>
-        <RevealField value={reveal} onChange={setReveal} />
         <ErrorNote>{error}</ErrorNote>
         <div className="row">
           <Button type="submit" busy={busy && 'Oppretter …'}>
@@ -181,7 +194,7 @@ export default function Home(p: PageProps) {
     run(async () => {
       const { id } = await post<{ id: string }>('tests/import-2025')
       await p.reload()
-      p.notify('2025-arkivet er importert.')
+      p.notify('2025-arkivet er hentet inn.')
       p.go(links.test(id))
     })
   const ended = p.tests.filter((test) => testStatus(test, p.today) === 'ended')
@@ -203,7 +216,7 @@ export default function Home(p: PageProps) {
     <div className="medium">
       <div className="page-head">
         <h1>Kalendere</h1>
-        {create}
+        {p.tests.length > 0 && create}
       </div>
       <ErrorNote>{error}</ErrorNote>
       {p.tests.length ? (
@@ -232,27 +245,37 @@ export default function Home(p: PageProps) {
             </section>
           )}
         </div>
+      ) : p.state.user?.role !== 'admin' ? (
+        <EmptyState
+          title="Du er ikke med i noen kalender ennå"
+          action={
+            <a className="button secondary" href={links.create}>
+              <Plus size={18} aria-hidden="true" />
+              Ny kalender
+            </a>
+          }
+        >
+          <p>Be testlederen legge deg til. Vil du styre en smaking selv, kan du lage en egen kalender.</p>
+        </EmptyState>
       ) : (
         <EmptyState
           title="Lag familiens første kalender"
           action={
             <>
               {create}
-              {p.state.user?.role === 'admin' && (
-                <Button
-                  variant="secondary"
-                  busy={busy && 'Importerer …'}
-                  onClick={() => void importArchive()}
-                >
-                  Importer 2025-arkivet
-                </Button>
-              )}
+              <Button
+                variant="secondary"
+                busy={busy && 'Henter inn …'}
+                onClick={() => void importArchive()}
+              >
+                Hent inn 2025-arkivet
+              </Button>
             </>
           }
         >
           <p>
-            En kalender er en julebrustest med én luke per dag. Bak hver luke ligger en brus som
-            bordet smaker og gir poeng.
+            En kalender har én luke per dag. Bak hver luke ligger en brus som bordet smaker og gir
+            poeng.
           </p>
           <ol className="steps">
             <li>
