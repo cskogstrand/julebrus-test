@@ -575,8 +575,9 @@ function Scoring({
   onDraft: (personId: string, draft: Draft | null) => void
   onShow: (person: Participant) => void
   onClose: () => void
-  // Saved, or sitting out: back to the door.
-  onDone: (message: string) => void
+  // Saved, or sitting out: back to the door. `changed` when it replaced something saved, which the row there
+  // may not show.
+  onDone: (message: string, changed: boolean) => void
 }) {
   const { test, me } = p
   const table = mineFirst(test, entry.id, me?.id)
@@ -634,7 +635,7 @@ function Scoring({
             onDraft(person.id, null)
             // New points of the viewer's own show at the top of the door.
             const what = locked ? 'Notatet ditt' : `Poengene ${mine ? 'dine' : 'til ' + person.name}`
-            onDone(mine && !existing ? '' : what + ' er lagret.')
+            onDone(mine && !existing ? '' : what + ' er lagret.', !!existing)
           }}
           onSkip={
             table[at]?.skipped || locked
@@ -648,7 +649,10 @@ function Scoring({
                   })
                   await p.reload()
                   onDraft(person.id, null)
-                  onDone(mine && !existing ? '' : `${mine ? 'Du' : person.name} står over denne brusen.`)
+                  onDone(
+                    mine && !existing ? '' : `${mine ? 'Du' : person.name} står over denne brusen.`,
+                    !!existing,
+                  )
                 }
           }
         />
@@ -943,6 +947,8 @@ export default function Day(p: TestPageProps) {
   const standings = ranking(test, p.canManage, today)
   // The soda whose sheet was just saved: the page returns to its result, not to the row.
   const [saved, setSaved] = useState<string | null>(null)
+  // What was just done for someone, for screen readers only: their row shows it, and a toast would cover the next one.
+  const [said, setSaid] = useState('')
   const page = useRef<HTMLDivElement>(null)
   // Unsaved sheets, by "entry/participant".
   const drafts = useRef(new Map<string, Draft>())
@@ -1002,8 +1008,9 @@ export default function Day(p: TestPageProps) {
     lastKey.current = openKey
   }, [openKey, saved])
 
-  function show(entry?: Entry, person?: Participant, savedId: string | null = null) {
+  function show(entry?: Entry, person?: Participant, savedId: string | null = null, done = '') {
     setSaved(savedId)
+    setSaid(done)
     p.go(
       links.day(test.id, date, entry && person && { entryId: entry.id, participantId: person.id }),
       true,
@@ -1030,11 +1037,20 @@ export default function Day(p: TestPageProps) {
       </div>
     )
 
+  // First in both the sheet and the door page, so React keeps the element: a region that arrives with its text is
+  // not read out.
+  const status = (
+    <p className="sr-only" role="status">
+      {said}
+    </p>
+  )
+
   if (open) {
     const { entry, person } = open
     const prefix = entry.id + '/'
     return (
       <div ref={page}>
+        {status}
         <Scoring
           p={p}
           door={door}
@@ -1054,9 +1070,9 @@ export default function Day(p: TestPageProps) {
               show()
             })
           }
-          onDone={(message) => {
-            if (message) p.notify(message)
-            show(undefined, undefined, entry.id)
+          onDone={(message, changed) => {
+            if (changed) p.notify(message)
+            show(undefined, undefined, entry.id, changed ? '' : message)
           }}
         />
       </div>
@@ -1075,6 +1091,7 @@ export default function Day(p: TestPageProps) {
 
   return (
     <div className="day" ref={page}>
+      {status}
       <a className="back-link" href={back.href}>
         <ArrowLeft size={18} aria-hidden="true" />
         {back.label}
