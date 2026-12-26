@@ -812,7 +812,6 @@ export default function Admin(p: PageProps) {
   const creating = useRequest()
   const exporting = useRequest()
   const importing = useRequest()
-  const archive = useRequest()
   const clearing = useRequest()
 
   // Database requests. A session that has expired or lost its admin role refreshes the state,
@@ -869,14 +868,14 @@ export default function Admin(p: PageProps) {
       link.click()
       link.remove()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      p.notify('JSON-eksporten er klar for nedlasting.')
+      p.notify('Filen er klar.')
     })
 
   const importData = () =>
     importing.run(async () => {
       if (!file) return
       setImported('')
-      if (file.size > maxFileSize) throw new Error('Velg en JSON-fil på maksimalt 32 MiB.')
+      if (file.size > maxFileSize) throw new Error('Filen er for stor. Den kan være på opptil 32 MB.')
       const response = await send('import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -887,14 +886,9 @@ export default function Admin(p: PageProps) {
       if (picker.current) picker.current.value = ''
       await p.reload()
       const message =
-        'Import fullført: ' +
-        (result.importedTests === 1 ? '1 ny kalender' : result.importedTests + ' nye kalendere') +
-        (result.skippedTests
-          ? '. ' +
-            (result.skippedTests === 1
-              ? '1 uendret kalender ble hoppet over.'
-              : result.skippedTests + ' uendrede kalendere ble hoppet over.')
-          : '.')
+        count(result.importedTests, 'kalender', 'kalendere') +
+        ' er hentet inn.' +
+        (result.skippedTests ? ` ${result.skippedTests} fantes fra før og ble hoppet over.` : '')
       setImported(message)
       p.notify(message)
     })
@@ -924,7 +918,7 @@ export default function Admin(p: PageProps) {
       // The app has no accounts now: the login page shows the first-time setup.
       await p.reload()
       p.go(links.login, true)
-      p.notify('Databasen er tømt. Sett opp den første administratorkontoen på nytt.')
+      p.notify('Alt er slettet. Lag den første administratorkontoen på nytt.')
     })
   }
 
@@ -1043,40 +1037,42 @@ export default function Admin(p: PageProps) {
 
       {tab === 'database' && (
         <section className="stack" aria-labelledby="admin-database">
-          <h2 id="admin-database">Data</h2>
+          <h2 id="admin-database" className="sr-only">
+            Data
+          </h2>
           <div className="card stack">
             <div className="setting-row">
               <div className="stack tight">
-                <h3>Eksporter</h3>
+                <h3>Last ned kalenderne</h3>
                 <p className="muted">
-                  Last ned alle kalendere med deltakere, bruser, bilder, poeng og logg. Filen
-                  inneholder brukernavn for å koble deltakere ved import. Passord og API-nøkler er
-                  utelatt.
+                  Filen har kalendere, deltakere med brukernavn, bruser, bilder og poeng. Den har ikke
+                  kontoer, passord, profilbilder, API-nøkler eller valglister.
                 </p>
               </div>
               <Button
                 variant="secondary"
-                busy={exporting.busy && 'Eksporterer …'}
+                busy={exporting.busy && 'Henter …'}
                 onClick={() => void exportData()}
               >
                 <Download size={18} aria-hidden="true" />
-                Last ned JSON
+                Last ned fil
               </Button>
             </div>
             <ErrorNote>{exporting.error}</ErrorNote>
           </div>
           <div className="card stack">
             <div className="stack tight">
-              <h3>Importer</h3>
+              <h3>Hent inn kalendere</h3>
               <p className="muted" id="admin-import-hint">
-                Velg en eksport fra Brusklubben på opptil 32 MiB. Deltakere kobles til kontoer med
-                samme brukernavn. De øvrige blir gjester. Identiske kalendere hoppes over.
+                Velg en fil som er lastet ned herfra, på opptil 32 MB. Deltakere uten konto med samme
+                brukernavn blir gjester. Uendrede kalendere hoppes over. Er en av dem endret her,
+                hentes ingenting inn.
               </p>
             </div>
             <div className="file-pick">
               <label className="button secondary file-button">
                 <Upload size={18} aria-hidden="true" />
-                Velg JSON-fil
+                Velg fil
                 <input
                   ref={picker}
                   className="sr-only"
@@ -1091,17 +1087,17 @@ export default function Admin(p: PageProps) {
                   }}
                 />
               </label>
-              <span className="muted">
-                {file ? file.name + ' · ' + fileSize(file.size) : 'Ingen fil valgt'}
-              </span>
-              <Button
-                variant="secondary"
-                disabled={!file}
-                busy={importing.busy && 'Importerer …'}
-                onClick={() => void importData()}
-              >
-                Importer fil
-              </Button>
+              {file && (
+                <>
+                  <span className="muted">{file.name + ' · ' + fileSize(file.size)}</span>
+                  <Button
+                    busy={importing.busy && 'Henter inn …'}
+                    onClick={() => void importData()}
+                  >
+                    Hent inn
+                  </Button>
+                </>
+              )}
             </div>
             <ErrorNote>{importing.error}</ErrorNote>
             {imported && (
@@ -1110,41 +1106,22 @@ export default function Admin(p: PageProps) {
                 {imported}
               </p>
             )}
-            <div className="row spread">
-              <p className="muted">Fjorårets test med 25 bruser og 100 vurderinger følger med appen.</p>
-              <Button
-                variant="secondary"
-                busy={archive.busy && 'Importerer …'}
-                onClick={() =>
-                  void archive.run(async () => {
-                    const { id } = await post<{ id: string }>('tests/import-2025')
-                    await p.reload()
-                    p.notify('2025-arkivet er importert.')
-                    p.go(links.test(id))
-                  })
-                }
-              >
-                Importer 2025-arkivet
-              </Button>
-            </div>
-            <ErrorNote>{archive.error}</ErrorNote>
           </div>
           <div className="card stack danger-zone">
             <div className="setting-row">
               <div className="stack tight">
                 <h3>
                   <TriangleAlert size={20} aria-hidden="true" />
-                  Tøm database
+                  Slett alt
                 </h3>
                 <p className="muted">
-                  Alle kalendere, poeng, brukerkontoer, API-nøkler og innlogginger slettes permanent,
-                  og brusvalgene går tilbake til standardlistene. Ta en eksport først hvis du vil
-                  beholde noe.
+                  Sletter alle kalendere, poeng, bruser, kontoer og API-nøkler for godt. Du kan laste
+                  ned kalenderne først, men ikke kontoene.
                 </p>
               </div>
               <Button variant="danger" onClick={() => setConfirming(true)}>
                 <Trash2 size={18} aria-hidden="true" />
-                Tøm database
+                Slett alt
               </Button>
             </div>
           </div>
@@ -1155,11 +1132,10 @@ export default function Admin(p: PageProps) {
         <EditUser key={editing.id} p={p} user={editing} onClose={() => setEditingId('')} />
       )}
       {confirming && (
-        <Dialog title="Tømme databasen?" onClose={closeConfirmation}>
+        <Dialog title="Slette alt?" onClose={closeConfirmation}>
           <p>
-            Alle kalendere, poeng, brukerkontoer, API-nøkler og innlogginger slettes permanent,
-            brusvalgene går tilbake til standardlistene, og du blir logget ut. Etterpå må appen
-            settes opp på nytt med serverens oppsettsnøkkel.
+            Alle kalendere, poeng, bruser, valglister, kontoer og API-nøkler slettes for godt, og du
+            blir logget ut. Etterpå må appen settes opp på nytt med serverens oppsettsnøkkel.
           </p>
           <form className="stack" onSubmit={clear}>
             <Field
@@ -1187,8 +1163,8 @@ export default function Admin(p: PageProps) {
               <Button variant="secondary" disabled={clearing.busy} onClick={closeConfirmation}>
                 Avbryt
               </Button>
-              <Button type="submit" variant="danger" busy={clearing.busy && 'Tømmer …'}>
-                Tøm databasen
+              <Button type="submit" variant="danger" busy={clearing.busy && 'Sletter …'}>
+                Slett alt
               </Button>
             </div>
           </form>
