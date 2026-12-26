@@ -642,6 +642,17 @@ kbd {
   font-size: var(--t-13);
   font-weight: 700;
 }
+/* On Konto the card's heading already says it. */
+.card > .menu-group {
+  padding: 0;
+}
+.card > .menu-group legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .menu-group .segmented {
   display: flex;
   justify-self: stretch;

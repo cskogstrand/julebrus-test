@@ -373,8 +373,8 @@ function TestSettings({ p }: { p: TestPageProps }) {
           </a>
         </div>
         <div className="field">
-          <span className="field-label">Bilde i toppen</span>
-          <p className="field-hint">Vises til høyre i toppen av kalenderen og glir over i fargen.</p>
+          <span className="field-label">Bilde på kalenderkortet</span>
+          <p className="field-hint">Vises på kortet i listen over kalendere.</p>
           <div className="row">
             {picture && <img className="setup-photo" src={picture} alt="" />}
             <input
