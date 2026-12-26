@@ -44,7 +44,9 @@ to red on every phone when the last person has scored. That turn is the memorabl
 - "Gi poeng" opens my sheet for that soda.
 - The list holds the other sodas left, in the order of `unscored`: oldest first, today's last. The card's soda is not repeated.
 - Row: `DoorTab`, small figure, name, and who is missing. At least 44 px high; the whole row is the link.
-- Who is missing: "Ingen har smakt" with no scores at all, else "Mangler Kari", "Mangler Kari og Ola",
+- The heading tells mine from the others': "6 bruser igjen", with "Du mangler 5 av dem" under it when others are missing
+  more. When I am done it says "Du er ferdig", with "5 bruser venter på andre" under it.
+- Who is missing: "Ingen har smakt" with no scores at all, else "Mangler deg", "Mangler Kari og Ola",
   "Mangler Kari, Ola og 2 til". Today's row says "I dag". A bonus soda says "Bonusbrus" before the rest.
 - At most five rows, then a quiet "Vis alle 12" that opens the rest in place. If today's soda falls outside the five, it
   takes the fifth row (assumed), since the plan promises it right under the card.
@@ -55,7 +57,7 @@ to red on every phone when the last person has scored. That turn is the memorabl
 | State | Card | List |
 | --- | --- | --- |
 | Behind, I am missing some | My oldest, "Gi poeng" | The others |
-| Behind, I am done | Today's card as it is now, under "3 bruser igjen" | Every soda left except today's, with names |
+| Behind, I am done | Today's card as it is now, under "Du er ferdig" and "3 bruser venter på andre" | Every soda left except today's, with names |
 | Behind, no soda today, I am done | "Ingen brus i dag" as now | The same |
 | Not behind | Today's card as it is now, no count, no list | – |
 | Test leader who is not at the table | Today's card with "Gi poeng for Bestemor": guests first, then those with an account | A row opens the door, where they can score |
@@ -98,7 +100,7 @@ after the last of them, and "Neste" is the leader's own next soda. A leader who 
   Under it "Neste: 22 Fjellbrus" as the red button when I am missing one, the same list as above, and "Se alle
   resultatene" as the secondary. Shared lead: "Tindebrus og Nordlys leder".
 - Sodas left and no standings yet: no podium. The card and the list as when behind.
-- The test leader also gets "Avslutt kalenderen", quiet and last, with a dialog that says how many sodas are affected and
+- The test leader also gets "Avslutt kalenderen", secondary and last, with a dialog that says how many sodas are affected and
   that everyone missing will sit them out.
 - `finished` with standings: "Vinneren er kåret", as now. `finished` without any: no winner is named.
 - The podium has three steps. Anyone else sharing the last place is named under it: "Delt 3. plass med Nordlys".

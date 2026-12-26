@@ -1,4 +1,5 @@
 import type { Entry, Participant, TasteTest } from '../../shared/types.ts'
+import { count } from '../format.ts'
 import { links, missing, myUnscored, nextUnscored, scoresFor, unscored } from '../model.ts'
 
 // What the calendar and a door say about the sodas still left to score.
@@ -20,8 +21,23 @@ export function names(people: Pick<Participant, 'name'>[]) {
   return listed.format(all.length > 3 ? [...all.slice(0, 2), all.length - 2 + ' til'] : all)
 }
 
-export const whoIsMissing = (test: TasteTest, row: Left) =>
-  scoresFor(test, row.entry.id).length ? 'Mangler ' + names(row.missing) : 'Ingen har smakt'
+// The viewer comes first, as "deg".
+export function whoIsMissing({ test, me }: Pick<Viewer, 'test' | 'me'>, row: Left) {
+  if (!scoresFor(test, row.entry.id).length) return 'Ingen har smakt'
+  const others = row.missing.filter((person) => person.id !== me?.id)
+  return 'Mangler ' + names(others.length < row.missing.length ? [{ name: 'deg' }, ...others] : others)
+}
+
+// The heading over the sodas left, which tells what the viewer is missing from what only the others are.
+export function leftHeading({ test, today, me }: Viewer, left: Left[]) {
+  const sodas = count(left.length, 'brus', 'bruser')
+  const mine = myUnscored(test, me, today).length
+  if (me && !mine) return { title: 'Du er ferdig', note: sodas + ' venter på andre' }
+  return {
+    title: sodas + ' igjen',
+    note: me && mine < left.length ? `Du mangler ${mine} av dem` : undefined,
+  }
+}
 
 // Who a leader scores for next: guests first, since people with an account have their own phone.
 export const firstMissing = (people: Participant[]) =>

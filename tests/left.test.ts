@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { TasteTest } from '../shared/types.ts'
-import { catchUp, firstRows, names, nextFor, through, whoIsMissing } from '../src/pages/left.ts'
+import { catchUp, firstRows, leftHeading, names, nextFor, through, whoIsMissing } from '../src/pages/left.ts'
 
 const people = [
   { id: 'kari', name: 'Kari', userId: 'u1' },
@@ -48,11 +48,12 @@ test('the card holds the oldest soda the viewer is missing, the list the others'
   const kari = catchUp(viewer(t, 'kari'))
   assert.equal(kari?.card?.entry.id, '8')
   assert.deepEqual(ids(kari?.rest), ['9', '10'])
-  assert.equal(whoIsMissing(t, kari!.card!), 'Mangler Kari')
+  assert.equal(whoIsMissing(viewer(t, 'kari'), kari!.card!), 'Mangler deg')
+  assert.equal(whoIsMissing(viewer(t, 'ola'), kari!.card!), 'Mangler Kari')
   const ola = catchUp(viewer(t, 'ola'))
   assert.equal(ola?.card?.entry.id, '9')
   assert.deepEqual(ids(ola?.rest), ['8', '10'])
-  assert.equal(whoIsMissing(t, ola!.card!), 'Ingen har smakt')
+  assert.equal(whoIsMissing(viewer(t, 'ola'), ola!.card!), 'Ingen har smakt')
 })
 
 test('without an older soda of their own the viewer keeps today’s card', () => {
@@ -87,4 +88,13 @@ test('the way on shows once the viewer is through with the soda', () => {
   assert.equal(through(viewer(t, 'ola'), first), false)
   assert.equal(through(viewer(t, undefined, true), first), false, 'the guest is still missing')
   assert.equal(through(viewer(t, undefined, true), second), true, 'the rest have their own phones')
+})
+
+test('the heading tells what the viewer is missing from what the others are', () => {
+  const t = table([entry(8), entry(9)], ['8/kari', '9/kari', '8/ola'])
+  const heading = (...who: [string?, boolean?]) => leftHeading(viewer(t, ...who), catchUp(viewer(t, ...who))!.left)
+  assert.deepEqual(heading('kari'), { title: 'Du er ferdig', note: '2 bruser venter på andre' })
+  assert.deepEqual(heading('ola'), { title: '2 bruser igjen', note: 'Du mangler 1 av dem' })
+  assert.deepEqual(heading('gjest'), { title: '2 bruser igjen', note: undefined })
+  assert.deepEqual(heading(undefined, true), { title: '2 bruser igjen', note: undefined })
 })

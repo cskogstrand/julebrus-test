@@ -29,7 +29,7 @@ export function LeftList({ v, rows }: { v: Viewer; rows: Left[] }) {
                   </b>
                   <small>
                     {entry.bonus && 'Bonusbrus · '}
-                    {entry.date === today ? 'I dag' : whoIsMissing(test, row)}
+                    {entry.date === today ? 'I dag' : whoIsMissing(v, row)}
                   </small>
                 </span>
                 <ChevronRight size={16} aria-hidden="true" />

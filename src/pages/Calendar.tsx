@@ -32,7 +32,7 @@ import {
 } from '../ui'
 import { LeftList } from './CatchUp'
 import { Finale, FinishCalendar } from './Finale'
-import { catchUp, firstMissing, sheetLink, whoIsMissing } from './left'
+import { catchUp, firstMissing, leftHeading, sheetLink, whoIsMissing } from './left'
 import { EditSoda } from './product-form'
 import './calendar.css'
 
@@ -385,9 +385,13 @@ export default function Calendar(p: TestPageProps) {
   function catchUpPanel({ left, card, rest }: NonNullable<typeof behind>) {
     const entry = card?.entry
     const index = list.findIndex((day) => day.date === entry?.date)
+    const { title, note } = leftHeading(p, left)
     return (
       <>
-        <h2 id="today-title">{count(left.length, 'brus', 'bruser')} igjen</h2>
+        <div>
+          <h2 id="today-title">{title}</h2>
+          {note && <p className="muted">{note}</p>}
+        </div>
         {entry ? (
           <>
             <div className="today-head">
@@ -405,7 +409,7 @@ export default function Calendar(p: TestPageProps) {
                 </p>
                 <p className="muted small">
                   {entry.bonus && 'Bonusbrus · '}
-                  {whoIsMissing(test, card)}
+                  {whoIsMissing(p, card)}
                 </p>
               </div>
             </div>
