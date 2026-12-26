@@ -90,8 +90,8 @@ with the soda, not only right after a save, so a phone that slept shows the same
 | I am done, others are not | "Du mangler ingen bruser", also true for someone sitting out | "Se stillingen", secondary |
 | Nobody is missing anything | "Alle brusene så langt er smakt", after the last day "Alle bruser er smakt" | "Se stillingen", primary |
 
-Leader with one phone for the table: "Lagre og neste" goes through the guests on this soda first. The result field comes
-after the last of them, and "Neste" is the leader's own next soda. A leader who is not at the table gets the next soda in
+Leader with one phone for the table: "Lagre" returns to the door, and the guests are scored from "Rundt bordet" there or
+under the open sheet. "Neste" is the leader's own next soda. A leader who is not at the table gets the next soda in
 `unscored` instead, with `{ entryId }` alone, which opens the sheet for the first person missing. (assumed)
 
 ## After the last day

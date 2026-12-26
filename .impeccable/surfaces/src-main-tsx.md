@@ -31,8 +31,8 @@ pills for every control, one rounded family (M PLUS Rounded 1c) at heavy display
 plates, a ribbon colour per soda taken from the soda's own colour, round rank medals. Dark theme: plum-ink ground with
 deepened pastels and the same ribbons.
 
-STORY: The visitor sees which door is today's, taps it, scores four criteria in four taps and saves; the leader passes
-the phone to the next guest without leaving the sheet. Everyone trusts that future doors stay closed, and that
+STORY: The visitor sees which door is today's, taps it, scores four criteria in four taps and saves; the leader picks
+a guest under "Rundt bordet" to score for them. Everyone trusts that future doors stay closed, and that
 nobody's points show until the whole table is done. Afterwards they read who is winning without hunting for it.
 
 FIRST VIEWPORT: Neutral global bar (brand, the calendar's name, Kalendere, Alle bruser, search, account). Below it the pink band
@@ -42,8 +42,8 @@ today's soda with the primary action "Gi poeng" and who has scored, then the top
 `src-pages-calendar-tsx.md`). On phones: the panel first with
 "Gi poeng", then a three-column door grid (four from 480px), tabs as a bottom bar.
 
-Signature interaction: opening today's door goes straight to the score sheet for the right person; for a leader, saving
-advances to the next guest still missing ("Lagre og neste"); everyone else goes on with "Neste" to their own next soda. Motion grammar: state changes only, 150–250ms ease-out; one small settle when a door
+Signature interaction: opening today's door goes straight to the score sheet for the right person; "Lagre"
+always returns to the door, for the leader too, and "Neste" goes on to the viewer's own next soda. Motion grammar: state changes only, 150–250ms ease-out; one small settle when a door
 opens or takes focus.
 
 FORM: dealt challenger "character goods catalog page" (not from the grounded list), chosen by the owner over the assigned

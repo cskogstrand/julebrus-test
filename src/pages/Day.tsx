@@ -3,7 +3,6 @@ import type { FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   ChevronDown,
   ChevronRight,
   Droplets,
@@ -159,8 +158,6 @@ function Sheet({
   done,
   last,
   final,
-  next,
-  notice,
   draft,
   onDraft,
   onClose,
@@ -178,10 +175,6 @@ function Sheet({
   last: boolean
   // Sitting out would finish the soda, and the viewer could not undo it themselves.
   final: boolean
-  // The guest to pass the phone on to, when the viewer may score for them.
-  next?: Participant
-  // What was just done for the person before, when the phone was passed on.
-  notice?: string
   draft?: Draft
   // Called with every change, and with null when the changes are dropped.
   onDraft: (draft: Draft | null) => void
@@ -201,7 +194,6 @@ function Sheet({
   // What the server said when someone else had saved this score in the meantime.
   const [conflict, setConflict] = useState('')
   const { busy, error, run } = useRequest()
-  const [shownAt] = useState(() => performance.now())
   const id = useId()
   const mine = person.id === p.me?.id
 
@@ -285,7 +277,7 @@ function Sheet({
       }}
     >
       <div className="sheet-head">
-        <h2 className="sheet-title" tabIndex={-1} aria-describedby={notice ? id + 'notice' : undefined}>
+        <h2 className="sheet-title" tabIndex={-1}>
           <Avatar name={person.name} userId={person.userId} />
           {locked ? 'Notatet ditt' : mine ? 'Dine poeng' : `Poengene til ${person.name}`}
         </h2>
@@ -299,12 +291,6 @@ function Sheet({
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      {notice && (
-        <p className="sheet-notice" id={id + 'notice'}>
-          <Check size={16} strokeWidth={3} aria-hidden="true" />
-          {notice}
-        </p>
-      )}
       {locked ? (
         <div className="stack">
           <p className="muted small">
@@ -448,14 +434,7 @@ function Sheet({
               disabled={!locked && left > 0}
               aria-describedby={locked ? undefined : id + 'left'}
             >
-              {next ? (
-                <>
-                  <Avatar name={next.name} userId={next.userId} />
-                  <span>Lagre og neste: {next.name}</span>
-                </>
-              ) : (
-                'Lagre'
-              )}
+              Lagre
             </Button>
           </Fragment>
         )}
@@ -464,9 +443,7 @@ function Sheet({
         <Button
           variant="quiet"
           disabled={busy}
-          onClick={(event) => {
-            // The next guest's sheet has this button in the same place: a double tap must not seat them out too.
-            if (event.timeStamp - shownAt < 500) return
+          onClick={() => {
             if (existing || edited || final) setLeaving(true)
             else request(() => onSkip(state.previous))
           }}
@@ -584,7 +561,6 @@ function Scoring({
   door,
   entry,
   person,
-  notice,
   draftOf,
   onDraft,
   onShow,
@@ -595,29 +571,18 @@ function Scoring({
   door: Door
   entry: Entry
   person: Participant
-  notice: string
   draftOf: (personId: string) => Draft | undefined
   onDraft: (personId: string, draft: Draft | null) => void
   onShow: (person: Participant) => void
   onClose: () => void
-  // Saved, or sitting out: on to the next guest, or back to the door.
-  onDone: (message: string, next?: Participant) => void
+  // Saved, or sitting out: back to the door.
+  onDone: (message: string) => void
 }) {
   const { test, me } = p
   const table = mineFirst(test, entry.id, me?.id)
   const at = table.findIndex((row) => row.participant.id === person.id)
-  // A score from before smell existed still needs Lukt, so the leader can add it table-wide.
-  const done = (score?: Score) => score?.smell != null
   const existing = table[at]?.score
   const mine = person.id === me?.id
-  // Pass the phone on to the next guest still waiting, wrapping round. People with an account have their own
-  // phone. Someone who comes back to change a saved score is not on a round.
-  const next =
-    p.canManage && !done(existing)
-      ? [...table.slice(at + 1), ...table.slice(0, at)].find(
-          (row) => !row.participant.userId && !done(row.score) && !row.skipped,
-        )?.participant
-      : undefined
   const waiting = missing(test, entry.id)
   const locked = !!existing && !p.canManage && !waiting.length
   const last = waiting.every((other) => other.id === person.id)
@@ -661,8 +626,6 @@ function Scoring({
             last &&
             test.scores.some((s) => s.entryId === entry.id && s.participantId !== person.id)
           }
-          next={next}
-          notice={notice}
           draft={draftOf(person.id)}
           onDraft={(draft) => onDraft(person.id, draft)}
           onClose={onClose}
@@ -671,7 +634,7 @@ function Scoring({
             onDraft(person.id, null)
             // New points of the viewer's own show at the top of the door.
             const what = locked ? 'Notatet ditt' : `Poengene ${mine ? 'dine' : 'til ' + person.name}`
-            onDone(mine && !existing && !next ? '' : what + ' er lagret.', next)
+            onDone(mine && !existing ? '' : what + ' er lagret.')
           }}
           onSkip={
             table[at]?.skipped || locked
@@ -685,10 +648,7 @@ function Scoring({
                   })
                   await p.reload()
                   onDraft(person.id, null)
-                  onDone(
-                    mine && !existing && !next ? '' : `${mine ? 'Du' : person.name} står over denne brusen.`,
-                    next,
-                  )
+                  onDone(mine && !existing ? '' : `${mine ? 'Du' : person.name} står over denne brusen.`)
                 }
           }
         />
@@ -983,8 +943,6 @@ export default function Day(p: TestPageProps) {
   const standings = ranking(test, p.canManage, today)
   // The soda whose sheet was just saved: the page returns to its result, not to the row.
   const [saved, setSaved] = useState<string | null>(null)
-  // What was done on the sheet before this one, when the phone was passed on.
-  const [notice, setNotice] = useState('')
   const page = useRef<HTMLDivElement>(null)
   // Unsaved sheets, by "entry/participant".
   const drafts = useRef(new Map<string, Draft>())
@@ -1044,9 +1002,8 @@ export default function Day(p: TestPageProps) {
     lastKey.current = openKey
   }, [openKey, saved])
 
-  function show(entry?: Entry, person?: Participant, savedId: string | null = null, done = '') {
+  function show(entry?: Entry, person?: Participant, savedId: string | null = null) {
     setSaved(savedId)
-    setNotice(done)
     p.go(
       links.day(test.id, date, entry && person && { entryId: entry.id, participantId: person.id }),
       true,
@@ -1083,7 +1040,6 @@ export default function Day(p: TestPageProps) {
           door={door}
           entry={entry}
           person={person}
-          notice={notice}
           draftOf={(personId) => drafts.current.get(prefix + personId)}
           onDraft={(personId, draft) => {
             if (draft) drafts.current.set(prefix + personId, draft)
@@ -1098,10 +1054,9 @@ export default function Day(p: TestPageProps) {
               show()
             })
           }
-          onDone={(message, next) => {
-            // The next sheet says it at the top; a floating message would cover its buttons.
-            if (message && !next) p.notify(message)
-            show(entry, next, entry.id, next && message)
+          onDone={(message) => {
+            if (message) p.notify(message)
+            show(undefined, undefined, entry.id)
           }}
         />
       </div>

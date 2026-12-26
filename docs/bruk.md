@@ -75,7 +75,7 @@ Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** leg
 - **Jeg smaker ikke denne** gjør at du står over brusen. Du kan velge det så lenge du kan endre poengene dine. Har du lagret poeng, spør appen først, for de blir slettet. **Angre** tar deg med igjen, helt til alle er ferdige med brusen. Etterpå må testlederen eller en administrator gjøre det. Er du den siste som mangler, spør appen først.
 - **Neste** går rett til neste brus du mangler. Knappen blir rød når alle er ferdige med brusen dere smaker.
 
-Testlederen kan gi poeng for alle. **Lagre og neste** går til neste gjest som mangler, så én mobil kan sendes rundt. Deltakere med konto er ikke med i runden, siden de har egen mobil. Øverst på neste ark står det hvem som nettopp fikk poeng eller står over.
+Testlederen kan gi poeng for alle. Trykk **Gi poeng** ved navnet under **Rundt bordet** i luken, eller på navnet i listen under et åpent ark. **Lagre** går alltid tilbake til luken.
 
 Har noen andre lagret poeng for samme person mens arket var åpent, sier appen fra og viser det som er lagret. Du velger selv om du vil beholde det eller lagre det du har ført.
 

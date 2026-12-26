@@ -256,19 +256,6 @@
   gap: 8px;
   font-size: var(--t-18);
 }
-.sheet-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--r-control);
-  background: var(--mint);
-  font-size: var(--t-14);
-  font-weight: 700;
-}
-.sheet-notice svg {
-  flex: none;
-}
 .sheet-head .icon-button {
   margin: -4px -8px -4px 0;
 }
@@ -404,12 +391,6 @@
 }
 .sheet-actions:last-child {
   border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
-}
-.sheet .button > .avatar {
-  width: 24px;
-  height: 24px;
-  margin-left: -8px;
-  font-size: var(--t-12);
 }
 .table-now {
   display: grid;

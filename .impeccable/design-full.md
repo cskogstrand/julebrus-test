@@ -506,7 +506,7 @@ Fire kriterier: lukt, smak, konsistens og julescore. Hvert er en 44 px høy linj
 
 Under kriteriene ligger «Legg til notat», som åpner en dialog med «Hva likte du?» og «Hva trakk ned?». Nederst ligger en festet lagrelinje over bunnlinjen, flat i `surface`. Teksten over knappen sier hvor mange poeng som mangler, og at poengene kan endres til alle er ferdige. Under linjen står en stille knapp for å stå over, til personen har begynt å gi poeng.
 
-- **Testlederen:** «Lagre og neste: <navn>» vises bare når neste som mangler, er en gjest. Under arket står «Rundt bordet» som en liste, der et trykk bytter person. Poeng som ikke er lagret, står som «ikke lagret».
+- **Testlederen:** knappen heter «Lagre» som for alle andre, og går tilbake til luken. Under arket står «Rundt bordet» som en liste, der et trykk bytter person. Poeng som ikke er lagret, står som «ikke lagret».
 - **Låst:** når alle er ferdige, viser arket bare notatet for deltakeren.
 - **Endret i mellomtiden:** lagrelinjen viser feilen, poengene som er lagret, og to valg: «Behold de lagrede» som primær og «Lagre det jeg har ført» som sekundær.
 

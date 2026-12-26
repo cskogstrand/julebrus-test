@@ -29,7 +29,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 - **Julekalender-formen.** Én luke om dagen. Kommende bruser er hemmelige for deltakerne, og testlederen bestemmer om de kan tjuvtitte.
 - **Bruser over flere år.** En konto samler egne poeng på tvers av kalendere, og Alle bruser sammenligner merker og bruser år for år.
 - **Lokal i Home Assistant.** Ingen sky. Alt ligger i én SQLite-database i appen og blir med i Home Assistant-sikkerhetskopien. Dagens brus, stillingen og hele kalenderen kan vises på dashbordet.
-- **Ett bord, én telefon.** Testlederen kan gi poeng for alle og går med «Lagre og neste» rett til neste gjest. De som har konto, bruker egen mobil.
+- **Ett bord, én telefon.** Testlederen kan gi poeng for alle og velger hvem under «Rundt bordet». De som har konto, bruker egen mobil.
 
 ## Operating Context
 
