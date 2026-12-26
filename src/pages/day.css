@@ -156,6 +156,10 @@
     justify-self: start;
     margin-left: 40px;
   }
+  .who-line:not(:has(.who-act)) > :is(.who-avg, .who-wait) {
+    grid-column-end: 4;
+    justify-self: end;
+  }
 }
 @media (max-width: 479.98px) {
   .who-line:has(.who-act) > .who-avg {

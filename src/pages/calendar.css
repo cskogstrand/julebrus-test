@@ -635,7 +635,7 @@ a.door.today:hover {
     font-size: var(--t-44);
   }
   .door-top {
-    gap: 6px;
+    gap: 4px;
     min-height: 26px;
   }
   .door-top .door-tab {
@@ -648,9 +648,14 @@ a.door.today:hover {
     display: inline;
   }
   .door-state {
+    flex: none;
     min-width: 22px;
     height: 22px;
-    padding: 0 7px;
+    padding: 0 5px;
+  }
+  /* The door's date needs the room more. */
+  .door-state:not(.all) svg {
+    display: none;
   }
   .opened .door-mid {
     gap: 8px;
