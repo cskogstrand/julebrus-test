@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Check, DoorClosed, DoorOpen, Plus } from 'lucide-react'
+import { ArrowLeft, Check, DoorClosed, DoorOpen, Hourglass, Plus } from 'lucide-react'
 import type { TasteTest } from '../../shared/types'
 import { photoUrl } from '../../shared/photo'
 import { post } from '../api'
@@ -11,11 +11,13 @@ import {
   doorCount,
   finished,
   links,
+  myUnscored,
   pastel,
   progress,
   ranking,
   statusLabel,
   testStatus,
+  viewerParticipant,
 } from '../model'
 import type { PageProps } from '../model'
 import {
@@ -37,6 +39,9 @@ export const statusChip = {
   running: { className: 'chip ok', icon: DoorOpen },
   ended: { className: 'chip', icon: Check },
 }
+// Past its last day with sodas still left to score: not over yet.
+const unfinished = (test: TasteTest, today: string) =>
+  testStatus(test, today) === 'ended' && !finished(test, today)
 
 function CalendarCard({
   test,
@@ -50,7 +55,10 @@ function CalendarCard({
   heading?: 'h2' | 'h3'
 }) {
   const status = testStatus(test, p.today)
-  const chip = statusChip[status]
+  const chip = unfinished(test, p.today)
+    ? { className: 'chip waiting', icon: Hourglass, label: 'Mangler poeng' }
+    : { ...statusChip[status], label: statusLabel[status] }
+  const mine = myUnscored(test, viewerParticipant(test, p.state.user), p.today).length
   const { opened, total } = progress(test, p.today)
   const top = ranking(test, canManage(test, p.state.user), p.today)[0]
   const lead = top && test.entries.find((entry) => entry.id === top.entryId)
@@ -66,7 +74,7 @@ function CalendarCard({
           </Heading>
           <span className={chip.className}>
             <chip.icon size={14} aria-hidden="true" />
-            {statusLabel[status]}
+            {chip.label}
           </span>
         </div>
         <p className="muted">{periodLabel(test, true)}</p>
@@ -74,6 +82,11 @@ function CalendarCard({
           {count(test.participants.length, 'deltaker', 'deltakere')} · {opened} av {total} luker
           åpnet
         </p>
+        {mine > 0 && (
+          <p>
+            <b>Du mangler {count(mine, 'brus', 'bruser')}</b>
+          </p>
+        )}
       </div>
       <div className="cell calendar-lead" data-pastel={pastel(index)}>
         {lead ? (
@@ -197,14 +210,13 @@ export default function Home(p: PageProps) {
       p.notify('Kalenderen fra 2025 er hentet inn.')
       p.go(links.test(id))
     })
-  const ended = p.tests.filter((test) => testStatus(test, p.today) === 'ended')
-  // The running calendar first, then the planned ones.
+  const ended = p.tests.filter((test) => finished(test, p.today))
+  // The running calendar first, then those past their last day with sodas left, then the planned ones.
+  const order = (test: TasteTest) =>
+    ['running', 'ended', 'planned'].indexOf(testStatus(test, p.today))
   const current = p.tests
     .filter((test) => !ended.includes(test))
-    .sort(
-      (a, b) =>
-        Number(testStatus(b, p.today) === 'running') - Number(testStatus(a, p.today) === 'running'),
-    )
+    .sort((a, b) => order(a) - order(b))
   const create = (
     <a className="button" href={links.create}>
       <Plus size={18} aria-hidden="true" />
