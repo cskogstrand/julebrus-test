@@ -429,7 +429,7 @@ export default function Calendar(p: TestPageProps) {
         <div className="empty">
           <Bottle entry={{ color: '' }} size="l" />
           <h2 id="today-title">Kalenderen er avsluttet</h2>
-          <p className="empty-text">Ingen av brusene fikk poeng, så det ble ingen vinner.</p>
+          <p className="empty-text">Ingen bruser fikk poeng, så det ble ingen vinner.</p>
         </div>
       )
 
@@ -667,7 +667,7 @@ export default function Calendar(p: TestPageProps) {
               })}
             </ol>
             <a className="link" href={links.results(test.id)}>
-              Alle resultater
+              Se alle resultatene
             </a>
           </>
         ) : (

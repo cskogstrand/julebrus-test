@@ -15,7 +15,7 @@ import {
 } from '../model'
 import type { TestPageProps } from '../model'
 import { Avatar, Bottle, DoorTab, RankMedal, Sealed, SodaTitle } from '../ui'
-import { Crit, Missing, Soda, SortHeads, SortSelect, columns, sorted, tasted } from './Results'
+import { Crit, Missing, Soda, SortHeads, SortSelect, columns as resultColumns, sorted, tasted } from './Results'
 import type { ResultSort } from './Results'
 import './people.css'
 
@@ -40,6 +40,10 @@ function statsFor(test: TasteTest, entries: Entry[], person: Participant, meId?:
   }
 }
 
+// One person's own points and places, where the results have the table's.
+const ownLabels: Partial<Record<string, string>> = { rank: 'Egen plass', average: 'Poeng' }
+const columns = resultColumns.map((column) => ({ ...column, label: ownLabels[column.key] ?? column.label }))
+
 type Stats = ReturnType<typeof statsFor>
 
 function PersonStats({ test, stats, done }: { test: TasteTest; stats: Stats; done: number }) {
@@ -55,11 +59,11 @@ function PersonStats({ test, stats, done }: { test: TasteTest; stats: Stats; don
             </span>
           </dd>
         ) : (
-          <dd>Ingen luker åpnet</dd>
+          <dd>Ingen luker er åpnet</dd>
         )}
       </div>
       <div>
-        <dt>Snitt gitt</dt>
+        <dt>Snitt</dt>
         <dd>{stats.average == null ? <Missing /> : points(stats.average)}</dd>
       </div>
       <div>
@@ -139,23 +143,23 @@ function AcrossCalendars({ p, person }: { p: TestPageProps; person: Participant 
   const mean = average(all)
   return (
     <section className="stack tight" aria-labelledby="ppl-across">
-      <h3 id="ppl-across">På tvers av kalendere</h3>
+      <h3 id="ppl-across">I alle kalendere</h3>
       <p className="muted">
-        {count(all.length, 'vurdering', 'vurderinger')} i{' '}
+        Har gitt poeng til {count(all.length, 'brus', 'bruser')} i{' '}
         {count(rows.length, 'kalender', 'kalendere')}
         {mean != null && <>, med {points(mean)} i snitt</>}.
       </p>
       <div className="table-wrap">
         <table className="table compact">
-          <caption className="sr-only">Vurderinger fra {person.name} per kalender</caption>
+          <caption className="sr-only">Poengene {person.name} har gitt, per kalender</caption>
           <thead>
             <tr>
               <th scope="col">Kalender</th>
               <th scope="col" className="num">
-                Vurderinger
+                Bruser
               </th>
               <th scope="col" className="num">
-                Snitt gitt
+                Snitt
               </th>
             </tr>
           </thead>
@@ -302,7 +306,7 @@ function Sheet({
         <AcrossCalendars p={p} person={person} />
       ) : (
         <p className="muted small">
-          {person.name} er gjest, så poengene gjelder bare denne kalenderen.
+          {person.name} er gjest. Poengene gjelder bare denne kalenderen.
         </p>
       )}
     </section>

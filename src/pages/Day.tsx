@@ -415,7 +415,7 @@ function Sheet({
                 {left === criteria.length
                   ? 'Gi poeng på alle for å lagre.'
                   : left > 0
-                    ? `Mangler poeng på ${left === 1 ? 'én' : left}.`
+                    ? `Gi poeng på ${left === 1 ? 'én' : left} til for å lagre.`
                     : last
                       ? 'Du er sist, så poengene låses når du lagrer.'
                       : 'Du kan endre poengene til alle er ferdige.'}
@@ -502,7 +502,7 @@ function QuickFacts({ p, entry }: { p: TestPageProps; entry: Entry }) {
       p.notify(
         saved[0].toUpperCase() +
           saved.slice(1) +
-          (merged ? ` er lagret. Brusen bruker nå ${merged}, som fantes fra før.` : ' er lagret.'),
+          (merged ? ` er lagret. Brusen er slått sammen med ${merged}, som fantes fra før.` : ' er lagret.'),
       )
     })
   return (
@@ -713,7 +713,7 @@ function Soda({
   const left = unscored(test, today).length
   const next = carrier ? nextFor(p, entry) : undefined
   const allTasted =
-    testStatus(test, today) === 'ended' ? 'Alle bruser er smakt' : 'Alle åpnede bruser er smakt'
+    testStatus(test, today) === 'ended' ? 'Alle bruser er smakt' : 'Alle brusene så langt er smakt'
   const skipping = useRequest()
   // Sitting out is chosen on the score sheet; here it can be undone.
   const rejoin = (person: Participant) =>
@@ -898,7 +898,7 @@ function Soda({
         <ErrorNote>{skipping.error}</ErrorNote>
         {mayScore && !me && !p.canManage && table.length > 0 && (
           <p className="muted small">
-            Du er ikke deltaker i denne kalenderen. Be testlederen legge deg til, så kan du gi poeng.
+            Du er ikke med i denne kalenderen. Be testlederen legge deg til.
           </p>
         )}
       </div>
@@ -988,10 +988,10 @@ export default function Day(p: TestPageProps) {
           <Bottle entry={{ color: '' }} size="l" />
           <h1>Fant ikke luken</h1>
           <p className="empty-text">
-            Datoen ligger utenfor kalenderen. Velg en luke fra kalenderen i stedet.
+            Kalenderen har ingen luke på denne datoen.
           </p>
           <a className="button" href={links.test(test.id)}>
-            Til kalenderen
+            Se lukene
           </a>
         </div>
       </div>
@@ -1054,7 +1054,7 @@ export default function Day(p: TestPageProps) {
             Luken åpner {longDate(date)}.{' '}
             {p.canManage && test.reveal === 'hidden'
               ? 'Deltakerne ser ikke hva som ligger bak den før da.'
-              : 'Da gir bordet poeng.'}
+              : 'Da kan dere gi poeng.'}
           </span>
         </p>
       )}
@@ -1126,7 +1126,7 @@ export default function Day(p: TestPageProps) {
                 ? 'Luken er lukket til dagen kommer, men du kan tjuvtitte hvis du ikke klarer å vente.'
                 : 'Hva som ligger bak luke ' +
                   door.door +
-                  ', er hemmelig til dagen kommer. Da kan bordet smake og gi poeng.'}
+                  ', er hemmelig til dagen kommer. Da kan dere smake og gi poeng.'}
             </p>
             {peekable && (
               <Button

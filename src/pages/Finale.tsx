@@ -101,8 +101,8 @@ export function FinishCalendar({ p, left }: { p: TestPageProps; left: number }) 
         <Dialog title="Avslutte kalenderen?" onClose={() => setAsking(false)}>
           <div className="stack">
             <p>
-              {count(left, 'brus', 'bruser')} mangler poeng. Alle som mangler, står over {them}, og poengene
-              som er gitt, avgjør hvem som vinner.
+              {count(left, 'brus', 'bruser')} mangler poeng. Alle som mangler, står over {them}. Poengene som er
+              gitt, avgjør hvem som vinner.
             </p>
             <p className="muted small">
               En brus ingen har gitt poeng, får ingen plass. Vil noen likevel smake, trykker du «Angre» for dem

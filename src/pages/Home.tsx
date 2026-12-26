@@ -90,7 +90,7 @@ function CalendarCard({
           <p className="lead-none">
             {status === 'planned'
               ? 'Første luke åpner ' + dateLabel(test.startDate, { day: 'numeric', month: 'long' })
-              : 'Ingen poeng ennå'}
+              : 'Ingen stilling ennå'}
           </p>
         )}
       </div>
@@ -109,7 +109,7 @@ function NewCalendar(p: PageProps) {
   const { busy, error, run } = useRequest()
   useUnsaved(
     (typed !== undefined || start !== year + '-12-01' || end !== year + '-12-24') &&
-      'Kalenderen er ikke opprettet.',
+      'Kalenderen er ikke lagret.',
   )
   const doors = start && end && start <= end ? doorCount({ startDate: start, endDate: end }) : 0
 
@@ -122,7 +122,7 @@ function NewCalendar(p: PageProps) {
         endDate: end,
       })
       await p.reload()
-      p.notify('Kalenderen er opprettet. Legg inn brusene.')
+      p.notify('Kalenderen er klar. Legg inn brusene.')
       p.go(links.setup(id))
     })
   }
@@ -174,8 +174,8 @@ function NewCalendar(p: PageProps) {
         </p>
         <ErrorNote>{error}</ErrorNote>
         <div className="row">
-          <Button type="submit" busy={busy && 'Oppretter …'}>
-            Opprett kalender
+          <Button type="submit" busy={busy && 'Lager …'}>
+            Lag kalenderen
           </Button>
           <a className="button quiet" href={links.home}>
             Avbryt
@@ -194,7 +194,7 @@ export default function Home(p: PageProps) {
     run(async () => {
       const { id } = await post<{ id: string }>('tests/import-2025')
       await p.reload()
-      p.notify('2025-arkivet er hentet inn.')
+      p.notify('Kalenderen fra 2025 er hentet inn.')
       p.go(links.test(id))
     })
   const ended = p.tests.filter((test) => testStatus(test, p.today) === 'ended')
@@ -255,11 +255,11 @@ export default function Home(p: PageProps) {
             </a>
           }
         >
-          <p>Be testlederen legge deg til. Vil du styre en smaking selv, kan du lage en egen kalender.</p>
+          <p>Be testlederen legge deg til. Du kan også lage din egen kalender.</p>
         </EmptyState>
       ) : (
         <EmptyState
-          title="Lag familiens første kalender"
+          title="Lag den første kalenderen"
           action={
             <>
               {create}
@@ -268,13 +268,13 @@ export default function Home(p: PageProps) {
                 busy={busy && 'Henter inn …'}
                 onClick={() => void importArchive()}
               >
-                Hent inn 2025-arkivet
+                Hent inn kalenderen fra 2025
               </Button>
             </>
           }
         >
           <p>
-            En kalender har én luke per dag. Bak hver luke ligger en brus som bordet smaker og gir
+            En kalender har én luke per dag. Bak hver luke er det en brus som dere smaker og gir
             poeng.
           </p>
           <ol className="steps">
@@ -285,7 +285,7 @@ export default function Home(p: PageProps) {
               <b>Legg inn brus.</b> Én per luke. Du kan lime inn en hel liste.
             </li>
             <li>
-              <b>Inviter bordet.</b> Legg til deltakerne, med konto eller bare navn.
+              <b>Legg til deltakerne.</b> Med konto eller bare navn.
             </li>
           </ol>
         </EmptyState>

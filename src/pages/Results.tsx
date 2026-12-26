@@ -17,7 +17,7 @@ import {
   visibleEntries,
 } from '../model'
 import type { TestPageProps } from '../model'
-import { Avatar, Bottle, Button, DoorTab, EmptyState, RankMedal, Sealed, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
+import { Avatar, Bottle, DoorTab, EmptyState, RankMedal, Sealed, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
 import './results.css'
 
 // The sodas results are about: those this viewer may see that have opened or already have a score,
@@ -100,7 +100,7 @@ export const columns: Column<SortKey>[] = [
   { key: 'door', label: 'Luke', first: 'asc', className: 'col-door' },
   { key: 'name', label: 'Brus', first: 'asc', className: 'col-soda' },
   ...criteria.map(([key, label]) => ({ key, label, first: 'desc' as const, className: 'num' })),
-  { key: 'average', label: 'Poeng', first: 'desc', className: 'num col-points' },
+  { key: 'average', label: 'Snitt', first: 'desc', className: 'num col-points' },
 ]
 
 interface Row {
@@ -221,12 +221,12 @@ function NoResults(p: TestPageProps) {
           </a>
         ) : (
           <a className="button secondary" href={links.test(test.id)}>
-            Åpne kalenderen
+            Se lukene
           </a>
         )
       }
     >
-      Brusene rangeres etter snittet av lukt, smak, konsistens og julescore.
+      Plassen går etter snittet av lukt, smak, konsistens og julescore.
     </EmptyState>
   )
 }
@@ -395,7 +395,7 @@ export default function Results(p: TestPageProps) {
               <SortSelect columns={columns} sort={sort} setSort={setSort} />
               <table className="table res-table res-standings" role="table">
                 <caption className="sr-only">
-                  Stillingen: poeng er snittet av lukt, smak, konsistens og julescore.
+                  Stillingen, etter snittet av lukt, smak, konsistens og julescore.
                 </caption>
                 <thead role="rowgroup">
                   <tr role="row">

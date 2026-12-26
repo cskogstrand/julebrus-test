@@ -17,7 +17,7 @@ const columns: Column<SortKey>[] = [
   { key: 'name', label: 'Brus', first: 'asc', className: 'col-soda' },
   { key: 'calendars', label: 'Smakt i', first: 'desc', className: 'col-cals' },
   ...criteria.map(([key, label]) => ({ key, label, first: 'desc' as const, className: 'num' })),
-  { key: 'average', label: 'Poeng', first: 'desc', className: 'num col-points' },
+  { key: 'average', label: 'Snitt', first: 'desc', className: 'num col-points' },
 ]
 const mineColumn: Column<SortKey> = { key: 'mine', label: 'Du', first: 'desc', className: 'num col-mine' }
 
@@ -102,7 +102,7 @@ function Compare({
   return (
     <div className="table-wrap">
       <table className="table compact sd-compare">
-        <caption className="sr-only">Poeng per kalender for de valgte brusene</caption>
+        <caption className="sr-only">Snitt per kalender for de valgte brusene</caption>
         <thead>
           <tr>
             <th scope="col">Kalender</th>
@@ -142,7 +142,7 @@ function Compare({
 function Detail({ row, labels, mine }: { row: SodaRow; labels: Map<string, string>; mine: boolean }) {
   return (
     <table className="table compact sd-tastings">
-      <caption className="sr-only">Poeng til {label(row)} per kalender</caption>
+      <caption className="sr-only">Snitt for {label(row)} per kalender</caption>
       <thead>
         <tr>
           <th scope="col">Kalender</th>
@@ -155,7 +155,7 @@ function Detail({ row, labels, mine }: { row: SodaRow; labels: Map<string, strin
             </th>
           ))}
           <th scope="col" className="num">
-            Poeng
+            Snitt
           </th>
           {mine && (
             <th scope="col" className="num">
@@ -220,7 +220,7 @@ export default function Sodas(p: PageProps) {
 
   if (!p.tests.length)
     return (
-      <Shell p={p}>
+      <Shell>
         <EmptyState
           title="Ingen kalendere ennå"
           action={
@@ -231,15 +231,14 @@ export default function Sodas(p: PageProps) {
             )
           }
         >
-          Når en kalender har fått sine første poeng, samles alle brusene her, og du kan se hvordan
-          de står seg mot hverandre på tvers av år.
+          Her sammenligner du bruser fra alle kalenderne.
         </EmptyState>
       </Shell>
     )
   if (!all.length) {
     const running = p.tests.find((test) => testStatus(test, p.today) === 'running')
     return (
-      <Shell p={p}>
+      <Shell>
         <EmptyState
           title="Ingen bruser er ferdige ennå"
           action={
@@ -287,7 +286,7 @@ export default function Sodas(p: PageProps) {
   }
 
   return (
-    <Shell p={p}>
+    <Shell>
       <div className="sd-bar">
         <SubTabs
           label="Vis"
@@ -353,8 +352,7 @@ export default function Sodas(p: PageProps) {
           <SortSelect columns={shownColumns} sort={shownSort} setSort={setSort} />
           <table className="table sd-table" role="table">
             <caption className="sr-only">
-              Alle bruser du kan se, rangert etter poeng: snittet av lukt, smak, konsistens og julescore
-              fra alle som har gitt poeng.
+              Alle bruser, etter snittet av lukt, smak, konsistens og julescore.
             </caption>
             <thead role="rowgroup">
               <tr role="row">
@@ -467,7 +465,7 @@ export default function Sodas(p: PageProps) {
       {picked.length > 1 && (
         <section className="stack tight" aria-labelledby={id + '-compare'}>
           <h2 id={id + '-compare'} ref={compare} tabIndex={-1} className="sd-compare-title">
-            Poeng per kalender
+            Snitt per kalender
           </h2>
           <Compare
             rows={picked}
@@ -481,7 +479,7 @@ export default function Sodas(p: PageProps) {
   )
 }
 
-function Shell({ p, children }: { p: PageProps; children: ReactNode }) {
+function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="stack sd-page">
       <div className="page-head">
