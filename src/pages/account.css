@@ -190,6 +190,13 @@
 
 /* Soda options: a row per value with its name, its look and the row's actions. On phones the name and a
    select take a line each, and the rest shares the last one. */
+.option-group + .option-group {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.option-uses {
+  flex-basis: 100%;
+}
 .option-list {
   display: grid;
   gap: 12px;
@@ -245,6 +252,7 @@
 /* Products: a table from tablet width. On phones each product is a card of lines, and the header keeps
    only its two sort buttons. */
 .product-search {
+  flex: 1 1 240px;
   max-width: 400px;
 }
 .product-table th.product-brand {
@@ -332,10 +340,10 @@
     display: inline;
   }
   .product-table .product-actions {
-    grid-area: 3 / 2 / 4 / -1;
+    grid-area: 2 / 3;
+    display: grid;
+    justify-items: end;
     width: auto;
-    margin-top: 6px;
-    text-align: left;
   }
 }
 
