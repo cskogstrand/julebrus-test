@@ -69,7 +69,7 @@ export async function createAccount(
   authorize?: () => void,
 ): Promise<User> {
   const names = nameFields(data)
-  requireValue(names, 400, 'Mangler fornavn.')
+  requireValue(names, 400, 'Skriv inn fornavn.')
   const username = usernameField(data.username)
   const password = passwordField(data.password)
   const role = setup ? 'admin' : roleField(data.role ?? 'user')
@@ -78,7 +78,7 @@ export async function createAccount(
   return transaction(db, () => {
     // A reset can invalidate the administrator's session while scrypt is running.
     authorize?.()
-    requireValue(!setup || needsSetup(db), 409, 'Administrator er allerede opprettet.')
+    requireValue(!setup || needsSetup(db), 409, 'Appen er allerede satt opp. Logg inn.')
     requireValue(
       !db.prepare('SELECT 1 FROM users WHERE username=?').get(username),
       409,
@@ -144,7 +144,7 @@ export async function updateAccount(
   authorize: () => void,
 ) {
   const stored = db.prepare('SELECT passwordHash FROM users WHERE id=?').get(id)
-  requireValue(stored, 404, 'Fant ikke brukeren.')
+  requireValue(stored, 404, 'Fant ikke kontoen. Last siden på nytt.')
   const names = nameFields(data)
   const username = data.username === undefined ? null : usernameField(data.username)
   const role = admin && data.role !== undefined ? roleField(data.role) : null
@@ -164,7 +164,7 @@ export async function updateAccount(
   return transaction(db, () => {
     authorize()
     const account = db.prepare('SELECT name, role FROM users WHERE id=?').get(id)
-    requireValue(account, 404, 'Fant ikke brukeren.')
+    requireValue(account, 404, 'Fant ikke kontoen. Last siden på nytt.')
     requireValue(
       !username || !db.prepare('SELECT 1 FROM users WHERE username=? AND id<>?').get(username, id),
       409,

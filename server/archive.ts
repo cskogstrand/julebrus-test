@@ -16,7 +16,7 @@ interface Archive {
 }
 
 export function importArchive(db: DatabaseSync, user: User) {
-  requireValue(user.role === 'admin', 403, 'Bare administratorer kan importere fjorårets test.')
+  requireValue(user.role === 'admin', 403, 'Bare en administrator kan hente inn kalenderen fra 2025.')
   const { id } = storeArchive(db, user)
   return { id }
 }
@@ -34,7 +34,7 @@ function storeArchive(db: DatabaseSync, actor: User | null) {
     requireValue(
       owner || !db.prepare('SELECT 1 FROM users LIMIT 1').get(),
       409,
-      'Databasen har brukere, men mangler en administrator.',
+      'Appen har kontoer, men ingen administrator.',
     )
     const archive: Archive = JSON.parse(
       readFileSync(new URL('./fixtures/2025.json', import.meta.url), 'utf8'),
@@ -65,7 +65,7 @@ function storeArchive(db: DatabaseSync, actor: User | null) {
     }
     record(
       test,
-      actor ? `${actor.name} importerte testen fra 2025.` : 'Testen ble importert fra 2025-arkivet.',
+      actor ? `${actor.name} hentet inn kalenderen fra 2025.` : 'Kalenderen fra 2025 er hentet inn.',
     )
     db.prepare("INSERT INTO tests (id,source,document) VALUES (?,'workbook-2025',?)").run(
       test.id,

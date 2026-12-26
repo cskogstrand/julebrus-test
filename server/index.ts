@@ -118,25 +118,25 @@ async function requestBody(request: IncomingMessage, byteLimit = 16_384): Promis
   requireValue(
     Number(request.headers['content-length'] || 0) <= byteLimit,
     413,
-    'Forespørselen er for stor.',
+    'Filen er for stor. Velg en mindre.',
   )
   const chunks: Buffer[] = []
   let length = 0
   for await (const chunk of request) {
     length += chunk.length
-    requireValue(length <= byteLimit, 413, 'Forespørselen er for stor.')
+    requireValue(length <= byteLimit, 413, 'Filen er for stor. Velg en mindre.')
     chunks.push(chunk)
   }
   let value
   try {
     value = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
-    throw new HttpError(400, 'Ugyldig JSON.')
+    throw new HttpError(400, 'Filen kan ikke leses. Velg en fil fra Brusklubben.')
   }
   requireValue(
     value !== null && typeof value === 'object' && !Array.isArray(value),
     400,
-    'Innholdet må være et JSON-objekt.',
+    'Filen kan ikke leses. Velg en fil fra Brusklubben.',
   )
   return value
 }
@@ -365,7 +365,7 @@ interface ServerOptions {
 function requireAdmin(db: DatabaseSync, request: IncomingMessage) {
   const user = sessionUser(db, request)
   requireValue(user, 401, 'Logg inn for å fortsette.')
-  requireValue(user.role === 'admin', 403, 'Denne handlingen krever en administrator.')
+  requireValue(user.role === 'admin', 403, 'Bare en administrator kan gjøre dette.')
   return user
 }
 
@@ -495,7 +495,7 @@ export function createApp(options: ServerOptions) {
           origin === 'https://' + request.headers.host ||
           origin === 'http://' + request.headers.host,
         403,
-        'Forespørselen må komme fra appens adresse.',
+        'Åpne appen på den vanlige adressen og prøv igjen.',
       )
       let byteLimit
       if (path === '/api/admin/import') byteLimit = 32 * 1024 * 1024
@@ -516,8 +516,8 @@ export function createApp(options: ServerOptions) {
         const succeeded = limit(request.socket.remoteAddress ?? 'local')
         let account
         if (path === '/api/setup') {
-          requireValue(needsSetup(db), 409, 'Administrator er allerede opprettet.')
-          requireValue(sameSecret(body.setupKey, setupKey), 403, 'Feil oppsettsnøkkel.')
+          requireValue(needsSetup(db), 409, 'Appen er allerede satt opp. Logg inn.')
+          requireValue(sameSecret(body.setupKey, setupKey), 403, 'Feil oppsettsnøkkel. Kopier den fra loggen på nytt.')
           account = await createAccount(db, body, true)
         } else {
           account = await checkPassword(db, body)
@@ -532,9 +532,9 @@ export function createApp(options: ServerOptions) {
         json(response, importDatabase(db, body, user))
       } else if (path === '/api/admin/clear') {
         requireValue(
-          body.confirmation === 'TØM DATABASE',
+          body.confirmation === 'SLETT ALT',
           400,
-          'Skriv TØM DATABASE for å bekrefte.',
+          'Skriv SLETT ALT for å bekrefte.',
         )
         transaction(db, () => {
           requireAdmin(db, request)
@@ -557,7 +557,7 @@ export function createApp(options: ServerOptions) {
         setSession(db, request, response, null, secure)
         json(response, { ok: true })
       } else if (path === '/api/users') {
-        requireValue(user.role === 'admin', 403, 'Bare administratorer kan opprette brukere.')
+        requireValue(user.role === 'admin', 403, 'Bare en administrator kan lage kontoer.')
         const account = await createAccount(db, body, false, () => requireAdmin(db, request))
         json(response, { id: account.id }, 201)
       } else if (path === '/api/account') {
@@ -573,14 +573,14 @@ export function createApp(options: ServerOptions) {
         json(response, importArchive(db, user))
       } else if (path === '/api/tests') {
         const test = createTest(user, body)
-        record(test, `${user.name} opprettet testen.`)
+        record(test, `${user.name} lagde kalenderen.`)
         db.prepare('INSERT INTO tests (id,document) VALUES (?,?)').run(
           test.id,
           JSON.stringify(test),
         )
         json(response, { id: test.id }, 201)
       } else if (path === '/api/tokens') {
-        const name = field(body.name, 'navn', 80)
+        const name = field(body.name, 'navnet på nøkkelen', 80)
         const access = body.access ?? 'full'
         requireValue(access === 'full' || access === 'participant', 400, 'Ugyldig tilgangsnivå.')
         const id = randomUUID()
@@ -595,13 +595,13 @@ export function createApp(options: ServerOptions) {
           const result = db
             .prepare('DELETE FROM tokens WHERE id=? AND userId=?')
             .run(revoke[1], user.id)
-          requireValue(result.changes, 404, 'Fant ikke API-nøkkelen.')
+          requireValue(result.changes, 404, 'Fant ikke API-nøkkelen. Last siden på nytt.')
           json(response, { ok: true })
           return
         }
         const edited = /^\/api\/users\/([^/]+)$/.exec(path)
         if (edited) {
-          requireValue(user.role === 'admin', 403, 'Bare administratorer kan endre brukere.')
+          requireValue(user.role === 'admin', 403, 'Bare en administrator kan endre kontoer.')
           const authorize = () => requireAdmin(db, request)
           json(response, await updateAccount(db, request, edited[1], body, true, authorize))
           return
@@ -621,7 +621,7 @@ export function createApp(options: ServerOptions) {
       if (!(error instanceof HttpError)) console.error('Serverfeil:', error)
       json(
         response,
-        { error: error instanceof HttpError ? error.message : 'En intern feil oppstod.' },
+        { error: error instanceof HttpError ? error.message : 'Noe gikk galt på serveren. Prøv igjen om litt.' },
         error instanceof HttpError ? error.status : 500,
       )
     }

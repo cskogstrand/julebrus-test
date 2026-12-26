@@ -300,7 +300,7 @@ test('brusbilder hører til produktet, med luken som peker på et av dem', async
     await owner.ok('/tests/' + id, { ...testData, photo: null })
     assert.equal((await owner.photo(id, headerId)).status, 404)
 
-    await owner.ok('/admin/clear', { confirmation: 'TØM DATABASE' })
+    await owner.ok('/admin/clear', { confirmation: 'SLETT ALT' })
     await owner.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
     await owner.ok('/admin/import', backup)
     assert.equal((await sodaIn(old.id)).photoId, photoId)
@@ -632,7 +632,7 @@ test('administrator eksporterer JSON, tømmer databasen og importerer 2025 etter
     const admin = client(base)
     const member = client(base)
     const anonymous = client(base)
-    const clear = { confirmation: 'TØM DATABASE' }
+    const clear = { confirmation: 'SLETT ALT' }
     await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
     await admin.ok('/users', account)
     await member.ok('/login', account)
@@ -934,13 +934,13 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
       [
         409,
         kept.map((e) => (e.id === first ? { ...e, name: 'Flyttet', date: '2026-12-05' } : e)),
-        '«Første flaske» har poeng og er låst til datoen.',
+        '«Første flaske» har poeng og kan ikke flyttes.',
       ],
       [409, kept.slice(1), '«Første flaske» har poeng og kan ikke fjernes.'],
       [
         409,
         [...kept, row('Dobbel', 2)],
-        'Flere ordinære bruser er lagt på 2. desember. Marker en av dem som bonusbrus.',
+        'Det er flere vanlige bruser på 2. desember. Gjør en av dem til bonusbrus.',
       ],
       [400, [...kept, row('Utenfor', 25)]],
       [400, [...kept, { ...row('', 6) }]],
@@ -1337,7 +1337,7 @@ test('administrator styrer valgene for farge, sukker og emballasje', async () =>
       const again = client(restarted.base)
       assert.equal((await again.state()).options.colors[0].name, 'Gressgrønn')
       await again.ok('/login', adminAccount)
-      await again.ok('/admin/clear', { confirmation: 'TØM DATABASE' })
+      await again.ok('/admin/clear', { confirmation: 'SLETT ALT' })
       assert.deepEqual((await again.state()).options, defaultSodaOptions)
     } finally {
       await stop(restarted.server)
@@ -1565,7 +1565,7 @@ test('administrator endrer brukere, og minst én administrator består', async (
       }
     }
     assert.equal(stored(), 1)
-    await admin.ok('/admin/clear', { confirmation: 'TØM DATABASE' })
+    await admin.ok('/admin/clear', { confirmation: 'SLETT ALT' })
     assert.equal(stored(), 0)
     await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
     assert.equal((await admin.avatar(memberId, edited.avatar!)).status, 404)

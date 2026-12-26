@@ -200,6 +200,8 @@ test('ugyldige relasjoner, struktur, poeng og duplikater avvises uten delvis imp
   const db = openStore(':memory:')
   try {
     const actor = addUser(db, 'admin', 'lokal', 'admin')
+    assert.throws(() => importDatabase(db, { ...backup, version: 4 }, actor), /ikke en fil fra Brusklubben/)
+    assert.throws(() => importDatabase(db, { ...backup, users: null }, actor), /Filen er skadet/)
     for (const change of invalid) {
       const copy = structuredClone(backup)
       change(copy)

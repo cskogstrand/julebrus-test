@@ -10,6 +10,7 @@ import {
   decodePhoto,
   field,
   findOrCreateProduct,
+  HttpError,
   linkEntry,
   placePhoto,
   requireValue,
@@ -220,7 +221,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
   )
   return {
     id: id(t.id),
-    name: string(t.name, 'testnavn', 160),
+    name: string(t.name, 'navnet på kalenderen', 160),
     ownerId,
     startDate,
     endDate,
@@ -356,14 +357,14 @@ function storeTests(
       requireValue(
         existing.source === source && sameTest(saved, test),
         409,
-        `Testen «${test.name}» har samme ID og annet innhold i databasen.`,
+        `«${test.name}» finnes her fra før, men er endret siden filen ble laget. Ingenting er hentet inn.`,
       )
       continue
     }
     requireValue(
       source === null || !existingBySource.get(source),
       409,
-      '2025-arkivet finnes allerede med en annen ID. Importen ble avbrutt.',
+      'Kalenderen fra 2025 finnes her fra før. Ingenting er hentet inn.',
     )
     test.ownerId ??= actorId
     // The photos go in first, so linking can point at them, or move an older file's into the
@@ -468,16 +469,11 @@ export function exportDatabase(db: DatabaseSync): DatabaseExport {
   })
 }
 
-export function importDatabase(db: DatabaseSync, backup: unknown, actor: User) {
-  requireValue(actor.role === 'admin', 403, 'Bare administratorer kan importere testdata.')
+function parseFile(backup: unknown) {
   const data = object(backup, ['format', 'version', 'exportedAt', 'users', 'tests'], 'eksportfil', [
     'products',
     'productPhotos',
   ])
-  checked(
-    data.format === 'brusklubben' && [1, 2, 3].includes(data.version as number),
-    'Ukjent eksportformat eller versjon.',
-  )
   timestamp(data.exportedAt)
   const users = array(data.users, 'brukerreferanser').map((raw) => {
     const account = object(raw, ['id', 'username'], 'brukerreferanse')
@@ -496,12 +492,34 @@ export function importDatabase(db: DatabaseSync, backup: unknown, actor: User) {
   const products = parseProducts(data.products ?? [])
   const productPhotos = parseProductPhotos(data.productPhotos ?? [], products)
   const tests = parseTests(data.tests, userIds, productPhotos)
+  return { users, products, productPhotos, tests }
+}
+
+// What is wrong inside the file only helps in the server's log; the administrator does the same whatever it is.
+function readFile(backup: unknown) {
+  const { format, version } = (backup ?? {}) as Partial<DatabaseExport>
+  checked(
+    format === 'brusklubben' && [1, 2, 3].includes(version!),
+    'Dette er ikke en fil fra Brusklubben, eller den er fra en nyere versjon.',
+  )
+  try {
+    return parseFile(backup)
+  } catch (error) {
+    if (!(error instanceof HttpError)) throw error
+    console.error('Filen kunne ikke hentes inn:', error.message)
+    throw new HttpError(400, 'Filen er skadet eller endret. Last den ned på nytt fra Brusklubben.')
+  }
+}
+
+export function importDatabase(db: DatabaseSync, backup: unknown, actor: User) {
+  requireValue(actor.role === 'admin', 403, 'Bare en administrator kan hente inn kalendere.')
+  const { users, products, productPhotos, tests } = readFile(backup)
 
   return transaction(db, () => {
     requireValue(
       db.prepare("SELECT id FROM users WHERE id=? AND role='admin'").get(actor.id),
       403,
-      'Administratorkontoen finnes ikke lenger.',
+      'Kontoen din finnes ikke lenger.',
     )
     const byId = db.prepare('SELECT username FROM users WHERE id=?')
     const byName = db.prepare('SELECT id FROM users WHERE username=?')
@@ -511,7 +529,7 @@ export function importDatabase(db: DatabaseSync, backup: unknown, actor: User) {
       requireValue(
         !bySameId || bySameId.username === user.username,
         409,
-        `Bruker-ID-en til «${user.username}» tilhører en annen konto i databasen.`,
+        `«${user.username}» i filen er en annen konto her. Ingenting er hentet inn.`,
       )
       const local = byName.get(user.username)
       if (local) localIds.set(user.id, String(local.id))

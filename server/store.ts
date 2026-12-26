@@ -45,7 +45,7 @@ export function requireValue(
 export type Body = Record<string, unknown>
 
 export function decodePhoto(input: unknown) {
-  const message = 'Bildet må være et JPEG-bilde på opptil 384 KiB.'
+  const message = 'Bildet kunne ikke brukes. Prøv et annet bilde.'
   requireValue(typeof input === 'string' && input.startsWith(jpegPrefix), 400, message)
   const encoded = input.slice(jpegPrefix.length)
   requireValue(encoded.length <= 4 * Math.ceil(maxPhotoBytes / 3), 413, message)
@@ -71,12 +71,12 @@ export function storePhoto(db: DatabaseSync, testId: string, id: string, bytes: 
 
 export function field(input: unknown, label: string, limit: number, optional = false): string {
   if (optional && input == null) return ''
-  requireValue(typeof input === 'string', 400, `Mangler ${label}.`)
-  const value = input.trim()
+  const value = typeof input === 'string' ? input.trim() : ''
+  requireValue(typeof input === 'string' && (optional || value), 400, `Skriv inn ${label}.`)
   requireValue(
-    value.length <= limit && (optional || value.length > 0),
+    value.length <= limit,
     400,
-    `Ugyldig ${label}. Maks ${limit} tegn.`,
+    `${label[0].toUpperCase() + label.slice(1)} kan ha høyst ${limit} tegn.`,
   )
   return value
 }
@@ -99,7 +99,7 @@ export function revealField(input: unknown, fallback: Reveal = 'hidden'): Reveal
   requireValue(
     input === 'hidden' || input === 'peek' || input === 'open',
     400,
-    'Velg om kommende bruser skal være skjult, kunne kikkes på eller vises åpent.',
+    'Velg hva deltakerne kan se før dagen.',
   )
   return input
 }
@@ -521,10 +521,10 @@ export function record(test: TasteTest, text: string) {
 }
 
 export function createTest(user: User, data: Body): TasteTest {
-  const name = field(data.name, 'testnavn', 160)
+  const name = field(data.name, 'navnet på kalenderen', 160)
   const startDate = dateField(data.startDate)
   const endDate = dateField(data.endDate)
-  requireValue(startDate <= endDate, 400, 'Sluttdato må være på eller etter startdato.')
+  requireValue(startDate <= endDate, 400, 'Siste dag kan ikke være før første dag.')
   return {
     id: randomUUID(),
     name,
@@ -553,7 +553,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
     let skipped: number | undefined
     switch (action) {
       case '': {
-        const name = field(data.name, 'testnavn', 160)
+        const name = field(data.name, 'navnet på kalenderen', 160)
         const startDate = dateField(data.startDate)
         const endDate = dateField(data.endDate)
         const reveal = revealField(data.reveal, test.reveal)
@@ -561,7 +561,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           startDate <= endDate &&
             test.entries.every((e) => startDate <= e.date && e.date <= endDate),
           400,
-          'Perioden må dekke alle planlagte bruser.',
+          'Noen bruser ligger utenfor datoene. Flytt dem først, eller velg andre datoer.',
         )
         Object.assign(test, { name, startDate, endDate, reveal })
         if (data.photo !== undefined) {
@@ -580,19 +580,19 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
       case 'entries': {
         const entry = entryFields(db, test, data)
         const previous = test.entries.find((e) => e.id === entry.id)
-        requireValue(data.id == null || previous, 404, 'Fant ikke brusen.')
+        requireValue(data.id == null || previous, 404, 'Fant ikke brusen. Last siden på nytt.')
         requireValue(
           !previous ||
             previous.date === entry.date ||
             !test.scores.some((s) => s.entryId === entry.id),
           409,
-          `«${entry.name}» har poeng og er låst til datoen.`,
+          `«${entry.name}» har poeng og kan ikke flyttes.`,
         )
         requireValue(
           entry.bonus ||
             !test.entries.some((e) => e.date === entry.date && e.id !== entry.id && !e.bonus),
           409,
-          'Dagen har allerede en brus. Velg bonusbrus eller en annen dato.',
+          'Luken har allerede en brus. Velg en annen luke, eller gjør denne til bonusbrus.',
         )
         const saved: Entry = previous ?? entry
         if (previous) replaceSoda(db, id, previous, entry)
@@ -635,7 +635,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           )
           const entry = entryFields(db, test, row)
           const previous = test.entries.find((e) => e.id === entry.id)
-          requireValue(row.id == null || previous, 404, 'Fant ikke brusen.')
+          requireValue(row.id == null || previous, 404, 'Fant ikke brusen. Last siden på nytt.')
           if (!previous) {
             added++
             return entry
@@ -643,7 +643,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           requireValue(
             previous.date === entry.date || !scored.has(entry.id),
             409,
-            `«${entry.name}» har poeng og er låst til datoen.`,
+            `«${entry.name}» har poeng og kan ikke flyttes.`,
           )
           const updated: Entry = { ...previous }
           replaceSoda(db, id, updated, entry)
@@ -658,7 +658,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         if (crowded) {
           throw new HttpError(
             409,
-            `Flere ordinære bruser er lagt på ${dayLabel(crowded)}. Marker en av dem som bonusbrus.`,
+            `Det er flere vanlige bruser på ${dayLabel(crowded)}. Gjør en av dem til bonusbrus.`,
           )
         }
         const removed = test.entries.filter((e) => !kept.has(e.id))
@@ -679,9 +679,9 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
       case 'participants': {
         const previous =
           data.id == null ? undefined : test.participants.find((p) => p.id === data.id)
-        requireValue(data.id == null || previous, 404, 'Fant ikke deltakeren.')
+        requireValue(data.id == null || previous, 404, 'Fant ikke deltakeren. Last siden på nytt.')
         if (data.remove === true) {
-          requireValue(previous, 404, 'Fant ikke deltakeren.')
+          requireValue(previous, 404, 'Fant ikke deltakeren. Last siden på nytt.')
           requireValue(
             !test.scores.some((s) => s.participantId === previous.id),
             409,
@@ -697,15 +697,15 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         requireValue(
           !previous?.userId || previous.userId === userId,
           409,
-          'En tilknyttet brukerkonto kan ikke erstattes.',
+          'Deltakeren har allerede en konto.',
         )
         const account = userId && db.prepare('SELECT name FROM users WHERE id=?').get(userId)
-        requireValue(!userId || account, 400, 'Fant ikke brukerkontoen.')
-        const name = account ? String(account.name) : field(data.name, 'deltakernavn', 80)
+        requireValue(!userId || account, 400, 'Fant ikke kontoen. Last siden på nytt.')
+        const name = account ? String(account.name) : field(data.name, 'navnet på deltakeren', 80)
         requireValue(
           !userId || !test.participants.some((p) => p.userId === userId && p.id !== previous?.id),
           409,
-          'Denne brukeren deltar allerede.',
+          'Denne kontoen er allerede med.',
         )
         requireValue(
           userId ||
@@ -716,7 +716,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
                 p.name.toLocaleLowerCase('nb') === name.toLocaleLowerCase('nb'),
             ),
           409,
-          'En deltaker har allerede dette navnet.',
+          'En deltaker heter allerede det. Velg et annet navn.',
         )
         const participant = { id: previous?.id ?? randomUUID(), name, userId }
         if (previous) Object.assign(previous, participant)
@@ -741,11 +741,11 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
       case 'scores': {
         const participant = test.participants.find((p) => p.id === data.participantId)
         const entry = test.entries.find((e) => e.id === data.entryId)
-        requireValue(participant && entry, 404, 'Fant ikke brusen eller deltakeren i denne kalenderen.')
+        requireValue(participant && entry, 404, 'Fant ikke brusen eller deltakeren. Last siden på nytt.')
         requireValue(
           manager || participant.userId === user.id,
           403,
-          'Du kan bare føre dine egne poeng.',
+          'Du kan bare gi poeng for deg selv.',
         )
         requireValue(
           manager || test.reveal !== 'hidden' || entry.date <= osloToday(),
@@ -780,7 +780,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           requireValue(
             !previous || (manager && data.skip),
             409,
-            `${participant.name} har allerede gitt poeng for ${entry.name}.`,
+            `${participant.name} har allerede gitt poeng til ${entry.name}.`,
           )
           if (previous) test.scores.splice(test.scores.indexOf(previous), 1)
           else if (data.skip === (seat >= 0)) break
@@ -789,10 +789,10 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           record(
             test,
             previous
-              ? `${user.name} nullstilte poengene til ${participant.name} for ${entry.name}, som står over.`
+              ? `${user.name} slettet poengene til ${participant.name} for ${entry.name}, som står over.`
               : data.skip
-              ? `${user.name} markerte at ${participant.name} står over ${entry.name}.`
-              : `${user.name} angret at ${participant.name} står over ${entry.name}.`,
+              ? `${user.name} lot ${participant.name} stå over ${entry.name}.`
+              : `${user.name} tok ${participant.name} med igjen for ${entry.name}.`,
           )
           break
         }
@@ -805,8 +805,8 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           christmas: points(data.christmas),
           // Optional, so clients from before smell can still save. Left as it was when absent.
           ...(data.smell == null ? {} : { smell: points(data.smell) }),
-          positive: field(data.positive, 'positiv kommentar', 1500, true),
-          negative: field(data.negative, 'negativ kommentar', 1500, true),
+          positive: field(data.positive, 'notatet om hva du likte', 1500, true),
+          negative: field(data.negative, 'notatet om hva som trakk ned', 1500, true),
         }
         // Participants may change their own points until the whole table is done and the others' points
         // show. After that only the notes; the points are the test leader's or an administrator's to change.
@@ -822,10 +822,10 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         )
         if (previous) Object.assign(previous, score)
         else test.scores.push(score)
-        const what = previous && !pointsChanged ? 'notatet' : 'poeng'
+        const did = !previous ? 'ga poeng til' : `endret ${pointsChanged ? 'poengene' : 'notatet'} for`
         record(
           test,
-          `${user.name} ${previous ? 'oppdaterte' : 'registrerte'} ${what} for ${entry.name}${user.id === participant.userId ? '' : ' på vegne av ' + participant.name}.`,
+          `${user.name} ${did} ${entry.name}${user.id === participant.userId ? '' : ' på vegne av ' + participant.name}.`,
         )
         break
       }
@@ -848,7 +848,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         break
       }
       default:
-        throw new HttpError(404, 'Ukjent handling.')
+        throw new HttpError(404, 'Appen er oppdatert. Last siden på nytt.')
     }
     db.prepare('UPDATE tests SET document = ? WHERE id = ?').run(JSON.stringify(test), id)
     return { id: resultId, ids, skipped }
@@ -874,7 +874,7 @@ const dayLabel = (date: string) =>
 // The soda is linked to the product with these five values, created when it is new. Without a brand
 // the free-text `name` is split into brand and name, as for imported sodas.
 function entryFields(db: DatabaseSync, test: TasteTest, data: Body): Entry {
-  const typed = data.brand == null ? typedName(field(data.name, 'brusnavn', 160), db) : undefined
+  const typed = data.brand == null ? typedName(field(data.name, 'navnet på brusen', 160), db) : undefined
   const entry = {
     id: data.id == null ? randomUUID() : field(data.id, 'brus-ID', 80),
     name: '',
@@ -888,12 +888,12 @@ function entryFields(db: DatabaseSync, test: TasteTest, data: Body): Entry {
   requireValue(
     test.startDate <= entry.date && entry.date <= test.endDate,
     400,
-    'Datoen må være innenfor testperioden.',
+    'Velg en dato i kalenderen.',
   )
   const result: Entry = { ...entry, bonus: entry.bonus }
   const { color, sugar, container } = entry
   const brand = typed ? typed.brand : productField(data.brand, 'merke')
-  const name = typed ? typed.name : productField(data.productName, 'navn på brusen')
+  const name = typed ? typed.name : productField(data.productName, 'navnet på brusen')
   linkEntry(result, findOrCreateProduct(db, { brand, name, color, sugar, container }))
   return result
 }
@@ -915,7 +915,7 @@ function points(value: unknown): number {
   requireValue(
     typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10,
     400,
-    'Alle kriteriene må ha poeng mellom 0 og 10.',
+    'Gi poeng fra 0 til 10 på alle.',
   )
   return value
 }

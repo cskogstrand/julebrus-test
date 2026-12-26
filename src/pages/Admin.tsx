@@ -30,7 +30,7 @@ import { editable, following, mergeText, toSave, withOptions } from './register'
 import type { OptionDraft } from './register'
 import './account.css'
 
-const clearPhrase = 'TØM DATABASE'
+const clearPhrase = 'SLETT ALT'
 const maxFileSize = 32 * 1024 * 1024
 const blankUser = { firstName: '', lastName: '', username: '', password: '', role: 'user' }
 

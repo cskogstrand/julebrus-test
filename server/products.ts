@@ -198,7 +198,7 @@ function changeProduct(db: DatabaseSync, product: Product, values: Omit<Product,
 export function saveProduct(db: DatabaseSync, id: string, data: Body) {
   return transaction(db, () => {
     const product = catalog(db).get(id)
-    requireValue(product, 404, 'Fant ikke produktet.')
+    requireValue(product, 404, 'Fant ikke brusen. Last siden på nytt.')
     // A photo added on the product is dated today, so it becomes the product photo.
     if (data.photo !== undefined) {
       const photo = decodePhoto(data.photo)
@@ -211,7 +211,7 @@ export function saveProduct(db: DatabaseSync, id: string, data: Body) {
         db.prepare('DELETE FROM product_photos WHERE productId=? AND id=?').run(id, photoId)
           .changes,
         404,
-        'Fant ikke bildet.',
+        'Fant ikke bildet. Last siden på nytt.',
       )
       unpoint(db, id, photoId)
       return { id, removedPhoto: photoId }
@@ -221,14 +221,14 @@ export function saveProduct(db: DatabaseSync, id: string, data: Body) {
       requireValue(
         !uses,
         409,
-        `${productLabel(product)} brukes av ${uses === 1 ? 'én brus' : uses + ' bruser'} og kan ikke slettes.`,
+        `${productLabel(product)} er i ${uses === 1 ? 'én luke' : uses + ' luker'} og kan ikke slettes.`,
       )
       db.prepare('DELETE FROM products WHERE id = ?').run(id)
       return { id, removed: true }
     }
     const saved = changeProduct(db, product, {
       brand: productField(data.brand, 'merke'),
-      name: productField(data.name, 'navn på brusen'),
+      name: productField(data.name, 'navnet på brusen'),
       color: field(data.color, 'farge', 80, true),
       sugar: field(data.sugar, 'sukker', 80, true),
       container: field(data.container, 'emballasje', 80, true),
@@ -278,7 +278,7 @@ export function correctSoda(db: DatabaseSync, user: User, testId: string, data: 
     const id = field(data.id, 'brus-ID', 80)
     const entry = test.entries.find((e) => e.id === id)
     const product = entry?.productId ? catalog(db).get(entry.productId) : undefined
-    requireValue(entry && product, 404, 'Fant ikke brusen.')
+    requireValue(entry && product, 404, 'Fant ikke brusen. Last siden på nytt.')
     const own = (input: unknown, current: string, label: string) =>
       input === undefined ? current : field(input, label, 80, true)
     const values = {
@@ -286,7 +286,7 @@ export function correctSoda(db: DatabaseSync, user: User, testId: string, data: 
       name:
         data.productName === undefined
           ? product.name
-          : productField(data.productName, 'navn på brusen'),
+          : productField(data.productName, 'navnet på brusen'),
       color: own(data.color, product.color, 'farge'),
       sugar: own(data.sugar, product.sugar, 'sukker'),
       container: own(data.container, product.container, 'emballasje'),
@@ -337,9 +337,9 @@ export function correctSoda(db: DatabaseSync, user: User, testId: string, data: 
 export function renameBrand(db: DatabaseSync, data: Body) {
   return transaction(db, () => {
     const from = field(data.from, 'merke', 80)
-    const to = productField(data.to, 'nytt merkenavn')
+    const to = productField(data.to, 'nytt navn på merket')
     const products = [...catalog(db).values()].filter((product) => sameText(product.brand, from))
-    requireValue(products.length, 404, 'Fant ikke merket.')
+    requireValue(products.length, 404, 'Fant ikke merket. Last siden på nytt.')
     let merged = 0
     for (const product of products) {
       const saved = changeProduct(db, product, { ...product, brand: to })
