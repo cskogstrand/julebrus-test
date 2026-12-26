@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.29
+
+<!-- release-source: b7cf584ba9fc090faf9035a203699b6b30573309 -->
+
+- fix: make moving a ten and picking a winner easier to follow
+- fix: keep points of unfinished sodas out of the activity log
+- fix: keep backups restorable when the picked winner is removed
+- feat: allow one ten per category in each calendar
+- feat: settle equal averages by taste and let the leader pick
+
 ## 0.2.28
 
 <!-- release-source: 9c681640258c95fee238166b0bcd2681fb250590 -->
