@@ -1,45 +1,130 @@
 # Bruk og administrasjon
 
+## Finn fram
+
+Appen åpner kalenderen som pågår. Navnet på kalenderen står øverst, og under det er fanene:
+
+- **Luker** viser hva du skal gjøre nå, alle lukene og stillingen.
+- **Resultater** viser stillingen og poengene til hver deltaker.
+- **Oppsett** er for testlederen og har **Bruser**, **Deltakere** og **Innstillinger**.
+
+**Kalendere**, **Alle bruser** og **Søk** gjelder alle kalenderne og ligger øverst. På mobil ligger de to første i menyen øverst til høyre. Der er også **Konto**, og **Admin** for administratorer.
+
 ## Fra ny kalender til første poeng
 
-Appen har to nivåer. **Kalendere** viser alle testene du har tilgang til. Konto og administrasjon ligger i menyen øverst til høyre. Inne i en kalender finner du fanene **Kalender**, **Resultater**, **Deltakere** og, for testlederen, **Oppsett**.
+1. **Lag kalenderen.** Velg **Ny kalender**. Navn og datoer er fylt ut med årets jul, og du kan endre dem. Den som lager kalenderen, blir testleder og første deltaker.
+2. **Legg inn brusene.** Se [Bruser](#bruser).
+3. **Legg til deltakerne.** Se [Deltakere](#deltakere).
+4. **Smak og gi poeng.** Se [Gi poeng](#gi-poeng).
 
-1. Administratoren oppretter kontoer under **Administrasjon** for dem som skal logge inn. Hver innlogget bruker kan lage en kalender med **Ny kalender** og blir testleder og deltaker i den. Innloggingen varer i 14 dager og fornyes når appen brukes.
-2. Under **Oppsett → Bruser** står hver dato i perioden som en rad. Velg merke og navn nedover, eller lim inn en liste med én brus per linje. Farge, sukker, emballasje og bilde vises i tabellen, men settes i dialogen **Ny brus …** eller av en administrator med **Rediger** på raden. Bildet legges til produktets bilder, og luken viser det. En luke uten eget bilde viser produktbildet, som er det nyeste bildet av produktet. Har luken et eget bilde mens produktet har et nyere, får bildet et lite klokkemerke. Trykk på bildet for å bla i alle bildene av produktet. Flytt en brus til en annen dato med pilene eller ved å dra raden. En dato som allerede har en brus, kan få bonusbruser med egne vurderinger. Står samme brus (samme merke, navn, farge, sukker og emballasje) i flere luker, også før endringene er lagret, varsler tabellen om det øverst og på hver av radene, og i navnelisten er en brus som allerede står i en annen luke, grået ut. Ingenting lagres før du trykker **Lagre endringer**, og da lagres enten alle endringene eller ingen. En brus som har fått poeng, er låst til datoen og kan ikke fjernes.
-3. Under **Oppsett → Deltakere** legger du til resten av bordet. Velg en konto for personlig statistikk på tvers av kalendere, eller skriv inn et gjestenavn. En gjest kan knyttes til en konto senere med poengene i behold. En deltaker som ikke har gitt poeng, kan fjernes igjen.
-4. På dagen åpner deltakerne dagens luke i kalenderen og gir poeng fra mobilen. Testlederen og administratorer kan føre poeng for de andre rundt bordet og gå videre til neste person med **Lagre og neste**. Lagrede poeng er låst for deltakerne: bare testlederen og administratorer kan endre dem. Deltakeren kan fortsatt endre notatet sitt med **Endre notat**. En deltaker som ikke smaker, velger **står over denne brusen** på poengarket. Har deltakeren begynt å fylle inn poeng, er valget sperret, så ingen står over ved et feiltrykk. Testlederen og administratorer kan alltid la noen stå over, og nullstiller da poeng som allerede er lagret.
+Innloggingen varer i 14 dager og fornyes når appen brukes.
 
-Hver brus peker på et produkt: merke, navn, farge, sukker og emballasje. Merke og variant velges fra lister over det som er brukt før. Farge, sukker og emballasje følger produktet og vises bare i brustabellen; en administrator endrer dem under **Admin → Produkter**. En brus som ikke står i listene, legges til med **Ny brus …**, som åpner et skjema for alle fem verdiene. Samme fem verdier gir samme produkt, uansett store og små bokstaver, så samme brus kan sammenlignes på tvers av kalendere. En annen emballasje eller farge er et eget produkt. En liste som limes inn, kan være kolonnene Merke, Navn, Farge, Sukker og Emballasje kopiert rett fra et regneark. Ellers deles hver linje i merke og navn. Ved første oppstart etter oppdateringen kobles alle lagrede bruser til produkter, og 2025-arkivet får rettede merkenavn.
+### Bruser
 
-Under **Oppsett → Innstillinger** velger testlederen hvor mye deltakerne får se av kommende bruser. Valget heter `reveal` i API-et.
+**Oppsett → Bruser** har én rad per luke. Brusen du velger, lagres med en gang.
 
-- `hidden` er standard. Kommende bruser er hemmelige til dagen kommer. Deltakerne ser at luken finnes, men ikke hva den inneholder, og kan først gi poeng på dagen.
-- `peek` holder lukene lukket til deltakeren selv velger å kikke.
-- `open` viser hele kalenderen.
+- Trykk på en tom luke og velg fra listen. Etter hvert valg åpnes neste tomme luke. **Ny brus** legger til en brus som ikke står der.
+- **Lim inn liste** tar én brus per linje, eller kolonnene Merke, Navn, Farge, Sukker og Emballasje kopiert fra et regneark. Du ser hva som havner i hver luke før du lagrer. Brus uten ledig luke blir stående i feltet.
+- **Legg til bonusbrus** gir en luke en brus til, med egne poeng.
+- Med mus kan du dra en brus til en annen luke.
 
-Testlederen og administratorer ser alltid alt. Tester fra før valget fantes har skjulte luker til testlederen endrer det.
+Trykk på en brus for å endre den. Blyanten på dagens brus og i luken åpner det samme skjemaet, **Endre brus**. Her kan testlederen:
 
-Lukt, smak, konsistens og julescore vektes likt på skalaen 0–10. Lukt kom til i 2026. Vurderinger uten lukt, som hele 2025-testen, snittes over de tre andre. Testlederen kan legge til lukt på en tidligere luke med **Endre** for hver deltaker, og **Lagre og neste** går videre til neste deltaker som mangler lukt. Desimaler er tillatt. Når testlederen eller en administrator lagrer samme brus for samme deltaker på nytt, oppdateres den eksisterende vurderingen. Rangeringen bruker gjennomsnittet av innsendte vurderinger per brus. Null teller som en vurdering. En brus kommer på listen med sin første vurdering. Like gjennomsnitt deler plassering.
+- rette merke, navn, farge, sukker og emballasje. Rettelsen gjelder også i andre kalendere testlederen styrer, men ikke i andres.
+- legge til, bytte eller fjerne bildet
+- velge en annen dag. Er luken opptatt, bytter de to brusene plass.
+- velge **Bytt til en annen brus**. Er den allerede i kalenderen, bytter de to plass. Bildet følger den gamle brusen.
+- velge **Fjern fra luken**. Brusen blir i listen, så den kan brukes igjen.
 
-Under **Deltakere** har hver deltaker sitt eget ark med poengene brus for brus og en egen plassering etter deltakerens poeng. Søk etter brus og sorter på plass, luke, navn, hvert kriterium eller poeng. Gjester er merket **Gjest**; deltakere uten merke har konto.
+En brus som har fått poeng, kan ikke flyttes eller fjernes. Bytter du den til en annen, følger poengene med, og appen spør først. Står samme brus i to luker, er begge merket.
 
-**Bruser** i topplinjen samler alle bruser med minst én vurdering fra alle kalenderne du har tilgang til, og viser hvordan de står seg mot hverandre. Velg om radene skal være hvert produkt, hvert merke og navn (alle varianter slått sammen) eller hvert merke. Snittene regnes over alle enkeltvurderinger. Du kan søke, filtrere på kalender, merke, farge, sukker, emballasje og minste antall vurderinger, og sortere på hver kolonne. Trykk på en rad for å se hver smaking med lenke til luken. Huk av **Sammenlign** på opptil seks rader for å se poengene deres per kalender i et diagram. Filtre, sortering og valg ligger i lenken, så en delt lenke viser det samme. Bruser som er hemmelige for deg, er ikke med.
+Hver brus har merke, navn, farge, sukker og emballasje. Er alle fem like, uansett store og små bokstaver, er det samme brus i alle kalendere. En annen farge eller emballasje er en egen brus. Blir en brus lik en som finnes fra før, spør appen om de skal slås sammen. Mangler en brus farge, sukker eller emballasje, kan en administrator fylle det ut i luken.
 
-Administratoren kan importere 2025-testen under **Administrasjon**. Importen bruker et kontrollert uttrekk av det vedlagte regnearket med 25 datoer, fire navngitte gjester og 100 vurderinger. Gjentatt import åpner samme test.
+En luke uten eget bilde viser det nyeste bildet av brusen. Trykk på bildet for å bla i alle.
 
-## Administrasjon
+### Deltakere
 
-På **Administrasjon** kan en innlogget administrator opprette brukere og flytte smaksdata mellom installasjoner. Siden er delt i fanene **Brukere**, **Brusvalg**, **Produkter** og **Database**, og hver fane har sin egen adresse. Ulagrede endringer i brusvalgene beholdes når du bytter fane.
+**Oppsett → Deltakere** har ett skjema for alle:
 
-Under **Database**:
+- Har personen konto, trykker du på navnet.
+- Ellers skriver du navnet og velger **Legg til**. Personen blir gjest, og testlederen gir poeng for gjesten.
+- En administrator kan samtidig lage en konto. Appen foreslår brukernavn og passord og viser innloggingen med **Kopier innloggingen**. Passordet vises bare den gangen.
 
-- **Last ned JSON** eksporterer alle tester med deltakere, datoer, bonusbruser, produkter, bilder, vurderinger, kommentarer og hendelseslogg. Filen inneholder brukernavn til kontoer som testene refererer til. Passord, økter og API-nøkler inngår ikke.
-- **Importer fil** leser en Brusklubben-eksport på opptil 32 MiB. For å bevare statistikk på tvers av tester, opprett kontoene med samme brukernavn før import. Deltakere uten treff blir gjester med poengene i behold. Ved manglende testleder overtar administratoren som importerer filen. Eldre eksportfiler uten `reveal` importeres med skjulte luker, og bruser i filer uten produkter kobles til produkter på samme måte som ved oppdateringen. Brusbilder i eldre filer flyttes til produktene.
-- Import legger til nye tester og hopper over identiske tester. En konflikt, for eksempel samme test-ID med ulike vurderinger, avbryter hele importen. Eksisterende data beholdes.
-- **Tøm database** sletter alle tester, brukere, økter og API-nøkler, og setter brusvalgene tilbake til standardlistene. Handlingen krever at du skriver `TØM DATABASE` og bekrefter. Deretter kreves nytt administratoroppsett. Oppsettsnøkkelen finnes i serverloggen eller i `JULEBRUS_SETUP_KEY`. For å gjenopprette hele installasjonen, inkludert kontoer, bruk SQLite-sikkerhetskopien beskrevet i [drift og utvikling](utvikling.md#lagring-og-kontroll).
+En gjest kan få nytt navn eller kobles til en konto senere. Poengene følger med. En deltaker som ikke har gitt poeng, kan fjernes. En ny deltaker står over brusene de andre er ferdige med, så resultatene ikke endres. **Angre** i luken lar deltakeren gi poeng likevel.
 
-Under **Brukere** kan administratoren redigere en konto: navn, brukernavn, rolle, profilbilde og nytt passord. Et nytt passord logger brukeren ut overalt, og appen beholder alltid minst én administrator. Hver bruker kan selv endre navn, brukernavn, profilbilde og passord under **Konto**. Et nytt navn gjelder i alle kalendere brukeren deltar i, og profilbilder er ikke med i eksporten.
+### Innstillinger
 
-Under **Brusvalg** styrer administratoren hvilke farger, sukkervalg og emballasjer testlederne kan velge for en brus. En farge har navn og fargekode og gir fargen på brusens figur og poengmerke, en emballasje har en figurform (glassflaske, plastflaske eller boks), og et sukkervalg kan merkes som sukkerfritt. Listene gjelder hele installasjonen og er ikke med i eksporten. En brus beholder verdien sin selv om den fjernes fra listen, til testlederen velger en ny.
+Her endrer testlederen navn, datoer og bilde av kalenderen. **Vis som deltaker** viser lukene slik deltakerne ser dem. **Aktivitet** viser hvem som har gjort hva. Bare testlederen og administratorer ser den.
 
-Under **Produkter** står alle produktene med hvor mange bruser som bruker hvert av dem. **Rediger** retter merke, navn, farge, sukker og emballasje for alle brusene med produktet. Blir verdiene like som et annet produkt, slås de to sammen. **Gi merket nytt navn** endrer et merke på alle produktene på én gang og er måten å rydde opp i ulike skrivemåter på. Et produkt kan bare slettes når ingen brus bruker det. Under **Bilder** i samme dialog står alle bildene av produktet med hvor de kom fra. **Legg til bilde** og **Ta bilde** gir produktet et bilde med dagens dato, som dermed blir produktbildet. **Slett** fjerner et bilde for godt, og luker som viste det, viser produktbildet i stedet.
+**La deltakerne tjuvtitte** bestemmer om deltakerne kan åpne en luke før dagen kommer. Valget heter `reveal` i API-et:
+
+- `hidden` er standard, med bryteren av. Deltakerne ser at luken finnes, men ikke hva den inneholder.
+- `peek` er bryteren på. Lukene er lukket til deltakeren selv velger å tjuvtitte.
+- `open` viser hele kalenderen. Det kan ikke lenger velges for nye kalendere, men en kalender som har det, beholder det til bryteren slås av.
+
+Testlederen og administratorer ser alltid alt. Deltakerne kan først gi poeng på dagen.
+
+## Gi poeng
+
+Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** legger til et halvt poeng. **Legg til notat** er for det du likte, og det som trakk ned.
+
+- **Dine egne poeng** kan du endre til alle rundt bordet er ferdige. Da låses de, og du kan bare endre notatet. Testlederen og administratorer kan alltid rette poeng.
+- **Andres poeng** er skjult til alle er ferdige. Imens ser du hvem dere venter på.
+- **Jeg smaker ikke denne** gjør at du står over brusen. Valget er borte når du har begynt å gi poeng. **Angre** tar deg med igjen.
+- **Neste** går rett til neste brus du mangler. Knappen blir rød når alle er ferdige med brusen dere smaker.
+
+Testlederen kan gi poeng for alle. **Lagre og neste** går til neste gjest som mangler, så én mobil kan sendes rundt. Deltakere med konto er ikke med i runden, siden de har egen mobil.
+
+Har noen andre lagret poeng for samme person mens arket var åpent, sier appen fra og viser det som er lagret. Du velger selv om du vil beholde det eller lagre det du har ført.
+
+Ligger dere etter, viser **Luker** hvor mange bruser som er igjen, den eldste du mangler, og hvem som mangler på de andre.
+
+## Resultater
+
+Snittet er gjennomsnittet av de fire poengene, og alle deltakere teller likt. Null teller som poeng. En brus får plass i stillingen når alle rundt bordet er ferdige med den, og de som står over, regnes som ferdige. Likt snitt gir delt plass. Lukt kom til i 2026. Eldre poeng uten lukt er snittet av de tre andre, og testlederen kan legge til lukt med **Endre poeng**.
+
+- **Stilling** viser bruser med plass. **Mangler poeng** under viser resten, og hvem dere venter på.
+- **Per deltaker** viser hva hver deltaker ga hver brus. Trykk på et navn for å se poengene til én deltaker.
+
+Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Fram til da står det hvem som leder. Blir noen bruser aldri smakt, kan testlederen velge **Avslutt kalenderen**. Da står alle som mangler, over brusene.
+
+## Alle bruser
+
+**Alle bruser** samler brusene fra alle kalenderne du er med i. En brus kommer hit når alle rundt bordet er ferdige med den. Vis **Bruser** eller **Merker**, søk, velg kalendere og sorter. **Du** er ditt eget snitt. Trykk på en rad for å se hver kalender, med lenke til luken.
+
+Huk av under **Sammenlign** på to til seks rader for å se snittene deres side om side, kalender for kalender. Søk, valg og sortering ligger i adressen, så en delt lenke viser det samme. Eldre lenker med filter på merke, farge, sukker eller emballasje virker fortsatt.
+
+## Konto
+
+Under **Konto** endrer du navn, brukernavn, profilbilde, passord og utseende (lyst, mørkt eller som enheten). Et nytt navn gjelder i alle kalendere du er med i. Et nytt passord logger deg ut på de andre enhetene. API-nøkler lages i [Admin → Home Assistant](#home-assistant). Har du en gammel nøkkel uten å være administrator, kan du slette den her.
+
+## Admin
+
+### Kontoer
+
+Lag kontoer, og endre navn, brukernavn, rolle, bilde og passord. Et nytt passord logger kontoen ut overalt. Det er alltid minst én administrator.
+
+### Brusregister
+
+Her er alle brusene, med hvor mange luker hver av dem er i.
+
+- **Endre** retter brusen i alle kalendere og viser alle bildene av den. Blir den lik en annen brus, spør appen om de skal slås sammen.
+- **Endre navn på et merke** endrer merket på alle brusene på én gang. Bruk det når samme merke er skrevet på flere måter.
+- **Slett** finnes bare for bruser som ikke er i noen luke.
+- **Farger, sukker og emballasje** er listene testlederen velger fra. Gir du en farge et nytt navn, følger brusene med. Det samme gjelder sukker og emballasje. Fjerner du et valg, beholder brusene det til noen endrer dem.
+
+### Home Assistant
+
+Her er adressen til kalenderen, API-nøklene og oppsettet for sensorer. Se [Home Assistant og lese-API](home-assistant.md).
+
+### Data
+
+- **Last ned kalenderne** gir en fil med kalendere, deltakere med brukernavn, bruser, bilder, poeng, notater og aktivitet. Kontoer, passord, profilbilder, API-nøkler og valglister er ikke med.
+- **Hent inn kalendere** leser en slik fil på opptil 32 MB. Lag kontoene med samme brukernavn først, ellers blir deltakerne gjester. Poengene er med uansett. Mangler testlederen, blir du testleder. Kalendere som er like, hoppes over. Er en av dem endret her, hentes ingenting inn. Eldre filer virker også.
+- **Slett alt** sletter kalendere, poeng, bruser, kontoer og API-nøkler, og setter valglistene tilbake til standard. Skriv `SLETT ALT` for å bekrefte. Etterpå setter du opp appen på nytt med oppsettsnøkkelen, som står i loggen eller i `JULEBRUS_SETUP_KEY`.
+
+Filen har ikke kontoer. For å ta vare på alt, bruk sikkerhetskopien i [drift og utvikling](utvikling.md#lagring-og-kontroll).
+
+### Kalenderen fra 2025
+
+Når appen er tom, kan administratoren velge **Hent inn kalenderen fra 2025**. Den har 25 datoer og fire gjester.

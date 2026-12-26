@@ -8,40 +8,41 @@
 
 ## Kort fortalt
 
-- **En luke om dagen.** Kalenderen viser én brus per dag, med bonusbruser når dere vil smake flere. Kommende bruser holdes hemmelige til dagen kommer, eller dere kan la deltakerne tjuvtitte.
-- **Poeng på sekunder.** Alle gir poeng for lukt, smak, konsistens og julescore fra 0 til 10 på sin egen mobil. Testlederen kan også føre poeng for hele bordet på én enhet.
-- **Stillingen i sanntid.** Resultatene viser plassering, snitt per kategori og hva hver deltaker mente, og vinneren kåres når siste luke er smakt.
-- **Sammenlign år for år.** **Bruser** samler alle smakinger fra alle kalenderne. Se hvilke merker som vinner over tid, og sammenlign opptil seks bruser i et diagram.
-- **Hele familien kan være med.** Gi alle en konto for statistikk på tvers av år, eller legg til gjester med bare et navn.
-- **Lyst og mørkt.** Brusene vises som figurer i sin egen farge og emballasje, på mobil og desktop.
-- **Smakingen hjemme i Home Assistant.** Vis dagens brus med bilde, hvem som leder og hele smaksplanen som kalender på dashbordet.
+- **En luke om dagen.** Kalenderen har én brus per dag, og bonusbruser når dere vil smake flere. Brusene er hemmelige til dagen kommer, eller dere kan la deltakerne tjuvtitte.
+- **Poeng på sekunder.** Alle gir poeng for lukt, smak, konsistens og julescore fra 0 til 10 på sin egen mobil. Testlederen kan også gi poeng for gjestene på én mobil. Ingen ser de andres poeng før alle er ferdige.
+- **Alltid klart hva som er neste.** Appen viser brusene du mangler og hvem dere venter på, også når dere tar flere bruser på én kveld.
+- **Hvem leder?** Resultatene viser plass, snitt og hva hver deltaker ga. Vinneren kåres når alle brusene er smakt.
+- **Sammenlign år for år.** **Alle bruser** samler brusene fra alle kalenderne. Se hvilke merker som vinner over tid, og sammenlign opptil seks bruser side om side.
+- **Hele familien kan være med.** Med konto gir du poeng fra egen mobil og får med deg poengene fra år til år. En gjest trenger bare et navn.
+- **Lyst og mørkt.** Brusene vises som figurer i sin egen farge og emballasje, på mobil og stor skjerm.
+- **Smakingen hjemme i Home Assistant.** Vis dagens brus med bilde, hvem som leder og hele kalenderen på dashbordet.
 
-Alt lagres lokalt i én SQLite-database i appen og blir med i Home Assistant-sikkerhetskopien.
+Alt lagres hjemme hos deg, i én SQLite-database i appen, og blir med i sikkerhetskopien av Home Assistant.
 
 ## Kom i gang
 
 1. Legg til `https://github.com/cskogstrand/julebrus-test` under **Innstillinger → Apper → Installer app → ⋮ → Repositorier**, eller bruk [Legg til Brusklubben i Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fcskogstrand%2Fjulebrus-test).
 2. Velg **Brusklubben → Installer → Start**.
 3. Åpne fanen **Logg** og kopier oppsettsnøkkelen.
-4. Velg **Åpne webgrensesnitt**, opprett administratoren og lag den første kalenderen med **Ny kalender**.
+4. Velg **Åpne webgrensesnitt**, lag den første kontoen med nøkkelen, og velg **Ny kalender**.
 
 Deltakerne på samme nett åpner `http://<HA-vert>:3000` på mobilen. Appen kjører på AMD64 og ARM64.
 
 ## Rundt bordet
 
-Mobilen viser dagens luke, snittet og poengene fra alle rundt bordet.
+Mobilen viser dagens luke. Når alle er ferdige, kommer snittet og poengene fra alle rundt bordet.
 
 ![Kalenderen og dagens luke på mobil, med poeng fra fire deltakere](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/mobil.png)
 
 ## Hvem vant?
 
-![Resultatliste med plassering, smak, konsistens, julescore og snitt for hver brus](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/resultater.png)
+![Resultatliste med plass, smak, konsistens, julescore og snitt for hver brus](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/resultater.png)
 
 ## Les mer
 
 | Veiledning | Innhold |
 | --- | --- |
-| [Bruk og administrasjon](https://github.com/cskogstrand/julebrus-test/blob/main/docs/bruk.md) | Lag en kalender, legg inn bruser og deltakere, hemmelige luker, kontoer, eksport og import |
-| [Home Assistant og lese-API](https://github.com/cskogstrand/julebrus-test/blob/main/docs/home-assistant.md) | API-nøkler, REST-sensorer, smaksplanen som kalender og dagens brus med bilde |
+| [Bruk og administrasjon](https://github.com/cskogstrand/julebrus-test/blob/main/docs/bruk.md) | Lag en kalender, legg inn bruser og deltakere, gi poeng, hemmelige luker, kontoer og data |
+| [Home Assistant og lese-API](https://github.com/cskogstrand/julebrus-test/blob/main/docs/home-assistant.md) | API-nøkler, REST-sensorer, brusene som kalender og dagens brus med bilde |
 | [Drift og utvikling](https://github.com/cskogstrand/julebrus-test/blob/main/docs/utvikling.md) | Kjør uten Home Assistant, HTTPS-proxy, sikkerhetskopi, tester og publisering |
 | [Appdokumentasjon](https://github.com/cskogstrand/julebrus-test/blob/main/DOCS.md) | Nettverk og sikkerhetskopi i Home Assistant |

@@ -2,26 +2,26 @@
 
 ## Lese-API
 
-Opprett en API-nøkkel under **Konto → API-nøkler**. Kopier nøkkelen når den vises. Send `Authorization: Bearer <nøkkel>` ved hvert kall. Klienter som bare støtter Basic auth, kan sende nøkkelen som passord med et vilkårlig brukernavn. Et avvist kall svarer 401 med `WWW-Authenticate: Basic`. En vanlig konto kan lese egne tester og tester der den er tilknyttet som deltaker. Administratorer kan lese alle tester. Eieren kan tilbakekalle nøkkelen i appen.
+En administrator lager API-nøkler under **Admin → Home Assistant**. Kopier nøkkelen med en gang, for den vises bare én gang. Send `Authorization: Bearer <nøkkel>` ved hvert kall. Klienter som bare støtter Basic auth, kan sende nøkkelen som passord med et vilkårlig brukernavn. Et avvist kall svarer 401 med `WWW-Authenticate: Basic`. I API-et heter en kalender `test`. Nøkler fra en administrator kan lese alle kalendere. En vanlig konto kan ikke lage nye nøkler i appen, men de den har fra før, virker og leser kalenderne kontoen er med i. Eieren kan slette en nøkkel i appen, og da slutter den å virke med en gang.
 
 Hver nøkkel har et tilgangsnivå, som heter `access` i API-et.
 
-- `participant` (**Deltakervisning**) er forvalget i appen. Nøkkelen ser testene som en deltaker gjør, selv om kontoen er testleder eller administrator. I tester med `peek` skjuler den også kommende bruser, fordi et dashboard ikke kan velge å kikke. Bruk den på dashboards der kommende bruser ikke skal avsløres. Da trenger du ikke logge inn med en annen konto for å lage den.
-- `full` (**Full tilgang**) ser alt kontoen ser. Nøkler fra før tilgangsnivåene fantes har dette nivået, og det gjelder også når `access` ikke er med i `POST /api/tokens`.
+- `participant` (**Ser det deltakerne ser**) er det **Lag nøkkel** gir. Nøkkelen ser kalenderne slik en deltaker gjør, også når kontoen er testleder eller administrator. I kalendere med `peek` skjuler den også kommende bruser, fordi et dashbord ikke kan velge å tjuvtitte.
+- `full` (**Full tilgang**) ser alt kontoen ser, også bruser i lukkede luker. Den lages under **Nøkkel med full tilgang**. Nøkler fra før tilgangsnivåene fantes har dette nivået, og det gjelder også når `access` ikke er med i `POST /api/tokens`.
 
-I en test med skjulte luker (`reveal` er `hidden`, eller `peek` for nøkler med deltakervisning) får bare nøkler med full tilgang fra testlederen og administratorer se kommende bruser. For andre nøkler kommer en brus med senere dato enn i dag, norsk tid, med `hidden: true`, tomme verdier i `name`, `color`, `sugar` og `container` og uten produktfeltene. Vurderingene av slike bruser holdes utenfor `scoreCount`, `leaderboard` og `winners` til dagen kommer.
+I en kalender med hemmelige luker (`reveal` er `hidden`, eller `peek` for nøkler som ser det deltakerne ser) får bare nøkler med full tilgang fra testlederen og administratorer se kommende bruser. For andre nøkler kommer en brus med senere dato enn i dag, norsk tid, med `hidden: true`, tomme verdier i `name`, `color`, `sugar` og `container` og uten produktfeltene. Poengene til slike bruser holdes utenfor `scoreCount`, `leaderboard` og `winners` til dagen kommer.
 
 | GET | Innhold i JSON-svaret |
 | --- | --- |
-| `/api/v1/tests` | `tests` med én oppsummering per tilgjengelig test. Hver har `id`, `name`, `startDate`, `endDate`, `entryCount`, `participantCount` og `scoreCount`. |
+| `/api/v1/tests` | `tests` med én oppsummering per kalender nøkkelen kan lese. Hver har `id`, `name`, `startDate`, `endDate`, `entryCount`, `participantCount` og `scoreCount`. |
 | `/api/v1/tests/{id}` | Alle oppsummeringsfeltene på toppnivå, pluss `calendar`, `leaderboard`, `winners` og `participants` med `id` og `name`. |
 | `/api/v1/tests/{id}/calendar` | `calendar` med `id`, `date`, `name`, `bonus`, `color`, `sugar` og `container` per brus, og `productId`, `brand` og `productName` for bruser som er koblet til et produkt. Datoer følger `YYYY-MM-DD`. Skjulte kommende bruser har også `hidden: true`. |
-| `/api/v1/tests/{id}/leaderboard` | `leaderboard` og `winners`. Begge er lister med `entryId`, `name`, `rank`, `average` og `count` (antall vurderinger). Alle på delt førsteplass er med i `winners`. Begge lister er tomme før første vurdering. |
-| `/api/v1/tests/{id}/calendar.ics` | Ikke JSON, men en iCalendar-feed (`text/calendar`). Hver brus er en heldagshendelse med brusens `id` som `UID`. Bonusbruser har «(bonus)» etter navnet, og skjulte kommende bruser heter «Skjult brus». Bruser med vurderinger har snitt, antall vurderinger og plassering i beskrivelsen. |
-| `/api/v1/tests/{id}/today` | `date` (i dag, norsk tid), `photo` (om dagens brus har bilde) og `entries` med dagens bruser, hovedbrusen først og bonusbruser etter. Hver brus har feltene fra `calendar`, pluss `average`, `count` og `rank` fra resultatlisten. `average` og `rank` er `null` før første vurdering. |
-| `/api/v1/tests/{id}/today.jpg` | Ikke JSON, men bildet av dagens brus (`image/jpeg`). Hovedbrusens bilde brukes først, ellers bildet til første bonusbrus som har et. En brus uten eget bilde bruker produktbildet. Svarer 404 når ingen av dagens bruser har bilde. |
+| `/api/v1/tests/{id}/leaderboard` | `leaderboard` og `winners`. Begge er lister med `entryId`, `name`, `rank`, `average` og `count` (hvor mange som har gitt poeng). En brus er med når alle rundt bordet er ferdige med den. Alle på delt førsteplass er med i `winners`. Begge lister er tomme til den første brusen er ferdig. |
+| `/api/v1/tests/{id}/calendar.ics` | Ikke JSON, men en iCalendar-feed (`text/calendar`). Hver brus er en heldagshendelse med brusens `id` som `UID`. Bonusbruser har «(bonus)» etter navnet, og skjulte kommende bruser heter «Skjult brus». Bruser alle er ferdige med, har snitt, antall vurderinger og plass i beskrivelsen. |
+| `/api/v1/tests/{id}/today` | `date` (i dag, norsk tid), `photo` (om dagens brus har bilde) og `entries` med dagens bruser, hovedbrusen først og bonusbruser etter. Hver brus har feltene fra `calendar`, pluss `average`, `count` og `rank` fra resultatlisten. `average` og `rank` er `null` til alle er ferdige med brusen. |
+| `/api/v1/tests/{id}/today.jpg` | Ikke JSON, men bildet av dagens brus (`image/jpeg`). Hovedbrusens bilde brukes først, ellers bildet til første bonusbrus som har et. En luke uten eget bilde bruker det nyeste bildet av brusen. Svarer 404 når ingen av dagens bruser har bilde. |
 | `/api/v1/tests/{id}/unscored` | `date` (i dag, norsk tid) og `entries` med bruser til og med i dag som minst én deltaker ikke har gitt poeng, eldste først. Hver brus har feltene fra `calendar`, pluss `missing` med `id` og `name` for deltakerne som mangler, og `image`, en signert lenke til bildet, eller `null` uten bilde. Deltakere som står over brusen, regnes som ferdige. Listen er tom når alle er ajour. |
-| `/api/v1/tests/{id}/entries/{entryId}.jpg` | Ikke JSON, men bildet av brusen med denne `id`-en (`image/jpeg`). En brus uten eget bilde bruker produktbildet. Svarer 404 når brusen ikke finnes, ikke har bilde eller er skjult for nøkkelen. |
+| `/api/v1/tests/{id}/entries/{entryId}.jpg` | Ikke JSON, men bildet av brusen med denne `id`-en (`image/jpeg`). En luke uten eget bilde bruker det nyeste bildet av brusen. Svarer 404 når brusen ikke finnes, ikke har bilde eller er skjult for nøkkelen. |
 
 For å finne test-ID-en kan du sette nøkkelen i skallvariabelen `JULEBRUS_TOKEN` og hente listen.
 
@@ -31,7 +31,7 @@ curl --fail-with-body -H "Authorization: Bearer ${JULEBRUS_TOKEN}" http://127.0.
 
 ## Home Assistant
 
-Ett REST-kall gir to sensorer. Den ene viser hvem som leder og beholder alle delte vinnere som attributt. Den andre viser antall bruser i dag og inneholder hele smaksplanen, inkludert bonusbruser. Med skjulte luker viser planen navnene på kommende bruser bare med en nøkkel med full tilgang fra testlederen eller en administrator. Bruk en adresse Home Assistant kan nå, og bytt ut test-ID-en og nøkkelen i `secrets.yaml`. Eksemplet bygger på [Home Assistants REST-integrasjon](https://www.home-assistant.io/integrations/rest/).
+Ett REST-kall gir to sensorer. Den ene viser hvem som leder, med alle på delt førsteplass som attributt. Den andre viser antall bruser i dag, med hele kalenderen og bonusbrusene som attributt. Er lukene hemmelige, trengs en nøkkel med full tilgang for å se navnene på kommende bruser. Bruk en adresse Home Assistant kan nå, og bytt ut test-ID-en og nøkkelen i `secrets.yaml`. Teksten under **Sensorer** i **Admin → Home Assistant** har adressen til kalenderen din fylt ut. Eksemplet bygger på [Home Assistants REST-integrasjon](https://www.home-assistant.io/integrations/rest/).
 
 ```yaml
 # secrets.yaml
@@ -64,10 +64,10 @@ rest:
 
 ### Kalender i Home Assistant
 
-Smaksplanen kan bli en ekte kalender-entitet med [Remote Calendar](https://www.home-assistant.io/integrations/remote_calendar/). Da vises den i kalendervisningen og kan starte automasjoner med triggeren for kalenderhendelser.
+Brusene kan bli en ekte kalender-entitet med [Remote Calendar](https://www.home-assistant.io/integrations/remote_calendar/). Da vises den i kalendervisningen og kan starte automasjoner med triggeren for kalenderhendelser.
 
-1. Opprett en nøkkel med **Deltakervisning** i Brusklubben, så avslører ikke kalenderen kommende bruser.
-2. I Home Assistant går du til **Innstillinger → Enheter og tjenester → Legg til integrasjon → Remote Calendar**. Oppgi `https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/calendar.ics`.
+1. Åpne **Admin → Home Assistant** i Brusklubben, velg kalenderen, kopier adressen og trykk **Lag nøkkel**. Nøkkelen avslører ikke kommende bruser.
+2. I Home Assistant går du til **Innstillinger → Enheter og tjenester → Legg til integrasjon → Remote Calendar**. Lim inn adressen, for eksempel `https://brus.eksempel.no/api/v1/tests/SETT_INN_TEST_ID/calendar.ics`.
 3. Home Assistant ber om brukernavn og passord. Skriv et vilkårlig brukernavn, for eksempel `ha`, og nøkkelen som passord.
 
 Remote Calendar henter feeden én gang i døgnet. Da kommer navnet på dagens brus og nye poeng sent. For hyppigere oppdatering slår du av **Aktiver polling for endringer** under integrasjonens systemvalg og legger til en automasjon. Bytt ut entitets-ID-en med den Home Assistant ga kalenderen.
@@ -88,7 +88,7 @@ Stillingen passer best i REST-sensorene ovenfor, som oppdateres hvert minutt. Ka
 
 ### Dagens brus med bilde
 
-`/today` gir navn, detaljer og poeng for dagens brus, og `/today.jpg` gir bildet. Navnet er synlig på dagen for alle nøkler, så en nøkkel med **Deltakervisning** holder.
+`/today` gir navn, detaljer og poeng for dagens brus, og `/today.jpg` gir bildet. Navnet er synlig på dagen for alle nøkler, så en vanlig nøkkel holder.
 
 Legg til en ressurs til i `rest:`-listen i `configuration.yaml`, og legg adressen i `secrets.yaml`. Sensoren «Dagens julebrus» viser navnet og har hele dagens liste som attributt. Sensoren «Dagens julebrus snitt» viser snittet med én desimal.
 
@@ -174,7 +174,7 @@ Et kort kan bruke `image` rett i `<img src>`, uten nøkkel, innlogging eller Gen
 - **Adresse:** lenken bruker `PUBLIC_ORIGIN` når den er satt, ellers adressen i API-kallet. Skjermen som viser kortet, må nå den samme adressen. Bruk derfor ikke `localhost` eller et internt containernavn i `julebrus_unscored_url`. Bak en HTTPS-proxy uten `PUBLIC_ORIGIN` må proxyen sende `Host` og `X-Forwarded-Proto: https`.
 - **HTTPS:** nettleseren kan blokkere bilder over `http` når dashbordet kjører på `https`.
 - **Varighet:** lenken er lik hele døgnet (UTC) og virker i minst 24 og høyst 48 timer. Den byttes også når brusen får nytt bilde, og da slutter den gamle å virke.
-- **Tilgang:** alle som har lenken, kan se det ene bildet til den utløper. Lenken slutter å virke når API-nøkkelen som ga den, tilbakekalles, eller når kontoen mister tilgang til testen. Et bilde nettleseren alt har lastet, kan fortsatt ligge i hurtiglageret. Ugyldige og utløpte lenker svarer 403.
+- **Tilgang:** alle som har lenken, kan se det ene bildet til den utløper. Lenken slutter å virke når API-nøkkelen som ga den, slettes, eller når kontoen mister tilgang til kalenderen. Et bilde nettleseren alt har lastet, kan fortsatt ligge i hurtiglageret. Ugyldige og utløpte lenker svarer 403.
 
 Trenger du en kamera-entitet i stedet, kan Generic Camera hente `/api/v1/tests/{id}/entries/{entryId}.jpg` med API-nøkkelen, på samme måte som for dagens brus.
 

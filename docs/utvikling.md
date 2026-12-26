@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-Åpne appen på adressen Vite skriver i terminalen, vanligvis [localhost:5173](http://localhost:5173). Ved første oppstart skriver API-serveren en **oppsettsnøkkel** i samme terminal. Bruk nøkkelen for å opprette første administrator i appen. For en fast nøkkel ved installasjon kan du sette miljøvariabelen `JULEBRUS_SETUP_KEY` før oppstart.
+Åpne appen på adressen Vite skriver i terminalen, vanligvis [localhost:5173](http://localhost:5173). Ved første oppstart skriver API-serveren en **oppsettsnøkkel** i samme terminal. Bruk nøkkelen for å lage den første kontoen i appen. For en fast nøkkel ved installasjon kan du sette miljøvariabelen `JULEBRUS_SETUP_KEY` før oppstart.
 
 For å kjøre den ferdigbygde appen og API-et på én port bruker du følgende etter `npm ci`.
 
@@ -22,9 +22,9 @@ npm start
 
 Ved drift bak en HTTPS-proxy peker du proxyen til Node-serveren og setter `PUBLIC_ORIGIN` til appens offentlige adresse, for eksempel `https://brus.eksempel.no`, uten avsluttende skråstrek. Dette aktiverer også Secure på innloggingskapselen. Du kan sette `COOKIE_SECURE=true` direkte når proxyen beholder Host-headeren. Bruk HTTPS når trafikken går over et ubeskyttet nett.
 
-### Testdata fra 2025
+### Kalenderen fra 2025
 
-For å fylle den lokale databasen med 2025-testen fra terminalen, kjør `npm run seed:2025`. Skriptet bruker samme database som serveren og kan kjøres på nytt. På en tom database får den første administratoren eierskap når du fullfører oppsettet. I en eksisterende database blir den tidligst opprettede administratoren eier. Du kan også bruke en separat testdatabase:
+For å legge kalenderen fra 2025 i den lokale databasen, kjør `npm run seed:2025`. Skriptet bruker samme database som serveren og kan kjøres på nytt. På en tom database får den første administratoren eierskap når du fullfører oppsettet. I en eksisterende database blir den tidligst opprettede administratoren eier. Du kan også bruke en separat testdatabase:
 
 ```sh
 JULEBRUS_DB=data/prove.sqlite npm run seed:2025
@@ -55,7 +55,7 @@ Databasen ligger i `data/julebrus.sqlite`. Sett `JULEBRUS_DB` til ønsket absolu
 sqlite3 data/julebrus.sqlite ".backup 'data/julebrus-backup.sqlite'"
 ```
 
-Flytt kopien til et privat sikkerhetskopiområde. Den inneholder vurderinger, navn og innloggingsdata. Ved gjenoppretting stopper du appen, peker `JULEBRUS_DB` på den gjenopprettede kopien i en egen katalog og starter appen igjen.
+Flytt kopien til et privat sikkerhetskopiområde. Den inneholder poeng, navn og innloggingsdata. Ved gjenoppretting stopper du appen, peker `JULEBRUS_DB` på den gjenopprettede kopien i en egen katalog og starter appen igjen.
 
 ```sh
 npm test
