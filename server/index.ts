@@ -607,7 +607,7 @@ export function createApp(options: ServerOptions) {
           json(response, await updateAccount(db, request, edited[1], body, true, authorize))
           return
         }
-        const match = /^\/api\/tests\/([^/]+)(?:\/(entries|participants|scores|calendar))?$/.exec(
+        const match = /^\/api\/tests\/([^/]+)(?:\/(entries|participants|scores|calendar|finish))?$/.exec(
           path,
         )
         requireValue(match, 404, 'Ukjent API-endepunkt.')

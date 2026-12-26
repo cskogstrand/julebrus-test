@@ -552,6 +552,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
     )
     let resultId = id
     let ids: string[] | undefined
+    let skipped: number | undefined
     switch (action) {
       case '': {
         const name = field(data.name, 'testnavn', 160)
@@ -830,11 +831,29 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         )
         break
       }
+      // Whoever lacks points on a soda up to today sits it out. A soda nobody tasted gets no score, so it
+      // stays out of the standings, and nobody is missing on it any more.
+      case 'finish': {
+        const today = osloToday()
+        const added = test.entries
+          .filter((e) => e.date <= today)
+          .flatMap((e) =>
+            missing(test, e.id).map((p) => ({ entryId: e.id, participantId: p.id })),
+          )
+        if (!added.length) return { id, skipped: 0 }
+        ;(test.skips ??= []).push(...added)
+        skipped = added.length
+        record(
+          test,
+          `${user.name} avsluttet kalenderen. De som manglet poeng, står over (${added.length} ${added.length === 1 ? 'gang' : 'ganger'}).`,
+        )
+        break
+      }
       default:
         throw new HttpError(404, 'Ukjent handling.')
     }
     db.prepare('UPDATE tests SET document = ? WHERE id = ?').run(JSON.stringify(test), id)
-    return { id: resultId, ids }
+    return { id: resultId, ids, skipped }
   })
 }
 

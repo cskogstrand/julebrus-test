@@ -1123,6 +1123,54 @@ test('bytte av brus i en luke tar ikke med det gamle bildet, men lagrer et nytt'
   }
 })
 
+test('testlederen avslutter kalenderen, og de som mangler poeng, står over', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Slutt', startDate: day(-3), endDate: day(1) })
+    const path = '/tests/' + id
+    const current = async () => (await owner.state()).tests[0]
+    const leader = (await current()).participants[0].id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const add = async (name: string, offset: number): Promise<string> =>
+      (await owner.ok(path + '/entries', { name, date: day(offset) })).id
+    const half = await add('Halvferdig', -2)
+    const untasted = await add('Ingen smakte', -1)
+    const todays = await add('Dagens', 0)
+    const planned = await add('Kommende', 1)
+    const score = { taste: 5, texture: 6, christmas: 7 }
+    await owner.ok(path + '/scores', { ...score, entryId: half, participantId: leader })
+    const { token } = await owner.ok('/tokens', { name: 'Dashboard' })
+    const unscored = async () =>
+      (await owner.ok('/v1' + path + '/unscored', undefined, token)).entries.map(
+        (e: { id: string }) => e.id,
+      )
+    assert.deepEqual(await unscored(), [half, untasted, todays])
+
+    assert.equal((await member.send(path + '/finish', {})).status, 403)
+    assert.equal((await client(base).send(path + '/finish', {})).status, 401)
+    assert.deepEqual(await owner.ok(path + '/finish', {}), { id, skipped: 5 })
+    const after = await current()
+    assert.deepEqual(await unscored(), [])
+    // The half-tasted soda gets its place, the untasted ones get none, and tomorrow's still waits.
+    assert.deepEqual(standings(after).map((row) => row.entryId), [half])
+    assert.ok(!after.skips!.some((s) => s.entryId === planned))
+    assert.equal(after.scores.length, 1)
+    assert.match(after.activity[0].text, /^Arrangør avsluttet kalenderen\..*5 ganger/)
+    // Nothing left to do: nothing is saved or logged.
+    assert.deepEqual(await admin.ok(path + '/finish', {}), { id, skipped: 0 })
+    assert.deepEqual(await current(), after)
+
+    // Undone for one person, and they are asked again.
+    await owner.ok(path + '/scores', { entryId: half, participantId: pid, skip: false })
+    assert.deepEqual(await unscored(), [half])
+    await member.ok(path + '/scores', { ...score, entryId: half, participantId: pid })
+    assert.equal(standings(await current())[0].count, 2)
+  } finally {
+    await stop(server)
+  }
+})
+
 test('en ny deltaker midt i kalenderen står over brusene de andre er ferdige med', async () => {
   const { server, base } = await start(':memory:')
   try {
