@@ -46,6 +46,8 @@
   display: grid;
   justify-items: start;
   gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .soda-when {
@@ -56,7 +58,8 @@
   font-weight: 700;
 }
 .soda-result {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-column: 1 / -1;
   align-items: center;
   gap: 12px;
@@ -75,10 +78,11 @@
 .sheet-title:focus {
   outline: none;
 }
+.soda-result .next-soda {
+  grid-column: 1 / -1;
+}
 .soda-result-state {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  display: block;
   color: var(--ink-2);
   font-size: var(--t-14);
 }
@@ -173,7 +177,7 @@
   background: var(--pink);
 }
 
-/* Scoring view: the soda, who is scoring, three pads, save */
+/* Scoring view: the soda, the score sheet, and everyone else's for the leader */
 .scoring {
   display: grid;
   gap: 24px;
@@ -225,53 +229,13 @@
 .sheet-head .icon-button {
   margin: -4px -8px -4px 0;
 }
-/* One row to switch scorer; it scrolls sideways inside the card when the table is large. */
-.scorers {
-  /* Positioned, so the hidden labels scroll with the row. Otherwise they widen the page and shift the tab bar. */
-  position: relative;
-  display: flex;
-  gap: 6px;
-  margin-inline: -12px;
-  padding: 4px 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.scorer {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px dashed var(--numeral);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--ink-2);
-  font-size: var(--t-14);
-  font-weight: 700;
-  white-space: nowrap;
-}
-.scorer > .avatar {
-  width: 24px;
-  height: 24px;
-  margin-left: -8px;
-}
-.scorer.done {
-  border: 1px solid var(--mint);
-  background: var(--mint);
-  color: var(--ink);
-}
-.scorer:hover {
-  border-color: var(--ink-3);
-}
-.scorer[aria-pressed='true'] {
-  border: 1px solid var(--ink);
-  background: var(--lilac);
-  color: var(--ink);
-}
 /* One row per criterion; only the open one shows its pad. */
 .criterion {
   display: grid;
+  gap: 4px;
+}
+.criterion-row {
+  display: flex;
   gap: 4px;
 }
 .criterion-toggle {
@@ -305,29 +269,19 @@
 .criterion-toggle:hover {
   box-shadow: inset 0 0 0 1px var(--ink-3);
 }
-/* Locked points stay readable; only the pad is gone. */
-.criterion-toggle:disabled {
-  opacity: 1;
-}
-.criterion-toggle:disabled svg:last-child {
-  display: none;
-}
 .criterion-value {
   font-size: var(--t-18);
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
-/* Twelve keys in two rows: 0 to 10, and the half point in the last place. */
-.pad {
-  position: relative;
-}
+/* Eleven keys in two rows: 0 to 10. */
 .pad-numbers {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
 }
 .pad-numbers label,
-.pad-half {
+.criterion-half {
   position: relative;
   display: grid;
   place-items: center;
@@ -344,18 +298,17 @@
     background-color 150ms ease-out,
     color 150ms ease-out;
 }
-.pad-half {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: calc((100% - 5 * 4px) / 6);
+/* Beside a criterion that has its number. */
+.criterion-half {
+  flex: none;
+  width: 56px;
 }
 .pad-numbers label:hover,
-.pad-half:hover {
+.criterion-half:hover {
   box-shadow: inset 0 0 0 1px var(--ink-3);
 }
 .pad-numbers label:has(:checked),
-.pad-half[aria-pressed='true'] {
+.criterion-half[aria-pressed='true'] {
   background: var(--ink);
   color: var(--ground);
 }
@@ -409,29 +362,11 @@
 .sheet-actions:last-child {
   border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
 }
-.sheet-buttons {
-  display: grid;
-  grid-auto-columns: auto;
-  grid-auto-flow: column;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.sheet-buttons > .button {
-  min-width: 0;
-}
 .sheet .button > .avatar {
   width: 24px;
   height: 24px;
   margin-left: -8px;
   font-size: var(--t-12);
-}
-.sheet > .button.quiet {
-  margin-top: -10px;
-}
-.scorer .muted {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 .table-now {
   display: grid;
@@ -524,14 +459,8 @@
   padding: 6px 12px 6px 16px;
 }
 
-@media (pointer: coarse) {
-  .scorer {
-    min-height: 44px;
-  }
-}
 @media (min-width: 760px) {
   .soda-head {
-    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 20px 24px;
   }
   .soda-portrait {
@@ -542,7 +471,12 @@
     --bottle: 96px;
   }
   .soda-result {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px 16px;
+  }
+  .soda-result .next-soda {
     grid-column: auto;
+    max-width: 360px;
   }
   .round-cols,
   .who-line {
@@ -600,13 +534,12 @@
   .sheet {
     padding: 12px 20px 8px;
   }
-  .scorers,
   .sheet-actions {
     margin-inline: -20px;
     padding-inline: 20px;
   }
   .pad-numbers label,
-  .pad-half,
+  .criterion-half,
   .criterion-toggle {
     height: 48px;
   }

@@ -2,13 +2,13 @@
 version: 1
 slug: "src-pages-calendar-tsx"
 primary_target: "src/pages/Calendar.tsx"
-related_targets: ["src/pages/Day.tsx", "src/pages/Finale.tsx", "src/pages/calendar.css", "src/pages/day.css"]
+related_targets: ["src/pages/Day.tsx", "src/pages/Finale.tsx", "src/pages/CatchUp.tsx", "src/pages/left.ts", "src/pages/calendar.css", "src/pages/catch-up.css", "src/pages/day.css"]
 ---
 
 # Catching up on several sodas: the top card on Luker and the door after saving
 
 Scope: the top card on Luker, the result field on a door, and the podium after the last day. Mode: Operate.
-Shaped, not built. The approved plan (`FORENKLING.md`) stands in for the owner's interview; lines marked (assumed)
+Built 26 December 2026. The approved plan (`FORENKLING.md`) stands in for the owner's interview; lines marked (assumed)
 were decided here to fill a gap in it. The world is the one in `DESIGN.md`: no new colours, type, radii or components.
 
 ## Job
@@ -48,7 +48,8 @@ to red on every phone when the last person has scored. That turn is the memorabl
   "Mangler Kari, Ola og 2 til". Today's row says "I dag". A bonus soda says "Bonusbrus" before the rest.
 - At most five rows, then a quiet "Vis alle 12" that opens the rest in place. If today's soda falls outside the five, it
   takes the fifth row (assumed), since the plan promises it right under the card.
-- "Rundt bordet" with its person chips is left out while behind: the list says who is missing. (assumed)
+- "Rundt bordet" with its person chips is left out of the card for an older soda: the text says who is missing.
+  Today's card keeps it, since today's soda is not in the list then.
 - The red button and the first list rows fit in 375 × 812 above the bottom bar.
 
 | State | Card | List |
@@ -57,7 +58,7 @@ to red on every phone when the last person has scored. That turn is the memorabl
 | Behind, I am done | Today's card as it is now, under "3 bruser igjen" | Every soda left except today's, with names |
 | Behind, no soda today, I am done | "Ingen brus i dag" as now | The same |
 | Not behind | Today's card as it is now, no count, no list | – |
-| Test leader who is not at the table | Today's card with "Gi poeng for Lars" as now | A row opens the door, where they can score |
+| Test leader who is not at the table | Today's card with "Gi poeng for Bestemor": guests first, then those with an account | A row opens the door, where they can score |
 | Planned calendar, or no sodas | As now | – |
 
 ## The door after saving
@@ -67,7 +68,7 @@ with the soda, not only right after a save, so a phone that slept shows the same
 
     While someone is missing                 When everyone is done
     [lock]  Venter på Ola og Bestemor        [6,5]  2. plass av 10 bruser
-            3 av 5 har gitt poeng                   Alle har gitt poeng · 4 igjen
+            Poengene vises når alle er ferdige      Alle har gitt poeng · 4 igjen
     [ Neste: 10 Nordlys ]  secondary         [ Neste: 10 Nordlys ]  primary
 
 - "Neste" is a link to my sheet for that soda: `links.day(test.id, next.date, { entryId: next.id, participantId: me.id })`.
@@ -84,8 +85,8 @@ with the soda, not only right after a save, so a phone that slept shows the same
 | What is left | Text | Button |
 | --- | --- | --- |
 | I have a next soda | "… · 4 igjen" | "Neste: 10 Nordlys" |
-| I am done, others are not | "Du har gitt poeng til alle" (assumed) | "Se stillingen", secondary |
-| Nobody is missing anything | "Alle bruser er smakt" | "Se stillingen", primary |
+| I am done, others are not | "Du mangler ingen bruser", also true for someone sitting out | "Se stillingen", secondary |
+| Nobody is missing anything | "Alle åpnede bruser er smakt", after the last day "Alle bruser er smakt" | "Se stillingen", primary |
 
 Leader with one phone for the table: "Lagre og neste" goes through the guests on this soda first. The result field comes
 after the last of them, and "Neste" is the leader's own next soda. A leader who is not at the table gets the next soda in
@@ -100,7 +101,7 @@ after the last of them, and "Neste" is the leader's own next soda. A leader who 
 - The test leader also gets "Avslutt kalenderen", quiet and last, with a dialog that says how many sodas are affected and
   that everyone missing will sit them out.
 - `finished` with standings: "Vinneren er kåret", as now. `finished` without any: no winner is named.
-- The podium uses `topThree`, so a shared third place brings everyone on it.
+- The podium has three steps. Anyone else sharing the last place is named under it: "Delt 3. plass med Nordlys".
 
 ## Boundaries
 
@@ -108,4 +109,6 @@ after the last of them, and "Neste" is the leader's own next soda. A leader who 
 - The score sheet shows nothing new while people taste.
 - State is never colour alone: lock, check, names and button text carry it in both themes.
 - "Forrige/neste luke" at the bottom of the door stays for browsing.
-- One red button per screen.
+- One red button per screen. A door with a bonus soda shows "Neste" once, at the last soda I am done with, and
+  "Gi poeng" on the other turns quiet while "Neste" is red.
+- My own new points give no message: the door shows them, and a message would cover the next sheet.
