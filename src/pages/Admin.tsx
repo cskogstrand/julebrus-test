@@ -30,13 +30,12 @@ import './account.css'
 
 const clearPhrase = 'TØM DATABASE'
 const maxFileSize = 32 * 1024 * 1024
-const roleLabel = { admin: 'Administrator', user: 'Bruker' }
 const blankUser = { firstName: '', lastName: '', username: '', password: '', role: 'user' }
 
 const fileSize = (bytes: number) =>
   bytes < 1024 * 1024
-    ? Math.max(1, Math.round(bytes / 1024)) + ' KiB'
-    : points(bytes / 1024 / 1024) + ' MiB'
+    ? Math.max(1, Math.round(bytes / 1024)) + ' KB'
+    : points(bytes / 1024 / 1024) + ' MB'
 
 function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
   const [shown, setShown] = useState(false)
@@ -101,7 +100,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
 
   return (
     <Dialog
-      title={'Rediger ' + user.name}
+      title={'Endre ' + user.name}
       unsaved={picture !== undefined || JSON.stringify(draft) !== JSON.stringify(opened)}
       onClose={() => !busy && onClose()}
     >
@@ -145,12 +144,12 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
         </Field>
         <Field
           label="Rolle"
-          hint="Administratorer styrer brukere, database og alle kalendere."
+          hint="Administratorer styrer kontoer, data og alle kalendere."
           error={errors.role}
         >
           <select value={draft.role} onChange={edit('role')}>
-            <option value="user">{roleLabel.user}</option>
-            <option value="admin">{roleLabel.admin}</option>
+            <option value="user">Vanlig konto</option>
+            <option value="admin">Administrator</option>
           </select>
         </Field>
         <Field
@@ -159,7 +158,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
             'Valgfritt, 10–256 tegn. Med nytt passord blir ' +
             (user.id === p.state.user?.id
               ? 'du logget ut på de andre enhetene dine.'
-              : 'brukeren logget ut overalt.')
+              : 'kontoen logget ut overalt.')
           }
           error={errors.password}
         >
@@ -849,7 +848,7 @@ export default function Admin(p: PageProps) {
       await post('users', draft)
       setDraft(blankUser)
       await p.reload()
-      p.notify('Brukerkontoen til ' + name + ' er opprettet.')
+      p.notify('Kontoen til ' + name + ' er opprettet.')
     })
   }
   const usernameError = creating.error.startsWith('Brukernavnet') ? creating.error : undefined
@@ -944,8 +943,10 @@ export default function Admin(p: PageProps) {
 
       {tab === 'brukere' && (
         <section className="stack" aria-labelledby="admin-users">
-          <h2 id="admin-users">Kontoer</h2>
-          <ul className="card row-list user-list" aria-label="Brukerkontoer">
+          <h2 id="admin-users" className="sr-only">
+            Kontoer
+          </h2>
+          <ul className="card row-list user-list" aria-label="Kontoer">
             {p.state.users.map((user) => (
               <li key={user.id}>
                 <div className="user-who">
@@ -956,29 +957,26 @@ export default function Admin(p: PageProps) {
                     <small>@{user.username}</small>
                   </div>
                 </div>
-                <span className={user.role === 'admin' ? 'chip info' : 'chip plain'}>
-                  {roleLabel[user.role ?? 'user']}
-                </span>
+                {user.role === 'admin' && <span className="chip info">Administrator</span>}
                 <Button
                   variant="secondary"
-                  aria-label={'Rediger ' + user.name}
+                  aria-label={'Endre ' + user.name}
                   onClick={(event) => {
                     // Safari leaves a clicked button unfocused, and the dialog hands focus back to this one.
                     event.currentTarget.focus()
                     setEditingId(user.id)
                   }}
                 >
-                  Rediger
+                  Endre
                 </Button>
               </li>
             ))}
           </ul>
           <form className="card stack" ref={userForm} onSubmit={createUser}>
             <div className="stack tight">
-              <h3>Ny bruker</h3>
+              <h3>Ny konto</h3>
               <p className="muted">
-                Kontoen kan logge inn med en gang. Gi brukernavnet og passordet videre til den som
-                skal bruke den.
+                Gi brukernavnet og passordet videre til den som skal bruke kontoen.
               </p>
             </div>
             <div className="user-form">
@@ -1023,17 +1021,11 @@ export default function Admin(p: PageProps) {
                   onChange={edit('password')}
                 />
               </Field>
-              <Field label="Rolle" hint="Administratorer styrer brukere, database og alle kalendere.">
-                <select value={draft.role} onChange={edit('role')}>
-                  <option value="user">{roleLabel.user}</option>
-                  <option value="admin">{roleLabel.admin}</option>
-                </select>
-              </Field>
             </div>
             {!usernameError && !passwordError && <ErrorNote>{creating.error}</ErrorNote>}
             <div className="row">
               <Button type="submit" busy={creating.busy && 'Oppretter …'}>
-                Opprett bruker
+                Opprett konto
               </Button>
             </div>
           </form>
