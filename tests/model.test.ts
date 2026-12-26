@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Entry, TasteTest } from "../shared/types.ts";
 import { unsealed } from "../shared/ranking.ts";
+import { newestOnly } from "../src/api.ts";
 import {
   avatarSrc,
   containerShape,
@@ -320,3 +321,24 @@ test('poeng er forseglet til alle rundt bordet har gitt poeng eller står over',
   sealedTest.skips.push({ entryId: 'e', participantId: 'b' })
   assert.equal(unsealed(sealedTest, 'e'), true)
 })
+
+test("en lasting som blir forbigått, venter på den nyeste", async () => {
+  const finish: (() => void)[] = [];
+  let state = "";
+  const load = newestOnly(async (isNewest) => {
+    const n = finish.length;
+    await new Promise<void>((resolve) => finish.push(resolve));
+    if (isNewest()) state = "lasting " + n;
+  });
+  const seen: string[] = [];
+  const first = load().then(() => seen.push(state));
+  const second = load().then(() => seen.push(state));
+  finish[0]();
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.deepEqual([state, seen], ["", []]);
+  const third = load().then(() => seen.push(state));
+  finish[1]();
+  finish[2]();
+  await Promise.all([first, second, third]);
+  assert.deepEqual(seen, ["lasting 2", "lasting 2", "lasting 2"]);
+});

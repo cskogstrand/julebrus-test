@@ -16,3 +16,17 @@ export async function post<T = { id?: string }>(path: string, body: object = {})
   if (!response.ok) throw new Error(data.error || 'Kunne ikke lagre. Prøv igjen.')
   return data
 }
+
+// Makes a load where only the newest call counts. A call overtaken by a newer one resolves with that
+// one, so whoever waits for it finds the newest state in place.
+export function newestOnly(load: (isNewest: () => boolean) => Promise<void>) {
+  let calls = 0
+  let newest: Promise<void> | undefined
+  return () => {
+    const call = ++calls
+    const isNewest = () => call === calls
+    const done: Promise<void> = load(isNewest).then(() => (isNewest() ? undefined : newest))
+    newest = done
+    return done
+  }
+}

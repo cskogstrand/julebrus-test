@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import type { AppState, Score, SodaOptions, TasteTest, User } from '../shared/types'
-import { post } from './api'
+import { newestOnly, post } from './api'
 import { appVersion } from './version'
 import { dateLabel, osloToday, periodLabel } from './format'
 import {
@@ -507,7 +507,6 @@ function App() {
   const [update, setUpdate] = useState('')
   const [, setPeeks] = useState(0)
 
-  const generation = useRef(0)
   const identity = useRef<string | null>(null)
   // What the stable callbacks below need from the latest render.
   const live = useRef({ route })
@@ -519,13 +518,12 @@ function App() {
   const position = useRef(0)
   const reverting = useRef(false)
 
-  const reload = useCallback(async () => {
-    const v = ++generation.current
+  const reload = useMemo(() => newestOnly(async (isNewest) => {
     try {
       const response = await fetch('/api/state', { cache: 'no-store' })
       if (!response.ok) throw new Error('state')
       const json: AppState = await response.json()
-      if (v !== generation.current) return
+      if (!isNewest()) return
       const userId = json.user?.id ?? null
       if (identity.current !== userId) setSearch(false)
       identity.current = userId
@@ -536,10 +534,10 @@ function App() {
       setReady(true)
       setError('')
     } catch {
-      if (v === generation.current)
+      if (isNewest())
         setError('Fikk ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.')
     }
-  }, [])
+  }), [])
 
   const notify = useCallback((text: string, error = false) => {
     setToast({ id: Date.now(), text, error })
