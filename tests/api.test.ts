@@ -1068,6 +1068,57 @@ test('egne poeng kan endres til hele bordet er ferdig, og deretter bare notatet'
   }
 })
 
+test('den som står over en ferdig brus, kan bare tas med igjen av testlederen eller en administrator', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Står over', startDate: day(-1), endDate: day(1) })
+    const path = '/tests/' + id
+    const leader = (await owner.state()).tests[0].participants[0].id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: entryId } = await owner.ok(path + '/entries', { name: 'Brus', date: day(0) })
+    const seat = { entryId, participantId: pid }
+    const points = { taste: 5, texture: 6, christmas: 7 }
+    const saved = async () => {
+      const { scores, skips } = (await owner.state()).tests[0]
+      return { scores, skips }
+    }
+
+    // Until the table is done the participant may undo it, or score straight away.
+    await member.ok(path + '/scores', { ...seat, skip: true })
+    await member.ok(path + '/scores', { ...seat, skip: false })
+    await member.ok(path + '/scores', { ...seat, skip: true })
+    await member.ok(path + '/scores', { ...seat, ...points })
+    await member.ok(path + '/scores', { ...seat, skip: true })
+    // Everyone sits it out: no points to see, so it can still be undone.
+    await owner.ok(path + '/scores', { entryId, participantId: leader, skip: true })
+    await member.ok(path + '/scores', { ...seat, skip: false })
+    await member.ok(path + '/scores', { ...seat, skip: true })
+
+    await owner.ok(path + '/scores', { ...points, entryId, participantId: leader })
+    const before = await saved()
+    for (const body of [{ skip: false }, points, { ...points, previous: null }]) {
+      const stopped = await member.send(path + '/scores', { ...seat, ...body })
+      assert.equal(stopped.status, 403)
+      assert.match(stopped.value.error, /Alle er ferdige med Brus Julebrus\. Be testlederen \S+ ta deg med igjen/)
+    }
+    // Asking for what already is changes nothing.
+    await member.ok(path + '/scores', { ...seat, skip: true })
+    assert.deepEqual(await saved(), before)
+
+    for (const manager of [owner, admin]) {
+      await manager.ok(path + '/scores', { ...seat, skip: false })
+      assert.deepEqual((await saved()).skips, [])
+      await manager.ok(path + '/scores', { ...seat, skip: true })
+      await manager.ok(path + '/scores', { ...seat, ...points })
+      assert.equal((await saved()).scores.length, 2)
+      await manager.ok(path + '/scores', { ...seat, skip: true })
+    }
+  } finally {
+    await stop(server)
+  }
+})
+
 test('poeng lagret i mellomtiden blir ikke overskrevet når avsenderen oppgir hva den så', async () => {
   const { server, base } = await start(':memory:')
   try {
@@ -1218,10 +1269,14 @@ test('en ny deltaker midt i kalenderen står over brusene de andre er ferdige me
         [done, untasted],
       )
     assert.ok(!after.skips!.some((s) => s.entryId === planned))
-    // Editing someone already at the table changes nothing, and the newcomer may still score.
+    // Editing someone already at the table changes nothing. Only the leader can bring the newcomer in on a finished soda.
     await owner.ok(path + '/participants', { id: late, name: 'Sen' })
     assert.deepEqual((await current()).skips, after.skips)
-    await member.ok(path + '/scores', { ...score, entryId: done, participantId: pid })
+    assert.equal(
+      (await member.send(path + '/scores', { ...score, entryId: done, participantId: pid })).status,
+      403,
+    )
+    await owner.ok(path + '/scores', { ...score, entryId: done, participantId: pid })
     assert.equal(standings(await current())[0].count, 3)
   } finally {
     await stop(server)

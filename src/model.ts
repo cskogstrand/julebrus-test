@@ -561,6 +561,11 @@ export const finished = (test: TasteTest, today = osloToday()) =>
 export const sealed = (test: TasteTest, entryId: string) =>
   test.scores.some((s) => s.entryId === entryId) && !unsealed(test, entryId);
 
+// Sitting out a soda the table is done with: only the test leader or an administrator can bring them back.
+export const satOut = (test: TasteTest, entryId: string, participantId: string) =>
+  unsealed(test, entryId) &&
+  !!test.skips?.some((s) => s.entryId === entryId && s.participantId === participantId);
+
 // Does the viewer see this score's points? Their own always, the others' once the soda is unsealed.
 export const shows = (test: TasteTest, score: Score, meId?: string) =>
   score.participantId === meId || unsealed(test, score.entryId);

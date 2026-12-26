@@ -11,6 +11,7 @@ import {
   ranking,
   ribbon,
   roundTable,
+  satOut,
   scoreAverage,
   sealed,
   shows,
@@ -360,7 +361,7 @@ export default function Calendar(p: TestPageProps) {
             )
             return (
               <li key={participant.id}>
-                {p.canManage || participant.id === me?.id ? (
+                {p.canManage || (participant.id === me?.id && !satOut(test, entry.id, participant.id)) ? (
                   <a href={sheet(entry, participant.id)}>
                     {chip}
                     <span className="sr-only">, {score ? editLabel(entry).toLowerCase() : 'gi poeng'}</span>

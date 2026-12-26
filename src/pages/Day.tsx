@@ -29,6 +29,7 @@ import {
   pastel,
   ranking,
   roundTable,
+  satOut,
   scoreAverage,
   shows,
   testStatus,
@@ -886,7 +887,7 @@ function Soda({
                       ) : (
                         !may && <span className="who-wait">Mangler</span>
                       )}
-                      {may && skipped && (
+                      {may && skipped && (p.canManage || !satOut(test, entry.id, participant.id)) && (
                         <Button
                           variant="secondary"
                           compact
@@ -981,14 +982,24 @@ export default function Day(p: TestPageProps) {
       query.poeng
         ? test.participants.find((person) => person.id === query.poeng)
         : (me ?? (p.canManage ? firstMissing(missing(test, entry.id)) : undefined))
+    // A sheet that could not be saved stays closed, unless the table got done while it was being filled in.
+    const barred = (entry: Entry, person: Participant) =>
+      !p.canManage &&
+      satOut(test, entry.id, person.id) &&
+      !drafts.current.has(entry.id + '/' + person.id)
     const unscored = (entry: Entry) => {
       const person = who(entry)
-      return !!person && !test.scores.some((s) => s.entryId === entry.id && s.participantId === person.id)
+      return (
+        !!person &&
+        !barred(entry, person) &&
+        !test.scores.some((s) => s.entryId === entry.id && s.participantId === person.id)
+      )
     }
     const entry =
       scorable.find((e) => e.id === query.brus) ?? scorable.find(unscored) ?? scorable[0]
     const person = entry && who(entry)
-    if (entry && person && (p.canManage || person.id === me?.id)) open = { entry, person }
+    if (entry && person && (p.canManage || person.id === me?.id) && !barred(entry, person))
+      open = { entry, person }
   }
   const openKey = open ? open.entry.id + '/' + open.person.id : ''
   const lastKey = useRef('')

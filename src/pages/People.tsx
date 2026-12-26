@@ -8,6 +8,7 @@ import {
   canManage,
   doorNumber,
   links,
+  satOut,
   scoreAverage,
   shows,
   unsealed,
@@ -276,7 +277,7 @@ function Sheet({
                         points(scoreAverage(score))
                       ) : given.has(entry.id) ? (
                         <Sealed />
-                      ) : mayScore ? (
+                      ) : mayScore && (p.canManage || !satOut(test, entry.id, person.id)) ? (
                         <a
                           className="link"
                           href={links.day(test.id, entry.date, {

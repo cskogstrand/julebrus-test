@@ -52,7 +52,7 @@ En luke uten eget bilde viser det nyeste bildet av brusen. Trykk på bildet for 
 
 Heter kontoen det samme som en gjest i kalenderen, spør appen om det er samme person. Svarer du ja, kobles gjesten til kontoen.
 
-En gjest kan få nytt navn eller kobles til en konto senere. Poengene følger med. En deltaker som ikke har gitt poeng, kan fjernes. En ny deltaker står over brusene de andre er ferdige med, så resultatene ikke endres. **Angre** i luken lar deltakeren gi poeng likevel.
+En gjest kan få nytt navn eller kobles til en konto senere. Poengene følger med. En deltaker som ikke har gitt poeng, kan fjernes. En ny deltaker står over brusene de andre er ferdige med, så resultatene ikke endres. Testlederen eller en administrator kan trykke **Angre** i luken, så deltakeren kan gi poeng likevel.
 
 ### Innstillinger
 
@@ -72,7 +72,7 @@ Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** leg
 
 - **Dine egne poeng** kan du endre til alle rundt bordet er ferdige. Da låses de, og du kan bare endre notatet. Testlederen og administratorer kan alltid rette poeng.
 - **Andres poeng** er skjult til alle er ferdige. Imens ser du hvem dere venter på.
-- **Jeg smaker ikke denne** gjør at du står over brusen. Du kan velge det så lenge du kan endre poengene dine. Har du lagret poeng, spør appen først, for de blir slettet. **Angre** tar deg med igjen.
+- **Jeg smaker ikke denne** gjør at du står over brusen. Du kan velge det så lenge du kan endre poengene dine. Har du lagret poeng, spør appen først, for de blir slettet. **Angre** tar deg med igjen, helt til alle er ferdige med brusen. Etterpå må testlederen eller en administrator gjøre det.
 - **Neste** går rett til neste brus du mangler. Knappen blir rød når alle er ferdige med brusen dere smaker.
 
 Testlederen kan gi poeng for alle. **Lagre og neste** går til neste gjest som mangler, så én mobil kan sendes rundt. Deltakere med konto er ikke med i runden, siden de har egen mobil. Øverst på neste ark står det hvem som nettopp fikk poeng eller står over.

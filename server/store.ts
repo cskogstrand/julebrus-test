@@ -721,7 +721,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         const participant = { id: previous?.id ?? randomUUID(), name, userId }
         if (previous) Object.assign(previous, participant)
         else {
-          // Sodas the table is done with stay done: the newcomer sits them out, and may still score them.
+          // Sodas the table is done with stay done: the newcomer sits them out, and only a manager can bring them in.
           const done = test.participants.length
             ? test.entries.filter((e) => !missing(test, e.id).length)
             : []
@@ -756,13 +756,17 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           (s) => s.participantId === participant.id && s.entryId === entry.id,
         )
         // Participants may change or clear their own points until the whole table is done and the others'
-        // points show. After that only the notes; the points are the test leader's or an administrator's.
+        // points show. After that only the notes; the points are the test leader's or an administrator's, and
+        // so is bringing back someone who sat the soda out and has now seen the others' points.
         const requireOpen = () => {
           if (manager || !unsealed(test, entry.id)) return
           const leader = db.prepare('SELECT firstName FROM users WHERE id=?').get(test.ownerId)
+          const name = leader?.firstName ? leader.firstName + ' ' : ''
           throw new HttpError(
             403,
-            `Alle er ferdige med ${entry.name}, så poengene er låst. Du kan fortsatt endre notatet. Feil poeng? Be testlederen ${leader?.firstName ? leader.firstName + ' ' : ''}rette dem.`,
+            previous
+              ? `Alle er ferdige med ${entry.name}, så poengene er låst. Du kan fortsatt endre notatet. Feil poeng? Be testlederen ${name}rette dem.`
+              : `Alle er ferdige med ${entry.name}. Be testlederen ${name}ta deg med igjen.`,
           )
         }
         // Optional: the score as the sender last saw it, null for none. Stops a sheet opened before
@@ -795,8 +799,10 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           if (previous) requireOpen()
           if (previous) test.scores.splice(test.scores.indexOf(previous), 1)
           else if (data.skip === (seat >= 0)) break
-          if (!data.skip) skips.splice(seat, 1)
-          else if (seat < 0) skips.push({ entryId: entry.id, participantId: participant.id })
+          if (!data.skip) {
+            requireOpen()
+            skips.splice(seat, 1)
+          } else if (seat < 0) skips.push({ entryId: entry.id, participantId: participant.id })
           record(
             test,
             previous
@@ -807,7 +813,6 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           )
           break
         }
-        if (seat >= 0) skips.splice(seat, 1)
         const score = {
           entryId: entry.id,
           participantId: participant.id,
@@ -824,7 +829,8 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           (['taste', 'texture', 'christmas', 'smell'] as const).some(
             (key) => score[key] !== undefined && score[key] !== previous[key],
           )
-        if (pointsChanged) requireOpen()
+        if (previous ? pointsChanged : seat >= 0) requireOpen()
+        if (seat >= 0) skips.splice(seat, 1)
         if (previous) Object.assign(previous, score)
         else test.scores.push(score)
         const did = !previous ? 'ga poeng til' : `endret ${pointsChanged ? 'poengene' : 'notatet'} for`

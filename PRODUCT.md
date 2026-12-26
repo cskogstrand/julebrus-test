@@ -43,7 +43,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 
 - En konto samler egne poeng fra flere kalendere. En gjest kan delta med navn alene.
 - Egne poeng kan endres til alle rundt bordet er ferdige med brusen. Andres poeng er skjult til da. Etterpå kan bare testlederen og administratorer rette poeng, mens notatet fortsatt kan endres.
-- En brus får plass i stillingen når ingen mangler. Den som står over, regnes som ferdig. En ny deltaker står over brusene de andre er ferdige med.
+- En brus får plass i stillingen når ingen mangler. Den som står over, regnes som ferdig, og når brusen er ferdig, kan bare testlederen og administratorer ta personen med igjen. En ny deltaker står over brusene de andre er ferdige med.
 - Testlederen kan avslutte en kalender med bruser som aldri blir smakt. Alle som mangler, står da over.
 - Har noen andre lagret poeng for samme person i mellomtiden, får brukeren se dem og velge. Ingen poeng overskrives i stillhet.
 - Fanen Luker er det første du ser i en kalender. Øverst står det du skal gjøre nå: dagens brus, eller den eldste du mangler. Kommende luker er lukket for deltakerne.
