@@ -640,7 +640,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   function printSetupKey(key: string) {
     console.log(
       process.env.JULEBRUS_SETUP_KEY
-        ? 'Bruk JULEBRUS_SETUP_KEY for å opprette første administrator.'
+        ? 'Bruk JULEBRUS_SETUP_KEY for å lage den første kontoen.'
         : `Oppsettsnøkkel for første administrator: ${key}`,
     )
   }
