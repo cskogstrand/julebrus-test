@@ -26,7 +26,6 @@ export interface Route {
     | "admin"
     | "sodas"
     | "calendar"
-    | "overview"
     | "day"
     | "results"
     | "people"
@@ -41,7 +40,7 @@ export interface Route {
   query: Record<string, string>;
 }
 
-export const adminTabs = ["brukere", "brusvalg", "produkter", "database"] as const;
+export const adminTabs = ["brukere", "produkter", "home-assistant", "database"] as const;
 export type AdminTab = (typeof adminTabs)[number];
 
 const globalPages: Record<string, Route["page"]> = {
@@ -79,7 +78,6 @@ export function parseRoute(hash: string): Route {
   if (c === "dag" && /^\d{4}-\d{2}-\d{2}$/.test(d ?? ""))
     return { ...test, page: "day", date: d };
   if (c === "resultater") return { ...test, page: "results" };
-  if (c === "forside") return { ...test, page: "overview" };
   if (c === "deltakere")
     return { ...test, page: "people", participantId: d || undefined };
   if (c === "oppsett")
@@ -91,10 +89,14 @@ export function parseRoute(hash: string): Route {
   return { ...test, page: "calendar" };
 }
 
-// Hashes from the previous version of the app. Returns the new hash, or null when the hash is current.
+// Hashes of pages that have moved. Returns the new hash, or null when the hash is current.
 export function legacyHash(hash: string): string | null {
-  const [, slug, id] = hash.replace(/^#/, "").split("?")[0].split("/");
+  const [, slug, id, page, person] = hash.replace(/^#/, "").split("?")[0].split("/");
   const test = id ? "#/t/" + id : "#/";
+  if (slug === "t" && id && page === "forside") return test;
+  if (slug === "t" && id && page === "deltakere" && !person)
+    return test + byPerson;
+  if (slug === "admin" && id === "brusvalg") return "#/admin/produkter?valglister=";
   switch (slug) {
     case "oversikt":
     case "kalender":
@@ -102,8 +104,9 @@ export function legacyHash(hash: string): string | null {
     case "resultater":
       return id ? test + "/resultater" : test;
     case "deltakere":
+      return id ? test + byPerson : test;
     case "logg":
-      return id ? test + "/deltakere" : test;
+      return id ? test + "/oppsett/test" : test;
     case "tester":
       return "#/kalendere";
     case "innstillinger":
@@ -114,12 +117,15 @@ export function legacyHash(hash: string): string | null {
   return null;
 }
 
+const byPerson = "/resultater?visning=deltakere";
 const testHash = (testId: string) => "#/t/" + encodeURIComponent(testId);
 
 export const links = {
   home: "#/kalendere",
   create: "#/ny",
   login: "#/logg-inn",
+  // Logging in leads on to `hash`.
+  loginTo: (hash: string) => "#/logg-inn?til=" + encodeURIComponent(hash),
   account: "#/konto",
   admin: (tab: AdminTab = "brukere") =>
     "#/admin" + (tab === "brukere" ? "" : "/" + tab),
@@ -142,12 +148,13 @@ export const links = {
       query.set("brus", score.entryId);
     return testHash(testId) + "/dag/" + date + (score ? "?" + query : "");
   },
-  overview: (testId: string) => testHash(testId) + "/forside",
+  // The doors as the participants see them, for the test leader.
+  preview: (testId: string) => testHash(testId) + "?vis=deltaker",
   results: (testId: string) => testHash(testId) + "/resultater",
-  people: (testId: string, participantId?: string) =>
-    testHash(testId) +
-    "/deltakere" +
-    (participantId ? "/" + encodeURIComponent(participantId) : ""),
+  // The points each participant has given, side by side.
+  byPerson: (testId: string) => testHash(testId) + byPerson,
+  people: (testId: string, participantId: string) =>
+    testHash(testId) + "/deltakere/" + encodeURIComponent(participantId),
   // `date` focuses that date's row in the soda table.
   setup: (
     testId: string,
@@ -159,6 +166,12 @@ export const links = {
     (tab === "bruser" ? "" : "/" + tab) +
     (date ? "?dato=" + date : ""),
 };
+
+// Where the login page leads: the page asked for before logging in, else the start page.
+export function afterLogin(login: Route) {
+  const to = login.query.til ?? "";
+  return to.startsWith("#/") && parseRoute(to).page !== "login" ? to : "#/";
+}
 
 // ---- Page props ----
 
@@ -180,8 +193,6 @@ export interface PageProps {
   saveScore: (score: Score & { previous?: Score | null }) => Promise<void>;
   // Reveals a closed door on this device (peek rule) and re-renders.
   peek: (entryId: string) => void;
-  // While a message is set, leaving the page (or closing the tab) asks for confirmation first.
-  guardLeave: (message: string | null) => void;
   // Where a door's back link leads: the page the viewer opened it from, if any.
   back?: { href: string; label: string };
 }
@@ -246,6 +257,18 @@ export function testStatus(test: Period, today = osloToday()): Status {
 
 export const doorCount = (test: Period) =>
   daysBetween(test.startDate, test.endDate) + 1;
+
+// Where the app opens: the calendar that is running, else the last ended one with sodas left to score,
+// else the only calendar, else the list.
+export function startHash(tests: TasteTest[], today = osloToday()) {
+  const test =
+    tests.find((t) => testStatus(t, today) === "running") ??
+    tests
+      .filter((t) => testStatus(t, today) === "ended" && unscored(t, today).length)
+      .sort((a, b) => b.endDate.localeCompare(a.endDate))[0] ??
+    (tests.length === 1 ? tests[0] : undefined);
+  return test ? links.test(test.id) : links.home;
+}
 
 // Doors with a soda that have opened so far, out of all dates in the period.
 export function progress(test: TasteTest, today = osloToday()) {

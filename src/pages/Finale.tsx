@@ -8,12 +8,9 @@ import { Bottle, RankMedal, ScoreBadge, SodaTitle, cls } from '../ui'
 export function Finale({
   test,
   standings,
-  results = true,
 }: {
   test: TasteTest
   standings: Standing[]
-  // Link on to the full results; left out on the results page itself.
-  results?: boolean
 }) {
   const top = standings.slice(0, 3)
   const ratings = test.scores.filter((s) => standings.some((r) => r.entryId === s.entryId)).length
@@ -46,11 +43,9 @@ export function Finale({
         {count(ratings, 'vurdering', 'vurderinger')} ·{' '}
         {count(test.participants.length, 'deltaker', 'deltakere')}
       </p>
-      {results && (
-        <a className="button secondary" href={links.results(test.id)}>
-          Se alle resultatene
-        </a>
-      )}
+      <a className="button secondary" href={links.results(test.id)}>
+        Se alle resultatene
+      </a>
     </section>
   )
 }

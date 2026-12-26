@@ -658,7 +658,7 @@ kbd {
   padding-inline: 16px;
 }
 
-/* The test's name in the bar, leading to its front page */
+/* The test's name in the bar, leading to its doors */
 .bar-test {
   flex: 1;
   min-width: 0;
@@ -670,10 +670,6 @@ kbd {
   line-height: 44px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.bar-test[aria-current] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .brand:has(+ .bar-test) {
   margin-right: 0;
@@ -1477,6 +1473,35 @@ img.bottle-l {
 .empty-text {
   color: var(--ink-2);
 }
+.fold {
+  padding-block: 0;
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  list-style: none;
+  cursor: pointer;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary h2 {
+  font-size: var(--t-18);
+}
+.fold > summary svg {
+  flex: none;
+  color: var(--ink-2);
+}
+.fold[open] > summary svg {
+  transform: rotate(180deg);
+}
+.fold > div {
+  padding-bottom: 16px;
+}
+
 .banner {
   display: flex;
   flex-wrap: wrap;

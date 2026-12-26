@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronRight, Minus, Plus, Search, Settings2 } from 'lucide-react'
+import { ArrowLeft, Minus, Plus, Search } from 'lucide-react'
 import { standings } from '../../shared/ranking'
 import type { Entry, Participant, Score, TasteTest } from '../../shared/types'
-import { count, criteria, dateLabel, points } from '../format'
+import { count, criteria, points } from '../format'
 import {
   average,
   canManage,
   doorNumber,
-  isVisible,
   links,
   scoreAverage,
   shows,
@@ -15,7 +14,7 @@ import {
   visibleEntries,
 } from '../model'
 import type { TestPageProps } from '../model'
-import { Avatar, Bottle, Button, DoorTab, EmptyState, RankMedal, SodaTitle, cls } from '../ui'
+import { Avatar, Bottle, Button, DoorTab, RankMedal, SodaTitle } from '../ui'
 import { Crit, Missing, Soda, SortHeads, SortSelect, columns, fold, sorted, tasted } from './Results'
 import type { Sort } from './Results'
 import './people.css'
@@ -81,23 +80,11 @@ function PersonStats({ test, stats }: { test: TasteTest; stats: Stats }) {
   )
 }
 
-// Name and labels. In the list the name links to the participant's sheet; on the sheet it is
-// the heading.
-function Who({ p, person, list }: { p: TestPageProps; person: Participant; list?: boolean }) {
+// Name and labels.
+function Who({ p, person }: { p: TestPageProps; person: Participant }) {
   return (
     <div className="ppl-who">
-      {list ? (
-        <h3>
-          <a
-            href={links.people(p.test.id, person.id)}
-            aria-current={p.route.participantId === person.id ? 'page' : undefined}
-          >
-            {person.name}
-          </a>
-        </h3>
-      ) : (
-        <h2 id="ppl-sheet-name">{person.name}</h2>
-      )}
+      <h2 id="ppl-sheet-name">{person.name}</h2>
       {!person.userId && <span className="chip plain">Gjest</span>}
       {!!person.userId && person.userId === p.test.ownerId && (
         <span className="chip">Testleder</span>
@@ -242,10 +229,10 @@ function Sheet({
     sort,
   )
   return (
-    <section className="ppl-sheet stack" aria-labelledby="ppl-sheet-name">
-      <a className="back-link ppl-back" href={links.people(test.id)}>
+    <section className="stack" aria-labelledby="ppl-sheet-name">
+      <a className="back-link" href={links.byPerson(test.id)}>
         <ArrowLeft size={18} aria-hidden="true" />
-        Deltakere
+        Per deltaker
       </a>
       <div className="card ppl-head">
         <Avatar name={person.name} userId={person.userId} />
@@ -351,109 +338,14 @@ function Sheet({
   )
 }
 
-function Log({ p }: { p: TestPageProps }) {
-  const { test } = p
-  const [all, setAll] = useState(false)
-  // Lines that name a soda the viewer may not see yet stay out, like on the server.
-  const secret = test.entries
-    .filter((entry) => entry.name && !isVisible(test, entry, p.canManage, p.today))
-    .map((entry) => entry.name)
-  const lines = test.activity
-    .filter((line) => !secret.some((name) => line.text.includes(name)))
-    .sort((a, b) => b.at.localeCompare(a.at))
-  // ponytail: a line has only text, so its author is the participant or account whose name starts it,
-  // longest name first. Store the author's id on Activity if names ever start lines by coincidence.
-  const people = [
-    ...test.participants.map((person) => ({ name: person.name, userId: person.userId })),
-    ...p.state.users.map((user) => ({ name: user.name, userId: user.id })),
-  ].sort((a, b) => b.name.length - a.name.length)
-  const author = (text: string) => people.find((who) => text.startsWith(who.name + ' '))
-  return (
-    <section className="card stack tight ppl-log" aria-labelledby="ppl-log">
-      <h2 id="ppl-log">Aktivitet</h2>
-      {lines.length ? (
-        <ol>
-          {(all ? lines : lines.slice(0, 10)).map((line) => {
-            const who = author(line.text)
-            return (
-              <li key={line.id}>
-                {who && <Avatar name={who.name} userId={who.userId} />}
-                <time dateTime={line.at}>
-                  {dateLabel(line.at, { dateStyle: 'medium', timeStyle: 'short' })}
-                </time>
-                <span>{line.text}</span>
-              </li>
-            )
-          })}
-        </ol>
-      ) : (
-        <p className="muted">Her kommer poeng, nye bruser og endringer i kalenderen.</p>
-      )}
-      {lines.length > 10 && (
-        <Button variant="secondary" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? 'Vis de 10 siste' : `Vis alle ${lines.length}`}
-        </Button>
-      )}
-    </section>
-  )
-}
-
+// One participant's sheet: what they have given, soda by soda.
 export default function People(p: TestPageProps) {
   const { test, go, notify } = p
-  const routeId = p.route.participantId
-  const picked = test.participants.find((person) => person.id === routeId)
-  const unknown = !!routeId && !picked
+  const person = test.participants.find((other) => other.id === p.route.participantId)
   useEffect(() => {
-    if (!unknown) return
+    if (person) return
     notify('Fant ikke deltakeren. Velg en fra listen.', true)
-    go(links.people(test.id), true)
-  }, [unknown, test.id, go, notify])
-
-  if (!test.participants.length)
-    return (
-      <EmptyState
-        title="Ingen deltakere ennå"
-        action={
-          p.canManage && (
-            <a className="button" href={links.setup(test.id, 'deltakere')}>
-              Legg til deltakere
-            </a>
-          )
-        }
-      >
-        Alle som skal smake og gi poeng legges til som deltakere, med konto eller som gjest.
-      </EmptyState>
-    )
-
-  const entries = tasted(test, p.canManage, p.today)
-  // With room for two columns a sheet is always open: the chosen person, else the viewer, else
-  // the first participant.
-  const shown = picked ?? p.me ?? test.participants[0]
-  return (
-    <div className={cls('ppl', picked && 'ppl-picked')}>
-      <div className="ppl-side">
-        <div className="page-head">
-          <h2>Deltakere</h2>
-          {p.canManage && (
-            <a className="button secondary" href={links.setup(test.id, 'deltakere')}>
-              <Settings2 size={16} aria-hidden="true" />
-              Administrer deltakere
-            </a>
-          )}
-        </div>
-        <ul className="card ppl-list">
-          {test.participants.map((person) => (
-            <li key={person.id} className={cls(person.id === shown.id && 'ppl-shown')}>
-              <Avatar name={person.name} userId={person.userId} />
-              <Who p={p} person={person} list />
-              <ChevronRight size={18} aria-hidden="true" />
-              <PersonStats test={test} stats={statsFor(test, entries, person, p.me?.id)} />
-            </li>
-          ))}
-        </ul>
-        <Log p={p} />
-      </div>
-      <Sheet p={p} person={shown} entries={entries} />
-    </div>
-  )
+    go(links.byPerson(test.id), true)
+  }, [person, test.id, go, notify])
+  return person && <Sheet p={p} person={person} entries={tasted(test, p.canManage, p.today)} />
 }

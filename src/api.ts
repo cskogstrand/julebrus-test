@@ -1,5 +1,14 @@
+// A request the server refused. `status` tells a conflict (409) from the rest.
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
 // POST JSON to the app's API. `path` is relative to /api/ ("tests/abc/scores"); a leading "/api/" is accepted too.
-// Rejects with an Error carrying the server's Norwegian message.
+// Rejects with an ApiError carrying the server's Norwegian message.
 export async function post<T = { id?: string }>(path: string, body: object = {}): Promise<T> {
   let response: Response
   try {
@@ -13,7 +22,7 @@ export async function post<T = { id?: string }>(path: string, body: object = {})
     throw new Error('Fikk ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.')
   }
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || 'Kunne ikke lagre. Prøv igjen.')
+  if (!response.ok) throw new ApiError(data.error || 'Kunne ikke lagre. Prøv igjen.', response.status)
   return data
 }
 

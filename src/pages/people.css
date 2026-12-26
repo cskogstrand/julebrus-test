@@ -1,33 +1,3 @@
-/* List and sheet: side by side with room, otherwise one at a time */
-.ppl {
-  display: grid;
-  align-items: start;
-  gap: 24px;
-}
-.ppl-side {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-}
-.ppl-side .page-head {
-  min-height: 44px;
-  margin-bottom: 0;
-}
-@media (max-width: 899px) {
-  .ppl:not(.ppl-picked) .ppl-sheet,
-  .ppl-picked .ppl-side {
-    display: none;
-  }
-}
-@media (min-width: 900px) {
-  .ppl {
-    grid-template-columns: minmax(340px, 400px) minmax(0, 1fr);
-  }
-  .ppl-back {
-    display: none;
-  }
-}
-
 /* A participant: who, and what they have given */
 .ppl-who {
   display: flex;
@@ -73,60 +43,6 @@
   height: 100%;
   border-radius: inherit;
   background: var(--primary);
-}
-
-.ppl-list {
-  padding: 0;
-  overflow: hidden;
-}
-.ppl-list > li {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px 12px;
-  padding: 14px 16px;
-}
-.ppl-list > li + li {
-  border-top: 1px solid var(--line);
-}
-.ppl-list > li:hover {
-  background: var(--surface-2);
-}
-/* Beside the list, the open sheet's participant is marked. */
-@media (min-width: 900px) {
-  .ppl-list > li.ppl-shown {
-    background: var(--lilac);
-  }
-}
-.ppl-list > li > svg {
-  color: var(--ink-2);
-}
-.ppl-list .ppl-stats {
-  grid-column: 2 / -1;
-  gap: 0 20px;
-}
-.ppl-list .ppl-stats > div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.ppl-list .ppl-stats dt {
-  font-size: var(--t-13);
-  font-weight: 500;
-}
-.ppl-list h3 a {
-  outline: none;
-}
-/* The whole row opens the participant. */
-.ppl-list h3 a::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-}
-.ppl-list h3 a:focus-visible::after {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
 }
 
 /* The sheet */
@@ -206,37 +122,6 @@
   .ppl-scores.table .col-notes:empty {
     display: none;
   }
-}
-
-/* Activity */
-.ppl-log h2 {
-  font-size: var(--t-18);
-}
-.ppl-log li {
-  display: grid;
-  grid-template-columns: 32px 1fr;
-  column-gap: 10px;
-  align-items: center;
-  padding-block: 8px;
-  font-size: var(--t-14);
-  line-height: 1.4;
-}
-.ppl-log li + li {
-  border-top: 1px solid var(--line);
-}
-.ppl-log li > .avatar {
-  grid-row: span 2;
-}
-.ppl-log li > :not(.avatar) {
-  grid-column: 2;
-}
-.ppl-log time {
-  color: var(--ink-2);
-  font-size: var(--t-13);
-  font-variant-numeric: tabular-nums;
-}
-.ppl-log .button {
-  justify-self: start;
 }
 
 /* Search above the score sheet */

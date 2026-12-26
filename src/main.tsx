@@ -7,21 +7,21 @@ import {
   ChevronDown,
   CircleAlert,
   CircleCheck,
-  EllipsisVertical,
+  Eye,
   RefreshCw,
   Search as SearchIcon,
   Settings2,
-  Share,
   SunMoon,
   Trophy,
-  Users,
   X,
 } from 'lucide-react'
 import type { AppState, Score, SodaOptions, TasteTest, User } from '../shared/types'
-import { newestOnly, post } from './api'
+import { ApiError, newestOnly, post } from './api'
+import { confirmDiscard, forgetUnsaved, onAsk, unsavedMessage } from './unsaved'
 import { appVersion } from './version'
 import { dateLabel, osloToday, periodLabel } from './format'
 import {
+  afterLogin,
   canManage,
   defaultSodaOptions,
   doorNumber,
@@ -34,11 +34,12 @@ import {
   setAvatars,
   setPhotoState,
   setSodaOptions,
-  testStatus,
+  startHash,
   viewerParticipant,
   withFirstNames,
 } from './model'
 import type { PageProps, Route } from './model'
+import { InstallButton, ThemeSwitch, syncThemeColor } from './appearance'
 import { Avatar, Bottle, Button, Dialog } from './ui'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
@@ -56,7 +57,6 @@ const Setup = lazy(() => import('./pages/Setup'))
 const Account = lazy(() => import('./pages/Account'))
 const Admin = lazy(() => import('./pages/Admin'))
 const Sodas = lazy(() => import('./pages/Sodas'))
-const Overview = lazy(() => import('./pages/Overview'))
 
 const initialState: AppState = {
   user: null,
@@ -88,13 +88,18 @@ const titles: Record<Route['page'], string> = {
   login: 'Logg inn',
   account: 'Konto',
   admin: 'Admin',
-  sodas: 'Bruser',
-  calendar: 'Kalender',
-  overview: 'Forside',
+  sodas: 'Alle bruser',
+  calendar: 'Luker',
   day: 'Luke',
   results: 'Resultater',
-  people: 'Deltakere',
+  people: 'Deltaker',
   setup: 'Oppsett',
+}
+
+const previewNotes = {
+  hidden: 'Slik ser deltakerne kalenderen: kommende luker er hemmelige til dagen.',
+  peek: 'Slik ser deltakerne kalenderen: kommende luker er lukket, men de kan tjuvtitte.',
+  open: 'Deltakerne ser hele kalenderen, akkurat som deg.',
 }
 
 function backTo(from: Route | null) {
@@ -126,123 +131,6 @@ document.addEventListener('click', (event) => {
   event.preventDefault()
   pushHash(link.getAttribute('href')!)
 })
-
-// ---- Theme ----
-
-type Theme = 'auto' | 'light' | 'dark'
-const themeLabels: Record<Theme, string> = { auto: 'Auto', light: 'Lys', dark: 'Mørk' }
-
-function currentTheme(): Theme {
-  const theme = document.documentElement.dataset.theme
-  return theme === 'light' || theme === 'dark' ? theme : 'auto'
-}
-
-// Also points the homescreen icon at the matching variant. Phones copy the icon when it is
-// added, so it follows the theme at that moment and does not change afterwards.
-function syncThemeColor() {
-  const style = getComputedStyle(document.documentElement)
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', style.getPropertyValue('--surface').trim())
-  const dark = style.colorScheme === 'dark' ? '-dark' : ''
-  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/manifest${dark}.webmanifest`)
-  document
-    .querySelector('link[rel="apple-touch-icon"]')
-    ?.setAttribute('href', `/apple-touch-icon${dark}.png`)
-}
-
-function applyTheme(theme: Theme) {
-  if (theme === 'auto') delete document.documentElement.dataset.theme
-  else document.documentElement.dataset.theme = theme
-  try {
-    if (theme === 'auto') localStorage.removeItem('brusklubben.theme')
-    else localStorage.setItem('brusklubben.theme', theme)
-  } catch {
-    /* Without storage the choice lasts until the page is closed. */
-  }
-  syncThemeColor()
-}
-
-function ThemeSwitch() {
-  const [theme, setTheme] = useState(currentTheme)
-  return (
-    <fieldset className="menu-group">
-      <legend>Utseende</legend>
-      <div className="segmented">
-        {(Object.keys(themeLabels) as Theme[]).map((value) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="theme"
-              checked={theme === value}
-              onChange={() => {
-                applyTheme(value)
-                setTheme(value)
-              }}
-            />
-            {themeLabels[value]}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
-
-// Chrome offers its own install prompt only on https or localhost. Elsewhere the menu item shows the manual steps.
-let installPrompt: (Event & { prompt(): Promise<unknown> }) | null = null
-addEventListener('beforeinstallprompt', (event) => {
-  event.preventDefault()
-  installPrompt = event as typeof installPrompt
-})
-const installed =
-  matchMedia('(display-mode: standalone)').matches ||
-  (navigator as { standalone?: boolean }).standalone === true
-
-function InstallItem({ onManual }: { onManual: () => void }) {
-  if (installed) return null
-  return (
-    <button
-      type="button"
-      className="menu-item"
-      onClick={() => {
-        if (!installPrompt) return onManual()
-        void installPrompt.prompt()
-        installPrompt = null
-      }}
-    >
-      Legg til på hjemskjerm
-    </button>
-  )
-}
-
-function InstallDialog({ onClose }: { onClose: () => void }) {
-  // iPadOS reports itself as a Mac; touch support tells them apart.
-  const ios =
-    /iPhone|iPad/.test(navigator.userAgent) ||
-    (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-  const android = /Android/.test(navigator.userAgent)
-  return (
-    <Dialog title="Legg til på hjemskjerm" onClose={onClose}>
-      {!android && (
-        <p>
-          <strong>iPhone og iPad:</strong> Åpne siden i Safari, trykk på Del-knappen{' '}
-          <Share size={16} aria-label="Del" /> og velg «Legg til på Hjem-skjerm».
-        </p>
-      )}
-      {!ios && (
-        <p>
-          <strong>Android:</strong> Åpne siden i Chrome, trykk på menyen{' '}
-          <EllipsisVertical size={16} aria-label="Meny" /> og velg «Legg til på startskjermen».
-        </p>
-      )}
-      <div className="row end">
-        <Button data-autofocus onClick={onClose}>
-          Ok
-        </Button>
-      </div>
-    </Dialog>
-  )
-}
 
 // ---- Shell parts ----
 
@@ -302,26 +190,24 @@ function Menu({
 }
 
 // The test's tabs: a strip under the bar from tablet width, the bottom bar on a phone. The test's name sits
-// in the bar and leads to its front page.
+// in the bar and leads to its doors.
 function TestHeader({ test, route, manage }: { test: TasteTest; route: Route; manage: boolean }) {
   const tabs = [
-    { page: 'calendar', href: links.test(test.id), label: 'Kalender', icon: CalendarDays },
+    { page: 'calendar', href: links.test(test.id), label: 'Luker', icon: CalendarDays },
     { page: 'results', href: links.results(test.id), label: 'Resultater', icon: Trophy },
-    { page: 'people', href: links.people(test.id), label: 'Deltakere', icon: Users },
     ...(manage
       ? [{ page: 'setup', href: links.setup(test.id), label: 'Oppsett', icon: Settings2 }]
       : []),
   ]
-  // The day page belongs to the calendar tab.
-  const onDay = route.page === 'day'
-  const current = tabs.find((tab) => tab.page === route.page)
+  // A door belongs to the doors, a participant's sheet to the results.
+  const parent = route.page === 'day' ? 'calendar' : route.page === 'people' ? 'results' : undefined
   return (
     <div className="band">
       <div className="container">
-        {/* The day and front pages have their own h1. */}
-        {current && (
+        {/* The day page has its own h1. */}
+        {route.page !== 'day' && (
           <h1 className="sr-only">
-            {current.label} · {test.name}
+            {titles[route.page]} · {test.name}
           </h1>
         )}
         <nav className="tabs" aria-label="Sider i kalenderen">
@@ -330,7 +216,7 @@ function TestHeader({ test, route, manage }: { test: TasteTest; route: Route; ma
               key={tab.page}
               href={tab.href}
               aria-current={
-                tab.page === route.page ? 'page' : onDay && tab.page === 'calendar' ? 'true' : undefined
+                tab.page === route.page ? 'page' : tab.page === parent ? 'true' : undefined
               }
             >
               <tab.icon aria-hidden="true" />
@@ -503,8 +389,7 @@ function App() {
   const [route, setRoute] = useState(readRoute)
   const [toast, setToast] = useState<{ id: number; text: string; error: boolean } | null>(null)
   const [search, setSearch] = useState(false)
-  const [leave, setLeave] = useState<{ to: string; message: string } | null>(null)
-  const [install, setInstall] = useState(false)
+  const [leave, setLeave] = useState<{ message: string; discard: () => void } | null>(null)
   const [update, setUpdate] = useState('')
   const [, setPeeks] = useState(0)
 
@@ -512,7 +397,8 @@ function App() {
   // What the stable callbacks below need from the latest render.
   const live = useRef({ route })
   live.current = { route }
-  const guard = useRef<string | null>(null)
+  // Set while the app itself changes the page, after a save or a yes to losing the changes.
+  const unguarded = useRef(false)
   // The page a door was opened from. Stepping between doors keeps it.
   const origin = useRef<Route | null>(null)
   // Our own numbering of history entries, to tell back from forward when a navigation is called off.
@@ -555,7 +441,6 @@ function App() {
     setRoute(next)
     setSearch(false)
     setLeave(null)
-    if (next.page !== from.page || next.testId !== from.testId) guard.current = null
     if (next.path !== from.path) {
       window.scrollTo(0, 0)
       document.getElementById('main')?.focus({ preventScroll: true })
@@ -564,16 +449,17 @@ function App() {
 
   const go = useCallback(
     (hash: string, replace = false) => {
-      if (!replace) return pushHash(hash)
+      if (!replace) {
+        unguarded.current = true
+        pushHash(hash)
+        unguarded.current = false
+        return
+      }
       history.replaceState(history.state, '', hash)
       show(readRoute())
     },
     [show],
   )
-
-  const guardLeave = useCallback((message: string | null) => {
-    guard.current = message
-  }, [])
 
   const peekAt = useCallback((entryId: string) => {
     const { testId } = live.current.route
@@ -586,7 +472,13 @@ function App() {
     async (score: Score & { previous?: Score | null }) => {
       const { route } = live.current
       if (!route.testId) throw new Error('Åpne en kalender for å gi poeng.')
-      await post('tests/' + encodeURIComponent(route.testId) + '/scores', score)
+      try {
+        await post('tests/' + encodeURIComponent(route.testId) + '/scores', score)
+      } catch (cause) {
+        // Someone scored in the meantime: show what they gave behind the message.
+        if (cause instanceof ApiError && cause.status === 409) await reload()
+        throw cause
+      }
       await reload()
     },
     [reload],
@@ -638,10 +530,12 @@ function App() {
         return
       }
       const from = live.current.route
-      if (guard.current && steps && (next.page !== from.page || next.testId !== from.testId)) {
+      const message = unsavedMessage()
+      if (message && steps && next.path !== from.path && !unguarded.current) {
         // Step back to the page with unsaved work and ask before leaving it.
         reverting.current = true
-        setLeave({ to: location.hash, message: guard.current })
+        const to = location.hash
+        setLeave({ message, discard: () => go(to) })
         history.go(steps)
         return
       }
@@ -649,14 +543,12 @@ function App() {
       show(next)
     }
     const unload = (event: BeforeUnloadEvent) => {
-      if (guard.current) event.preventDefault()
+      if (unsavedMessage()) event.preventDefault()
     }
     // Development reloads the page after each code change. Asking first stalls the tab behind the browser's
     // dialog, one reload per change, so the reload goes ahead and unsaved work is lost.
-    const devReload = () => {
-      guard.current = null
-    }
-    import.meta.hot?.on('vite:beforeFullReload', devReload)
+    import.meta.hot?.on('vite:beforeFullReload', forgetUnsaved)
+    onAsk((message, discard) => setLeave({ message, discard }))
     const shortcut = (event: KeyboardEvent) => {
       if (
         (event.metaKey || event.ctrlKey) &&
@@ -676,11 +568,11 @@ function App() {
     return () => {
       window.removeEventListener('hashchange', change)
       window.removeEventListener('beforeunload', unload)
-      import.meta.hot?.off('vite:beforeFullReload', devReload)
+      import.meta.hot?.off('vite:beforeFullReload', forgetUnsaved)
       window.removeEventListener('keydown', shortcut)
       scheme.removeEventListener('change', syncThemeColor)
     }
-  }, [show])
+  }, [show, go])
 
   useEffect(() => {
     if (!toast) return
@@ -702,15 +594,14 @@ function App() {
   // Where this route may not stay: the entry rule, unknown calendars and pages the viewer has no access to.
   let redirect: string | null = null
   if (ready) {
-    if (!user && route.page !== 'login') redirect = links.login
-    else if (route.page === 'entry') {
-      const running = tests.find((t) => testStatus(t, today) === 'running')
-      redirect = running ? links.test(running.id) : links.home
-    } else if (route.testId && !test) redirect = links.home
+    // The login page remembers where you were going.
+    if (!user && route.page !== 'login')
+      redirect = route.page === 'entry' ? links.login : links.loginTo(location.hash)
+    else if (route.page === 'entry') redirect = startHash(tests, today)
+    else if (route.testId && !test) redirect = links.home
     else if (route.page === 'setup' && !manage) redirect = links.test(route.testId!)
     else if (route.page === 'admin' && !isAdmin) redirect = links.account
-    else if (route.page === 'login' && user) redirect = '#/'
-    else if (route.page === 'new' && !user) redirect = links.login
+    else if (route.page === 'login' && user) redirect = afterLogin(route)
   }
   const lostCalendar = !!user && !!route.testId && !test
   useEffect(() => {
@@ -728,19 +619,22 @@ function App() {
   async function logOut() {
     try {
       await post('logout')
-      go(links.home)
       await reload()
+      // The next person to log in starts on their own page, not on this one.
+      go(links.login, true)
       notify('Du er logget ut.')
     } catch (cause) {
       notify(cause instanceof Error ? cause.message : 'Kunne ikke logge ut. Prøv igjen.', true)
     }
   }
 
+  // A test leader looking at the doors as the participants see them.
+  const preview = manage && route.page === 'calendar' && route.query.vis === 'deltaker'
   const props: PageProps = {
     state,
     tests,
     me: test && viewerParticipant(test, user),
-    canManage: manage,
+    canManage: manage && !preview,
     today,
     route,
     go,
@@ -748,7 +642,6 @@ function App() {
     notify,
     saveScore,
     peek: peekAt,
-    guardLeave,
     back: backTo(origin.current),
   }
 
@@ -778,8 +671,6 @@ function App() {
         return <People {...inTest} />
       case 'setup':
         return <Setup {...inTest} />
-      case 'overview':
-        return <Overview {...inTest} />
     }
     return <Calendar {...inTest} />
   }
@@ -806,36 +697,39 @@ function App() {
           {test && (
             <a
               className="bar-test"
-              href={links.overview(test.id)}
-              aria-current={route.page === 'overview' ? 'page' : undefined}
+              href={links.test(test.id)}
             >
               {test.name}
             </a>
           )}
-          <a
-            className="bar-link"
-            href={links.home}
-            aria-current={route.page === 'home' ? 'page' : undefined}
-          >
-            Kalendere
-          </a>
-          <a
-            className="bar-link"
-            href={links.sodas()}
-            aria-current={route.page === 'sodas' ? 'page' : undefined}
-          >
-            Bruser
-          </a>
-          <button
-            type="button"
-            className="search-trigger"
-            aria-label="Søk"
-            onClick={() => setSearch(true)}
-          >
-            <SearchIcon size={18} aria-hidden="true" />
-            <span>Søk</span>
-            <kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd>
-          </button>
+          {user && (
+            <>
+              <a
+                className="bar-link"
+                href={links.home}
+                aria-current={route.page === 'home' ? 'page' : undefined}
+              >
+                Kalendere
+              </a>
+              <a
+                className="bar-link"
+                href={links.sodas()}
+                aria-current={route.page === 'sodas' ? 'page' : undefined}
+              >
+                Alle bruser
+              </a>
+              <button
+                type="button"
+                className="search-trigger"
+                aria-label="Søk"
+                onClick={() => setSearch(true)}
+              >
+                <SearchIcon size={18} aria-hidden="true" />
+                <span>Søk</span>
+                <kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd>
+              </button>
+            </>
+          )}
           {user ? (
             <Menu
               label={'Konto: ' + user.name}
@@ -851,7 +745,7 @@ function App() {
                 Kalendere
               </a>
               <a className="menu-item mobile-only" href={links.sodas()}>
-                Bruser
+                Alle bruser
               </a>
               <a className="menu-item" href={links.account}>
                 Konto <small>@{user.username}</small>
@@ -861,9 +755,11 @@ function App() {
                   Admin
                 </a>
               )}
-              <ThemeSwitch />
-              <InstallItem onManual={() => setInstall(true)} />
-              <button type="button" className="menu-item" onClick={() => void logOut()}>
+              <button
+                type="button"
+                className="menu-item"
+                onClick={() => confirmDiscard(unsavedMessage(), () => void logOut())}
+              >
                 Logg ut
               </button>
               <p className="menu-version">Versjon {appVersion}</p>
@@ -872,14 +768,8 @@ function App() {
             ready && (
               <>
                 <Menu label="Utseende" trigger={<SunMoon size={20} aria-hidden="true" />}>
-                  <a className="menu-item mobile-only" href={links.home}>
-                    Kalendere
-                  </a>
-                  <a className="menu-item mobile-only" href={links.sodas()}>
-                    Bruser
-                  </a>
                   <ThemeSwitch />
-                  <InstallItem onManual={() => setInstall(true)} />
+                  <InstallButton className="menu-item" />
                   <p className="menu-version">Versjon {appVersion}</p>
                 </Menu>
                 {route.page !== 'login' && (
@@ -915,8 +805,17 @@ function App() {
               </Button>
             </div>
           )}
+          {preview && (
+            <div className="banner">
+              <Eye size={18} aria-hidden="true" />
+              <span>{previewNotes[test!.reveal]}</span>
+              <a className="link" href={links.setup(test!.id, 'test')}>
+                Avslutt visningen
+              </a>
+            </div>
+          )}
           {ready && route.page !== 'entry' ? (
-            <PageBoundary key={route.page + (route.testId ?? '')}>
+            <PageBoundary key={route.path}>
               <Suspense fallback={<Loading />}>{page()}</Suspense>
             </PageBoundary>
           ) : (
@@ -942,9 +841,8 @@ function App() {
       {search && (
         <Search tests={tests} user={user} today={today} onClose={() => setSearch(false)} />
       )}
-      {install && <InstallDialog onClose={() => setInstall(false)} />}
       {leave && (
-        <Dialog title="Forlate siden?" onClose={() => setLeave(null)}>
+        <Dialog title="Forkaste endringene?" onClose={() => setLeave(null)}>
           <p>{leave.message}</p>
           <div className="row end">
             <Button variant="secondary" data-autofocus onClick={() => setLeave(null)}>
@@ -953,12 +851,11 @@ function App() {
             <Button
               variant="danger"
               onClick={() => {
-                guard.current = null
                 setLeave(null)
-                pushHash(leave.to)
+                leave.discard()
               }}
             >
-              Forlat uten å lagre
+              Forkast endringene
             </Button>
           </div>
         </Dialog>

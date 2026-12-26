@@ -21,8 +21,10 @@ import { count, points } from '../format'
 import { links, listed } from '../model'
 import type { AdminTab } from '../model'
 import type { PageProps } from '../model'
-import { Avatar, Bottle, Button, Dialog, ErrorNote, Field, SubTabs, useRequest } from '../ui'
+import { Avatar, Bottle, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useRequest } from '../ui'
+import { useUnsaved } from '../unsaved'
 import { PictureField } from './account-picture'
+import { ApiKeys, HomeAssistant } from './home-assistant'
 import { EditProduct } from './product-form'
 import './account.css'
 
@@ -64,6 +66,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
     role: user.role ?? 'user',
     password: '',
   })
+  const [opened] = useState(draft)
   const [picture, setPicture] = useState<string | null>()
   const form = useRef<HTMLFormElement>(null)
   const { busy, error, run } = useRequest()
@@ -97,7 +100,11 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
   }, [placed])
 
   return (
-    <Dialog title={'Rediger ' + user.name} onClose={() => !busy && onClose()}>
+    <Dialog
+      title={'Rediger ' + user.name}
+      unsaved={picture !== undefined || JSON.stringify(draft) !== JSON.stringify(opened)}
+      onClose={() => !busy && onClose()}
+    >
       <form className="stack" ref={form} onSubmit={save}>
         <PictureField
           name={draft.firstName.trim() || user.name}
@@ -331,13 +338,10 @@ function OptionList<T extends { name: string }>({
 function SodaChoices({
   p,
   send,
-  hidden,
 }: {
   p: PageProps
   send: (path: string, init?: RequestInit) => Promise<Response>
-  hidden: boolean
 }) {
-  const { guardLeave } = p
   const saved = p.state.options
   // Unsaved lists, kept apart from the state so a refresh never wipes what is typed.
   const [draft, setDraft] = useState<SodaOptions | null>(null)
@@ -346,13 +350,10 @@ function SodaChoices({
   const options = draft ?? saved
   const changed = JSON.stringify(options) !== JSON.stringify(saved)
 
-  useEffect(() => {
-    guardLeave(
-      changed
-        ? 'Du har ulagrede endringer i brusvalgene. De går tapt hvis du forlater siden uten å lagre.'
-        : null,
-    )
-  }, [changed, guardLeave])
+  useUnsaved(
+    changed &&
+      'Du har ulagrede endringer i brusvalgene. De går tapt hvis du forlater siden uten å lagre.',
+  )
 
   function edit(patch: Partial<SodaOptions>, text = '') {
     if (saving.busy) return
@@ -374,13 +375,11 @@ function SodaChoices({
     })
 
   return (
-    <section className="stack settings-group" hidden={hidden} aria-labelledby="admin-options">
-      <div className="stack tight">
-        <h2 id="admin-options">Brusvalg</h2>
-        <p className="muted">
-          Valgene testlederen har for farge, sukker og emballasje under Oppsett → Bruser.
-        </p>
-      </div>
+    // The old address of these lists opens them.
+    <Fold title="Farger, sukker og emballasje" open={'valglister' in p.route.query}>
+      <p className="muted">
+        Valgene testlederen har for farge, sukker og emballasje under Oppsett → Bruser.
+      </p>
       <OptionList
         title="Farger"
         help="Fargen fyller brusens figur, poengmerke og dagens luke."
@@ -475,7 +474,7 @@ function SodaChoices({
           </Button>
         )}
       </div>
-    </section>
+    </Fold>
   )
 }
 
@@ -571,7 +570,7 @@ function RenameBrand({
 
 type ProductSort = { key: 'brand' | 'uses'; dir: 'asc' | 'desc' }
 
-function Products({ p, send, hidden }: { p: PageProps; send: Send; hidden: boolean }) {
+function Products({ p, send }: { p: PageProps; send: Send }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ProductSort>({ key: 'brand', dir: 'asc' })
   const [editingId, setEditingId] = useState('')
@@ -631,10 +630,10 @@ function Products({ p, send, hidden }: { p: PageProps; send: Send; hidden: boole
     })
 
   return (
-    <section className="stack settings-group" hidden={hidden} aria-labelledby="admin-products">
+    <section className="stack" aria-labelledby="admin-products">
       <div className="setting-row">
         <div className="stack tight">
-          <h2 id="admin-products">Produkter</h2>
+          <h2 id="admin-products">Brusregister</h2>
           <p className="muted">
             Hver brus i kalenderne peker på et produkt: merke, navn, farge, sukker og emballasje.
             Rett skrivefeil her, så endres navnet overalt.
@@ -789,10 +788,10 @@ function Products({ p, send, hidden }: { p: PageProps; send: Send; hidden: boole
 }
 
 const tabLabels: Record<AdminTab, string> = {
-  brukere: 'Brukere',
-  brusvalg: 'Brusvalg',
-  produkter: 'Produkter',
-  database: 'Database',
+  brukere: 'Kontoer',
+  produkter: 'Brusregister',
+  'home-assistant': 'Home Assistant',
+  database: 'Data',
 }
 
 export default function Admin(p: PageProps) {
@@ -807,6 +806,10 @@ export default function Admin(p: PageProps) {
   const editing = p.state.users.find((user) => user.id === editingId)
   const picker = useRef<HTMLInputElement>(null)
   const userForm = useRef<HTMLFormElement>(null)
+  useUnsaved(
+    JSON.stringify(draft) !== JSON.stringify(blankUser) &&
+      'Den nye kontoen er ikke opprettet.',
+  )
   const creating = useRequest()
   const exporting = useRequest()
   const importing = useRequest()
@@ -929,7 +932,6 @@ export default function Admin(p: PageProps) {
   return (
     <div className="medium stack loose settings">
       <h1>Admin</h1>
-      {/* ponytail: sections stay mounted and hidden, so unsaved drafts survive a tab switch. */}
       <SubTabs
         label="Admin"
         current={tab}
@@ -940,221 +942,227 @@ export default function Admin(p: PageProps) {
         }))}
       />
 
-      <section
-        className="stack settings-group"
-        hidden={tab !== 'brukere'}
-        aria-labelledby="admin-users"
-      >
-        <h2 id="admin-users">Brukere</h2>
-        <ul className="card row-list user-list" aria-label="Brukerkontoer">
-          {p.state.users.map((user) => (
-            <li key={user.id}>
-              <div className="user-who">
-                <Avatar name={user.name} userId={user.id} />
-                <div>
-                  <b>{user.name}</b>
-                  {user.id === p.state.user?.id && <span className="muted"> (deg)</span>}
-                  <small>@{user.username}</small>
+      {tab === 'brukere' && (
+        <section className="stack" aria-labelledby="admin-users">
+          <h2 id="admin-users">Kontoer</h2>
+          <ul className="card row-list user-list" aria-label="Brukerkontoer">
+            {p.state.users.map((user) => (
+              <li key={user.id}>
+                <div className="user-who">
+                  <Avatar name={user.name} userId={user.id} />
+                  <div>
+                    <b>{user.name}</b>
+                    {user.id === p.state.user?.id && <span className="muted"> (deg)</span>}
+                    <small>@{user.username}</small>
+                  </div>
                 </div>
+                <span className={user.role === 'admin' ? 'chip info' : 'chip plain'}>
+                  {roleLabel[user.role ?? 'user']}
+                </span>
+                <Button
+                  variant="secondary"
+                  aria-label={'Rediger ' + user.name}
+                  onClick={(event) => {
+                    // Safari leaves a clicked button unfocused, and the dialog hands focus back to this one.
+                    event.currentTarget.focus()
+                    setEditingId(user.id)
+                  }}
+                >
+                  Rediger
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <form className="card stack" ref={userForm} onSubmit={createUser}>
+            <div className="stack tight">
+              <h3>Ny bruker</h3>
+              <p className="muted">
+                Kontoen kan logge inn med en gang. Gi brukernavnet og passordet videre til den som
+                skal bruke den.
+              </p>
+            </div>
+            <div className="user-form">
+              <Field label="Fornavn">
+                <input
+                  required
+                  maxLength={80}
+                  autoComplete="off"
+                  value={draft.firstName}
+                  onChange={edit('firstName')}
+                />
+              </Field>
+              <Field label="Etternavn">
+                <input
+                  maxLength={80}
+                  autoComplete="off"
+                  value={draft.lastName}
+                  onChange={edit('lastName')}
+                />
+              </Field>
+              <Field
+                label="Brukernavn"
+                hint="2–64 tegn: bokstaver, tall og tegnene . @ _ -"
+                error={usernameError}
+              >
+                <input
+                  required
+                  maxLength={64}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={draft.username}
+                  onChange={edit('username')}
+                />
+              </Field>
+              <Field label="Passord" hint="10–256 tegn." error={passwordError}>
+                <PasswordInput
+                  required
+                  maxLength={256}
+                  autoComplete="new-password"
+                  value={draft.password}
+                  onChange={edit('password')}
+                />
+              </Field>
+              <Field label="Rolle" hint="Administratorer styrer brukere, database og alle kalendere.">
+                <select value={draft.role} onChange={edit('role')}>
+                  <option value="user">{roleLabel.user}</option>
+                  <option value="admin">{roleLabel.admin}</option>
+                </select>
+              </Field>
+            </div>
+            {!usernameError && !passwordError && <ErrorNote>{creating.error}</ErrorNote>}
+            <div className="row">
+              <Button type="submit" busy={creating.busy && 'Oppretter …'}>
+                Opprett bruker
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {tab === 'produkter' && (
+        <>
+          <Products p={p} send={send} />
+          <SodaChoices p={p} send={send} />
+        </>
+      )}
+
+      {tab === 'home-assistant' && (
+        <>
+          <ApiKeys p={p} />
+          <HomeAssistant tests={p.tests} today={p.today} />
+        </>
+      )}
+
+      {tab === 'database' && (
+        <section className="stack" aria-labelledby="admin-database">
+          <h2 id="admin-database">Data</h2>
+          <div className="card stack">
+            <div className="setting-row">
+              <div className="stack tight">
+                <h3>Eksporter</h3>
+                <p className="muted">
+                  Last ned alle kalendere med deltakere, bruser, bilder, poeng og logg. Filen
+                  inneholder brukernavn for å koble deltakere ved import. Passord og API-nøkler er
+                  utelatt.
+                </p>
               </div>
-              <span className={user.role === 'admin' ? 'chip info' : 'chip plain'}>
-                {roleLabel[user.role ?? 'user']}
+              <Button
+                variant="secondary"
+                busy={exporting.busy && 'Eksporterer …'}
+                onClick={() => void exportData()}
+              >
+                <Download size={18} aria-hidden="true" />
+                Last ned JSON
+              </Button>
+            </div>
+            <ErrorNote>{exporting.error}</ErrorNote>
+          </div>
+          <div className="card stack">
+            <div className="stack tight">
+              <h3>Importer</h3>
+              <p className="muted" id="admin-import-hint">
+                Velg en eksport fra Brusklubben på opptil 32 MiB. Deltakere kobles til kontoer med
+                samme brukernavn. De øvrige blir gjester. Identiske kalendere hoppes over.
+              </p>
+            </div>
+            <div className="file-pick">
+              <label className="button secondary file-button">
+                <Upload size={18} aria-hidden="true" />
+                Velg JSON-fil
+                <input
+                  ref={picker}
+                  className="sr-only"
+                  type="file"
+                  accept=".json,application/json"
+                  disabled={importing.busy}
+                  aria-describedby="admin-import-hint"
+                  onChange={(event) => {
+                    setFile(event.currentTarget.files?.[0] ?? null)
+                    setImported('')
+                    importing.setError('')
+                  }}
+                />
+              </label>
+              <span className="muted">
+                {file ? file.name + ' · ' + fileSize(file.size) : 'Ingen fil valgt'}
               </span>
               <Button
                 variant="secondary"
-                aria-label={'Rediger ' + user.name}
-                onClick={(event) => {
-                  // Safari leaves a clicked button unfocused, and the dialog hands focus back to this one.
-                  event.currentTarget.focus()
-                  setEditingId(user.id)
-                }}
+                disabled={!file}
+                busy={importing.busy && 'Importerer …'}
+                onClick={() => void importData()}
               >
-                Rediger
+                Importer fil
               </Button>
-            </li>
-          ))}
-        </ul>
-        <form className="card stack" ref={userForm} onSubmit={createUser}>
-          <div className="stack tight">
-            <h3>Ny bruker</h3>
-            <p className="muted">
-              Kontoen kan logge inn med en gang. Gi brukernavnet og passordet videre til den som
-              skal bruke den.
-            </p>
-          </div>
-          <div className="user-form">
-            <Field label="Fornavn">
-              <input
-                required
-                maxLength={80}
-                autoComplete="off"
-                value={draft.firstName}
-                onChange={edit('firstName')}
-              />
-            </Field>
-            <Field label="Etternavn">
-              <input
-                maxLength={80}
-                autoComplete="off"
-                value={draft.lastName}
-                onChange={edit('lastName')}
-              />
-            </Field>
-            <Field
-              label="Brukernavn"
-              hint="2–64 tegn: bokstaver, tall og tegnene . @ _ -"
-              error={usernameError}
-            >
-              <input
-                required
-                maxLength={64}
-                autoCapitalize="none"
-                autoComplete="off"
-                spellCheck={false}
-                value={draft.username}
-                onChange={edit('username')}
-              />
-            </Field>
-            <Field label="Passord" hint="10–256 tegn." error={passwordError}>
-              <PasswordInput
-                required
-                maxLength={256}
-                autoComplete="new-password"
-                value={draft.password}
-                onChange={edit('password')}
-              />
-            </Field>
-            <Field label="Rolle" hint="Administratorer styrer brukere, database og alle kalendere.">
-              <select value={draft.role} onChange={edit('role')}>
-                <option value="user">{roleLabel.user}</option>
-                <option value="admin">{roleLabel.admin}</option>
-              </select>
-            </Field>
-          </div>
-          {!usernameError && !passwordError && <ErrorNote>{creating.error}</ErrorNote>}
-          <div className="row">
-            <Button type="submit" busy={creating.busy && 'Oppretter …'}>
-              Opprett bruker
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      <SodaChoices p={p} send={send} hidden={tab !== 'brusvalg'} />
-
-      <Products p={p} send={send} hidden={tab !== 'produkter'} />
-
-      <section
-        className="stack settings-group"
-        hidden={tab !== 'database'}
-        aria-labelledby="admin-database"
-      >
-        <h2 id="admin-database">Database</h2>
-        <div className="card stack">
-          <div className="setting-row">
-            <div className="stack tight">
-              <h3>Eksporter</h3>
-              <p className="muted">
-                Last ned alle kalendere med deltakere, bruser, bilder, poeng og logg. Filen
-                inneholder brukernavn for å koble deltakere ved import. Passord og API-nøkler er
-                utelatt.
-              </p>
             </div>
-            <Button
-              variant="secondary"
-              busy={exporting.busy && 'Eksporterer …'}
-              onClick={() => void exportData()}
-            >
-              <Download size={18} aria-hidden="true" />
-              Last ned JSON
-            </Button>
+            <ErrorNote>{importing.error}</ErrorNote>
+            {imported && (
+              <p className="result-note">
+                <Check size={16} aria-hidden="true" />
+                {imported}
+              </p>
+            )}
+            <div className="row spread">
+              <p className="muted">Fjorårets test med 25 bruser og 100 vurderinger følger med appen.</p>
+              <Button
+                variant="secondary"
+                busy={archive.busy && 'Importerer …'}
+                onClick={() =>
+                  void archive.run(async () => {
+                    const { id } = await post<{ id: string }>('tests/import-2025')
+                    await p.reload()
+                    p.notify('2025-arkivet er importert.')
+                    p.go(links.test(id))
+                  })
+                }
+              >
+                Importer 2025-arkivet
+              </Button>
+            </div>
+            <ErrorNote>{archive.error}</ErrorNote>
           </div>
-          <ErrorNote>{exporting.error}</ErrorNote>
-        </div>
-        <div className="card stack">
-          <div className="stack tight">
-            <h3>Importer</h3>
-            <p className="muted" id="admin-import-hint">
-              Velg en eksport fra Brusklubben på opptil 32 MiB. Deltakere kobles til kontoer med
-              samme brukernavn. De øvrige blir gjester. Identiske kalendere hoppes over.
-            </p>
-          </div>
-          <div className="file-pick">
-            <label className="button secondary file-button">
-              <Upload size={18} aria-hidden="true" />
-              Velg JSON-fil
-              <input
-                ref={picker}
-                className="sr-only"
-                type="file"
-                accept=".json,application/json"
-                disabled={importing.busy}
-                aria-describedby="admin-import-hint"
-                onChange={(event) => {
-                  setFile(event.currentTarget.files?.[0] ?? null)
-                  setImported('')
-                  importing.setError('')
-                }}
-              />
-            </label>
-            <span className="muted">
-              {file ? file.name + ' · ' + fileSize(file.size) : 'Ingen fil valgt'}
-            </span>
-            <Button
-              variant="secondary"
-              disabled={!file}
-              busy={importing.busy && 'Importerer …'}
-              onClick={() => void importData()}
-            >
-              Importer fil
-            </Button>
-          </div>
-          <ErrorNote>{importing.error}</ErrorNote>
-          {imported && (
-            <p className="result-note">
-              <Check size={16} aria-hidden="true" />
-              {imported}
-            </p>
-          )}
-          <div className="row spread">
-            <p className="muted">Fjorårets test med 25 bruser og 100 vurderinger følger med appen.</p>
-            <Button
-              variant="secondary"
-              busy={archive.busy && 'Importerer …'}
-              onClick={() =>
-                void archive.run(async () => {
-                  const { id } = await post<{ id: string }>('tests/import-2025')
-                  await p.reload()
-                  p.notify('2025-arkivet er importert.')
-                  p.go(links.test(id))
-                })
-              }
-            >
-              Importer 2025-arkivet
-            </Button>
-          </div>
-          <ErrorNote>{archive.error}</ErrorNote>
-        </div>
-        <div className="card stack danger-zone">
-          <div className="setting-row">
-            <div className="stack tight">
-              <h3>
-                <TriangleAlert size={20} aria-hidden="true" />
+          <div className="card stack danger-zone">
+            <div className="setting-row">
+              <div className="stack tight">
+                <h3>
+                  <TriangleAlert size={20} aria-hidden="true" />
+                  Tøm database
+                </h3>
+                <p className="muted">
+                  Alle kalendere, poeng, brukerkontoer, API-nøkler og innlogginger slettes permanent,
+                  og brusvalgene går tilbake til standardlistene. Ta en eksport først hvis du vil
+                  beholde noe.
+                </p>
+              </div>
+              <Button variant="danger" onClick={() => setConfirming(true)}>
+                <Trash2 size={18} aria-hidden="true" />
                 Tøm database
-              </h3>
-              <p className="muted">
-                Alle kalendere, poeng, brukerkontoer, API-nøkler og innlogginger slettes permanent,
-                og brusvalgene går tilbake til standardlistene. Ta en eksport først hvis du vil
-                beholde noe.
-              </p>
+              </Button>
             </div>
-            <Button variant="danger" onClick={() => setConfirming(true)}>
-              <Trash2 size={18} aria-hidden="true" />
-              Tøm database
-            </Button>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {editing && (
         <EditUser key={editing.id} p={p} user={editing} onClose={() => setEditingId('')} />

@@ -49,6 +49,7 @@ import {
 } from '../ui'
 import { EditSoda, FactChoice } from './product-form'
 import type { Fact } from './product-form'
+import { confirmDiscard, useUnsaved } from '../unsaved'
 import './day.css'
 
 // What a person has entered on their sheet. Kept per person while the scoring view is open,
@@ -842,9 +843,11 @@ function Soda({
   )
 }
 
+const unsavedScore = 'Poengene er ikke lagret ennå.'
+
 export default function Day(p: TestPageProps) {
-  const { test, today, me, guardLeave } = p
-  const back = p.back ?? { href: links.test(test.id), label: 'Kalender' }
+  const { test, today, me } = p
+  const back = p.back ?? { href: links.test(test.id), label: 'Luker' }
   const date = p.route.date ?? ''
   const query = p.route.query
   const list = days(test)
@@ -858,6 +861,8 @@ export default function Day(p: TestPageProps) {
   const page = useRef<HTMLDivElement>(null)
   // Unsaved sheets, by "entry/participant".
   const drafts = useRef(new Map<string, Draft>())
+  const [unsaved, setUnsaved] = useState(false)
+  useUnsaved(unsaved && unsavedScore)
 
   // The open score sheet lives in the query: ?poeng= is the viewer's own, ?poeng=<participant>&brus=<entry> a named one.
   let open: { entry: Entry; person: Participant } | undefined
@@ -902,8 +907,6 @@ export default function Day(p: TestPageProps) {
     result?.focus({ preventScroll: true })
     result?.scrollIntoView({ block: 'center' })
   }, [finished])
-
-  useEffect(() => () => guardLeave(null), [guardLeave])
 
   function show(entry?: Entry, person?: Participant) {
     setFinished(null)
@@ -954,14 +957,16 @@ export default function Day(p: TestPageProps) {
           onDraft={(personId, draft) => {
             if (draft) drafts.current.set(prefix + personId, draft)
             else drafts.current.delete(prefix + personId)
-            guardLeave(drafts.current.size ? 'Poengene er ikke lagret ennå.' : null)
+            setUnsaved(drafts.current.size > 0)
           }}
           onShow={(to) => show(entry, to)}
-          onClose={() => {
-            drafts.current.clear()
-            guardLeave(null)
-            show()
-          }}
+          onClose={() =>
+            confirmDiscard(drafts.current.size > 0 && unsavedScore, () => {
+              drafts.current.clear()
+              setUnsaved(false)
+              show()
+            })
+          }
           onSaved={(from, next) => saved(entry, from, next)}
         />
       </div>

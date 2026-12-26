@@ -169,22 +169,8 @@
   align-content: start;
   gap: 12px;
 }
-.doors-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
-.doors-bar p {
-  flex: 1 1 220px;
-}
 .cal-doors > .banner {
   margin: 0;
-}
-.button.preview-toggle[aria-pressed='true'],
-.button.preview-toggle[aria-pressed='true']:hover {
-  border-color: var(--ink);
-  background: var(--lilac);
 }
 .doors {
   display: grid;
@@ -706,7 +692,6 @@ a.door.today:hover {
 }
 
 @media (pointer: coarse) {
-  .preview-toggle,
   .asking .button,
   .today-people .person {
     min-height: 44px;

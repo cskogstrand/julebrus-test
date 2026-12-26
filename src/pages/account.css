@@ -5,14 +5,11 @@
 .settings .card p {
   max-width: 68ch;
 }
-/* Admin shows one group at a time; `.stack` would otherwise override `hidden`. */
-.settings-group[hidden] {
-  display: none;
-}
 /* Four admin tabs fit one row on a 375 px phone with less side padding. */
 @media (max-width: 30rem) {
   .settings > .segmented > a {
-    padding-inline: 10px;
+    padding-inline: 6px;
+    font-size: var(--t-13);
   }
 }
 .setting-row {
@@ -80,44 +77,6 @@
 }
 .picture-field .error-note {
   grid-column: 1 / -1;
-}
-
-/* Own statistics per calendar */
-.stat-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-  text-align: left;
-}
-.stat-table th {
-  padding: 0 0 8px;
-  color: var(--ink-2);
-  font-size: var(--t-13);
-  font-weight: 700;
-}
-.stat-table td {
-  padding: 0;
-  border-top: 1px solid var(--line);
-}
-.stat-table .num {
-  padding-left: 16px;
-  text-align: right;
-  white-space: nowrap;
-}
-.stat-table td.num {
-  font-weight: 700;
-}
-.stat-table a {
-  display: inline-block;
-  padding-block: 10px;
-  /* A long word in a calendar's name breaks before it pushes the table out of the card. */
-  overflow-wrap: anywhere;
-}
-.stat-table small {
-  display: block;
-  margin-top: -6px;
-  padding-bottom: 10px;
-  color: var(--ink-2);
 }
 
 /* API keys */

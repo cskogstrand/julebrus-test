@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CircleAlert, ImagePlus } from 'lucide-react'
+import { Eye, ImagePlus } from 'lucide-react'
 import { photoUrl } from '../../shared/photo'
 import { readPhoto } from '../photo'
 import type { Participant, Reveal } from '../../shared/types'
@@ -8,11 +8,12 @@ import { post } from '../api'
 import { count, dateLabel } from '../format'
 import { doorCount, links } from '../model'
 import type { TestPageProps } from '../model'
-import { Avatar, Button, Dialog, ErrorNote, Field, RevealField, SubTabs, useRequest } from '../ui'
+import { Avatar, Button, Dialog, ErrorNote, Field, Fold, RevealField, SubTabs, useRequest } from '../ui'
+import { useUnsaved } from '../unsaved'
 import { Sodas } from './setup-sodas'
 import './setup.css'
 
-function People({ p, active }: { p: TestPageProps; active: boolean }) {
+function People({ p }: { p: TestPageProps }) {
   const { test } = p
   const path = 'tests/' + encodeURIComponent(test.id) + '/participants'
   const [editing, setEditing] = useState<{ id: string; mode: 'name' | 'account' } | null>(null)
@@ -81,7 +82,7 @@ function People({ p, active }: { p: TestPageProps; active: boolean }) {
   }
 
   return (
-    <section className="setup-panel setup-people" hidden={!active} aria-labelledby="setup-people">
+    <section className="setup-panel setup-people" aria-labelledby="setup-people">
       <div>
         <h2 id="setup-people">Deltakere</h2>
         <p className="muted">
@@ -278,18 +279,12 @@ interface Settings {
   photo?: string | null
 }
 
-function TestSettings({
-  p,
-  active,
-  unsavedSodas,
-}: {
-  p: TestPageProps
-  active: boolean
-  unsavedSodas: number
-}) {
+function TestSettings({ p }: { p: TestPageProps }) {
   const { test } = p
   // Only the fields the leader has touched, so the rest keeps following the saved test.
   const [draft, setDraft] = useState<Partial<Settings>>({})
+  const changed = Object.keys(draft).length > 0
+  useUnsaved(changed && 'Innstillingene er ikke lagret.')
   const { busy, error, run } = useRequest()
   const [photoError, setPhotoError] = useState('')
   const file = useRef<HTMLInputElement>(null)
@@ -331,7 +326,7 @@ function TestSettings({
   }
 
   return (
-    <section className="setup-panel setup-test" hidden={!active} aria-labelledby="setup-test">
+    <section className="setup-panel setup-test" aria-labelledby="setup-test">
       <h2 id="setup-test">Innstillinger</h2>
       <form className="card stack" onSubmit={submit}>
         <Field label="Navn">
@@ -342,7 +337,7 @@ function TestSettings({
             onChange={(event) => set({ name: event.currentTarget.value })}
           />
         </Field>
-        <fieldset className="cols-2" disabled={unsavedSodas > 0}>
+        <div className="cols-2">
           <Field label="Første dag">
             <input
               type="date"
@@ -363,16 +358,20 @@ function TestSettings({
               onChange={(event) => set({ endDate: event.currentTarget.value })}
             />
           </Field>
-        </fieldset>
+        </div>
         <p className="field-hint">
-          {unsavedSodas > 0
-            ? 'Lagre eller forkast endringene i brustabellen før du endrer perioden.'
-            : (doors ? count(doors, 'luke', 'luker') + ', én per dag. ' : '') +
-              (dates.length
-                ? `Perioden må dekke alle brusene: de ligger fra ${day(dates[0])} til ${day(dates[dates.length - 1])}.`
-                : '')}
+          {(doors ? count(doors, 'luke', 'luker') + ', én per dag. ' : '') +
+            (dates.length
+              ? `Perioden må dekke alle brusene: de ligger fra ${day(dates[0])} til ${day(dates[dates.length - 1])}.`
+              : '')}
         </p>
         <RevealField value={values.reveal} onChange={(reveal) => set({ reveal })} />
+        <div className="row">
+          <a className="button secondary" href={links.preview(test.id)}>
+            <Eye size={18} aria-hidden="true" />
+            Vis som deltaker
+          </a>
+        </div>
         <div className="field">
           <span className="field-label">Bilde i toppen</span>
           <p className="field-hint">Vises til høyre i toppen av kalenderen og glir over i fargen.</p>
@@ -402,21 +401,61 @@ function TestSettings({
           <Button type="submit" busy={busy && 'Lagrer …'}>
             Lagre
           </Button>
-          {Object.keys(draft).length > 0 && (
+          {changed && (
             <Button variant="quiet" disabled={busy} onClick={() => setDraft({})}>
               Angre
             </Button>
           )}
         </div>
       </form>
+      <Log p={p} />
     </section>
+  )
+}
+
+function Log({ p }: { p: TestPageProps }) {
+  const { test } = p
+  const [all, setAll] = useState(false)
+  const lines = [...test.activity].sort((a, b) => b.at.localeCompare(a.at))
+  // ponytail: a line has only text, so its author is the participant or account whose name starts it,
+  // longest name first. Store the author's id on Activity if names ever start lines by coincidence.
+  const people = [
+    ...test.participants.map((person) => ({ name: person.name, userId: person.userId })),
+    ...p.state.users.map((user) => ({ name: user.name, userId: user.id })),
+  ].sort((a, b) => b.name.length - a.name.length)
+  const author = (text: string) => people.find((who) => text.startsWith(who.name + ' '))
+  return (
+    <Fold title="Aktivitet" className="setup-log">
+      {lines.length ? (
+        <ol>
+          {(all ? lines : lines.slice(0, 10)).map((line) => {
+            const who = author(line.text)
+            return (
+              <li key={line.id}>
+                {who && <Avatar name={who.name} userId={who.userId} />}
+                <time dateTime={line.at}>
+                  {dateLabel(line.at, { dateStyle: 'medium', timeStyle: 'short' })}
+                </time>
+                <span>{line.text}</span>
+              </li>
+            )
+          })}
+        </ol>
+      ) : (
+        <p className="muted">Her kommer poeng, nye bruser og endringer i kalenderen.</p>
+      )}
+      {lines.length > 10 && (
+        <Button variant="secondary" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Vis de 10 siste' : `Vis alle ${lines.length}`}
+        </Button>
+      )}
+    </Fold>
   )
 }
 
 export default function Setup(p: TestPageProps) {
   const { test } = p
   const tab = p.route.tab ?? 'bruser'
-  const [unsaved, setUnsaved] = useState(0)
   return (
     <div className="stack">
       <SubTabs
@@ -428,22 +467,13 @@ export default function Setup(p: TestPageProps) {
           { key: 'test', label: 'Innstillinger', href: links.setup(test.id, 'test') },
         ]}
       />
-      {tab !== 'bruser' && unsaved > 0 && (
-        <div className="banner warn">
-          <CircleAlert size={18} aria-hidden="true" />
-          <span>
-            {unsaved === 1
-              ? 'Én endring i brustabellen er ikke lagret.'
-              : unsaved + ' endringer i brustabellen er ikke lagret.'}
-          </span>
-          <a className="link" href={links.setup(test.id)}>
-            Gå til Bruser
-          </a>
-        </div>
+      {tab === 'bruser' ? (
+        <Sodas p={p} />
+      ) : tab === 'deltakere' ? (
+        <People p={p} />
+      ) : (
+        <TestSettings p={p} />
       )}
-      <Sodas p={p} active={tab === 'bruser'} onUnsaved={setUnsaved} />
-      <People p={p} active={tab === 'deltakere'} />
-      <TestSettings p={p} active={tab === 'test'} unsavedSodas={unsaved} />
     </div>
   )
 }

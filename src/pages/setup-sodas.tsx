@@ -19,6 +19,7 @@ import { brandsOf, byProduct, productKey, sameText, splitSodaName, tidy } from '
 import { post } from '../api'
 import { count, dateLabel, longDate } from '../format'
 import { addDays, doorNumber, isSugarFree, links, listed, ribbon } from '../model'
+import { useUnsaved } from '../unsaved'
 import type { TestPageProps } from '../model'
 import {
   Bottle,
@@ -315,16 +316,8 @@ function PasteList({
   )
 }
 
-export function Sodas({
-  p,
-  active,
-  onUnsaved,
-}: {
-  p: TestPageProps
-  active: boolean
-  onUnsaved: (count: number) => void
-}) {
-  const { test, guardLeave } = p
+export function Sodas({ p }: { p: TestPageProps }) {
+  const { test } = p
   const products = p.state.products
   const brands = brandsOf(products)
   // How many sodas in the calendars use each product.
@@ -395,14 +388,10 @@ export function Sodas({
       ? 'i dag ' + dateLabel(date)
       : dateLabel(date, { weekday: 'short', day: 'numeric', month: 'short' })
 
-  useEffect(() => {
-    onUnsaved(unsaved)
-    guardLeave(
-      unsaved
-        ? `Du har ${changes(unsaved)} i brustabellen. ${unsaved === 1 ? 'Den' : 'De'} går tapt hvis du forlater siden uten å lagre.`
-        : null,
-    )
-  }, [unsaved, guardLeave, onUnsaved])
+  useUnsaved(
+    unsaved > 0 &&
+      `Du har ${changes(unsaved)} i brustabellen. ${unsaved === 1 ? 'Den' : 'De'} går tapt hvis du forlater siden uten å lagre.`,
+  )
 
   useLayoutEffect(() => {
     const selectors = focusNext.current
@@ -421,10 +410,10 @@ export function Sodas({
   const shown = only ? [only] : slots
   const follow = (date: string) => only && p.go(links.setup(test.id, 'bruser', date), true)
   useEffect(() => {
-    if (!active || !wanted) return
+    if (!wanted) return
     expand(wanted, ...rows.filter((row) => row.date === wanted && row.bonus).map((row) => row.key))
     focusNext.current = [`tr[data-date="${CSS.escape(wanted)}"] [data-name]`]
-  }, [active, wanted])
+  }, [wanted])
 
   useEffect(() => {
     if (!request.error) return
@@ -1090,7 +1079,7 @@ export function Sodas({
   }
 
   return (
-    <section className="setup-panel" hidden={!active} ref={root} aria-labelledby={uid + 'h'}>
+    <section className="setup-panel" ref={root} aria-labelledby={uid + 'h'}>
       <div className="setup-head">
         <div>
           <h2 id={uid + 'h'} ref={heading} tabIndex={-1}>

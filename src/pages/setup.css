@@ -5,9 +5,6 @@
   gap: 16px;
   min-width: 0;
 }
-.setup-panel[hidden] {
-  display: none;
-}
 .setup-panel h2:focus {
   outline: none;
 }
@@ -700,4 +697,32 @@
 .field-label {
   font-size: var(--t-13);
   font-weight: 700;
+}
+
+/* Activity */
+.setup-log li {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding-block: 8px;
+  font-size: var(--t-14);
+  line-height: 1.4;
+}
+.setup-log li + li {
+  border-top: 1px solid var(--line);
+}
+.setup-log li > .avatar {
+  grid-row: span 2;
+}
+.setup-log li > :not(.avatar) {
+  grid-column: 2;
+}
+.setup-log time {
+  color: var(--ink-2);
+  font-size: var(--t-13);
+  font-variant-numeric: tabular-nums;
+}
+.setup-log .button {
+  justify-self: start;
 }

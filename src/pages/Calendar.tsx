@@ -32,17 +32,8 @@ import { EditSoda } from './product-form'
 import { Finale } from './Finale'
 import './calendar.css'
 
-const noPeeks: ReadonlySet<string> = new Set()
-
-const previewNotes = {
-  hidden: 'Slik ser deltakerne kalenderen: kommende luker er hemmelige til dagen.',
-  peek: 'Slik ser deltakerne kalenderen: kommende luker er lukket, men de kan tjuvtitte.',
-  open: 'Deltakerne ser hele kalenderen, akkurat som deg.',
-}
-
 export default function Calendar(p: TestPageProps) {
   const { test, today, me } = p
-  const [preview, setPreview] = useState(false)
   // Date of the closed door that is asking "Tjuvtitte?", and of the door a peek just opened.
   const [asking, setAsking] = useState<string | null>(null)
   const [opened, setOpened] = useState<string | null>(null)
@@ -57,9 +48,8 @@ export default function Calendar(p: TestPageProps) {
     focusDate.current = null
   })
 
-  const manage = p.canManage && !preview
-  const seen = (entry: Entry) =>
-    isVisible(test, entry, manage, today, preview ? noPeeks : undefined)
+  const manage = p.canManage
+  const seen = (entry: Entry) => isVisible(test, entry, manage, today)
   const status = testStatus(test, today)
   const list = days(test)
   const standings = ranking(test, manage, today)
@@ -167,7 +157,7 @@ export default function Calendar(p: TestPageProps) {
             </button>
           </div>
         )
-      return !preview && test.reveal === 'peek' && !main.hidden ? (
+      return test.reveal === 'peek' && !main.hidden ? (
         <button
           type="button"
           className="cell door closed"
@@ -569,25 +559,6 @@ export default function Calendar(p: TestPageProps) {
         <h2 className="sr-only" id="doors-title">
           Luker
         </h2>
-        {p.canManage && (
-          <div className="doors-bar">
-            <button
-              type="button"
-              className="button secondary compact preview-toggle"
-              aria-pressed={preview}
-              onClick={() => {
-                setPreview(!preview)
-                setAsking(null)
-              }}
-            >
-              <Eye size={16} aria-hidden="true" />
-              Vis som deltaker
-            </button>
-            <p className="muted small" role="status">
-              {preview && previewNotes[test.reveal]}
-            </p>
-          </div>
-        )}
         {!test.participants.length && (
           <p className="banner">
             <span>

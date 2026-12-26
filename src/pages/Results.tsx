@@ -16,7 +16,6 @@ import {
 } from '../model'
 import type { TestPageProps } from '../model'
 import { Avatar, Bottle, Button, DoorTab, EmptyState, RankMedal, Sealed, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
-import { Finale } from './Finale'
 import './results.css'
 
 // The sodas results are about: those this viewer may see that have opened or already have a score,
@@ -251,8 +250,6 @@ export default function Results(p: TestPageProps) {
 
   const ranked = ranking(test, p.canManage, p.today)
   const standing = new Map(ranked.map((s) => [s.entryId, s]))
-  if (!standing.size) return <NoResults {...p} />
-
   const rows: Row[] = tasted(test, p.canManage, p.today).map((entry, order) => {
     const scores = scoresFor(test, entry.id)
     const open = unsealed(test, entry.id) ? scores : []
@@ -275,8 +272,11 @@ export default function Results(p: TestPageProps) {
           : undefined,
     }
   })
+  if (!rows.length) return <NoResults {...p} />
   const all = rows.flatMap((row) => row.open)
   const needle = fold(query)
+  // Your own column first, so it is in view on a phone.
+  const people = [...test.participants].sort((a, b) => Number(b.id === p.me?.id) - Number(a.id === p.me?.id))
   const matrix = p.route.query.visning === 'deltakere'
   const shown = sorted(
     rows.filter((row) => fold(row.entry.name).includes(needle)),
@@ -285,33 +285,32 @@ export default function Results(p: TestPageProps) {
 
   return (
     <div className="stack">
-      {testStatus(test, p.today) === 'ended' && (
-        <Finale test={test} standings={ranked} results={false} />
+      {standing.size > 0 && (
+        <section className="card res-summary" aria-labelledby="res-summary">
+          <div>
+            <h2 id="res-summary">Snitt for hele kalenderen</h2>
+            <p className="muted small">
+              {count(all.length, 'vurdering', 'vurderinger')} av{' '}
+              {count(standing.size, 'brus', 'bruser')}
+            </p>
+          </div>
+          <ul>
+            {criteria.map(([key, label]) => {
+              const value = mean(all, key)
+              if (value == null) return null
+              return (
+                <li key={key}>
+                  <span>{label}</span>
+                  <span className="res-meter" aria-hidden="true">
+                    <span style={{ width: value * 10 + '%' }} />
+                  </span>
+                  <b className="num">{points(value)}</b>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
-      <section className="card res-summary" aria-labelledby="res-summary">
-        <div>
-          <h2 id="res-summary">Snitt for hele kalenderen</h2>
-          <p className="muted small">
-            {count(all.length, 'vurdering', 'vurderinger')} av{' '}
-            {count(standing.size, 'brus', 'bruser')}
-          </p>
-        </div>
-        <ul>
-          {criteria.map(([key, label]) => {
-            const value = mean(all, key)
-            if (value == null) return null
-            return (
-              <li key={key}>
-                <span>{label}</span>
-                <span className="res-meter" aria-hidden="true">
-                  <span style={{ width: value * 10 + '%' }} />
-                </span>
-                <b className="num">{points(value)}</b>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
 
       <div className="res-bar">
         <h2 className="sr-only">{matrix ? 'Poeng per deltaker' : 'Stillingen'}</h2>
@@ -323,7 +322,7 @@ export default function Results(p: TestPageProps) {
             {
               key: 'deltakere',
               label: 'Per deltaker',
-              href: links.results(test.id) + '?visning=deltakere',
+              href: links.byPerson(test.id),
             },
           ]}
         />
@@ -351,7 +350,9 @@ export default function Results(p: TestPageProps) {
         )}
       </p>
 
-      {!shown.length ? null : matrix ? (
+      {!shown.length ? null : !matrix && !standing.size ? (
+        <NoResults {...p} />
+      ) : matrix ? (
         <div className="table-wrap res-matrix-wrap">
           <table className="table res-matrix">
             <caption className="sr-only">
@@ -362,7 +363,7 @@ export default function Results(p: TestPageProps) {
                 <th scope="col" className="col-soda">
                   Brus
                 </th>
-                {test.participants.map((person) => (
+                {people.map((person) => (
                   <th scope="col" className="num" key={person.id}>
                     <a href={links.people(test.id, person.id)} title={person.name}>
                       <Avatar name={person.name} userId={person.userId} />
@@ -381,7 +382,7 @@ export default function Results(p: TestPageProps) {
                   <th scope="row" className="col-soda">
                     <Soda test={test} entry={row.entry} door={doorNumber(test, row.entry.date)} />
                   </th>
-                  {test.participants.map((person) => {
+                  {people.map((person) => {
                     const score = row.scores.find((s) => s.participantId === person.id)
                     return (
                       <td className="num" key={person.id}>

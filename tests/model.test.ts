@@ -4,6 +4,7 @@ import type { Entry, TasteTest } from "../shared/types.ts";
 import { unsealed } from "../shared/ranking.ts";
 import { newestOnly } from "../src/api.ts";
 import {
+  afterLogin,
   avatarSrc,
   containerShape,
   contrast,
@@ -28,6 +29,7 @@ import {
   setAvatars,
   setSodaOptions,
   splitName,
+  startHash,
   topThree,
   unscored,
 } from "../src/model.ts";
@@ -192,12 +194,62 @@ test("ruter tolkes, og gamle adresser sendes videre", () => {
 
   assert.equal(legacyHash("#/oversikt/abc"), "#/t/abc");
   assert.equal(legacyHash("#/resultater/abc"), "#/t/abc/resultater");
-  assert.equal(legacyHash("#/logg/abc"), "#/t/abc/deltakere");
+  assert.equal(
+    legacyHash("#/deltakere/abc"),
+    "#/t/abc/resultater?visning=deltakere",
+  );
+  assert.equal(legacyHash("#/logg/abc"), "#/t/abc/oppsett/test");
   assert.equal(legacyHash("#/tester"), "#/kalendere");
   assert.equal(legacyHash("#/innstillinger"), "#/konto");
   assert.equal(legacyHash("#/administrasjon"), "#/admin");
   assert.equal(legacyHash("#/oversikt"), "#/");
   assert.equal(legacyHash("#/t/abc/resultater"), null);
+});
+
+test("flyttede sider sender videre, og resten av rutene står", () => {
+  assert.equal(legacyHash("#/t/abc/forside"), "#/t/abc");
+  assert.equal(legacyHash("#/t/abc/deltakere"), links.byPerson("abc"));
+  assert.equal(legacyHash("#/admin/brusvalg"), "#/admin/produkter?valglister=");
+  assert.equal(
+    parseRoute(legacyHash("#/admin/brusvalg")!).adminTab,
+    "produkter",
+  );
+  for (const hash of [
+    "#/t/abc",
+    "#/t/abc/deltakere/p1",
+    "#/t/abc/oppsett?dato=2026-12-03",
+    "#/t/abc/oppsett/deltakere",
+    "#/admin",
+    "#/admin/produkter",
+    "#/admin/database",
+    "#/bruser?vis=merke",
+    links.byPerson("abc"),
+    links.admin("home-assistant"),
+  ])
+    assert.equal(legacyHash(hash), null, hash);
+});
+
+test("innlogging leder videre til siden du ba om, men aldri ut av appen", () => {
+  const after = (hash: string) => afterLogin(parseRoute(links.loginTo(hash)));
+  assert.equal(after("#/bruser?q=jul&vis=merke"), "#/bruser?q=jul&vis=merke");
+  assert.equal(after(links.day("a b", "2026-12-07", true)), links.day("a b", "2026-12-07", true));
+  assert.equal(after(links.login), "#/");
+  assert.equal(after("https://example.com"), "#/");
+  assert.equal(afterLogin(parseRoute(links.login)), "#/");
+});
+
+test("appen starter i kalenderen som trenger deg", () => {
+  const today = "2026-12-26";
+  const running = calendar({ id: "nå", startDate: "2026-12-25", endDate: "2026-12-31" });
+  // Ended with sodas nobody has scored, an older one like it, and one that is done.
+  const left = calendar({ id: "igjen" });
+  const older = calendar({ id: "eldre", startDate: "2025-12-01", endDate: "2025-12-05" });
+  const done = calendar({ id: "ferdig", endDate: "2026-12-20", entries: [] });
+  assert.equal(startHash([left, running, done], today), links.test("nå"));
+  assert.equal(startHash([done, older, left], today), links.test("igjen"));
+  assert.equal(startHash([done], today), links.test("ferdig"));
+  assert.equal(startHash([done, { ...done, id: "ferdig 2" }], today), links.home);
+  assert.equal(startHash([], today), links.home);
 });
 
 test("brusvalgene styrer båndfarge, figurform og sukkerfri, med de gamle fargene som reserve", (t) => {

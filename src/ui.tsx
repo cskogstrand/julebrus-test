@@ -5,7 +5,7 @@ import type {
   ReactElement,
   ReactNode,
 } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, History, Lock, Star, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, History, Lock, Star, X } from "lucide-react";
 import type { Entry, Reveal, SodaOptions } from "../shared/types";
 import { points } from "./format";
 import {
@@ -20,6 +20,8 @@ import {
   splitName,
 } from "./model";
 import type { PhotoItem, SodaName } from "./model";
+import { confirmDiscard, useUnsaved } from "./unsaved";
+import type { Unsaved } from "./unsaved";
 
 export const cls = (...parts: (string | false | null | undefined)[]) =>
   parts.filter(Boolean).join(" ");
@@ -616,19 +618,24 @@ export function EmptyState({
 }
 
 // Modal dialog for tasks that need protected focus. Escape, the close button and the backdrop call onClose.
+// With `unsaved` set they ask before the changes are lost, and so does leaving the page.
 // Focus starts on the element marked data-autofocus, otherwise on the close button.
 export function Dialog({
   title,
   onClose,
   children,
   className,
+  unsaved,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  unsaved?: Unsaved;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useUnsaved(unsaved);
+  const close = () => confirmDiscard(unsaved, onClose);
   const id = useId();
   useEffect(() => {
     const dialog = ref.current!;
@@ -647,12 +654,20 @@ export function Dialog({
       className={cls("dialog", className)}
       aria-labelledby={id}
       onCancel={(event) => {
-        if (event.target !== event.currentTarget) return;
+        if (event.target !== event.currentTarget || !event.cancelable) return;
         event.preventDefault();
-        onClose();
+        close();
+      }}
+      // Chrome lets a repeated Escape close the dialog without a cancel to stop. Open it again, so the page
+      // and the dialog agree, and close it the usual way.
+      onClose={(event) => {
+        const dialog = event.currentTarget;
+        if (event.target !== dialog || dialog.open || !dialog.isConnected) return;
+        dialog.showModal();
+        close();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) close();
       }}
     >
       <div className="dialog-body">
@@ -662,7 +677,7 @@ export function Dialog({
             type="button"
             className="icon-button"
             aria-label="Lukk"
-            onClick={onClose}
+            onClick={close}
           >
             <X size={20} aria-hidden="true" />
           </button>
@@ -670,6 +685,36 @@ export function Dialog({
         {children}
       </div>
     </dialog>
+  );
+}
+
+// A closed part of a page, for what is rarely needed. `open` is how it starts.
+export function Fold({
+  title,
+  open,
+  className,
+  children,
+}: {
+  title: ReactNode;
+  open?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [shown, setShown] = useState(!!open);
+  return (
+    <details
+      className={cls("card fold", className)}
+      open={shown}
+      onToggle={(event) =>
+        event.target === event.currentTarget && setShown(event.currentTarget.open)
+      }
+    >
+      <summary>
+        <h2>{title}</h2>
+        <ChevronDown size={20} aria-hidden="true" />
+      </summary>
+      <div className="stack">{children}</div>
+    </details>
   );
 }
 
