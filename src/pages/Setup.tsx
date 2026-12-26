@@ -58,7 +58,7 @@ function People({ p }: { p: TestPageProps }) {
       <div>
         <h2 id="setup-people">Deltakere</h2>
         <p className="muted">
-          Med konto gir personen poeng fra egen mobil. En gjest er med uten konto, og du fører poengene.
+          Med konto gir personen poeng fra egen mobil. En gjest har ingen konto, og du gir poeng for gjesten.
         </p>
       </div>
       <AddPerson p={p} path={path} available={available} />
@@ -133,7 +133,7 @@ function People({ p }: { p: TestPageProps }) {
                   ) : (
                     <Field
                       label={'Konto for ' + person.name}
-                      hint="Deltakeren får kontoens navn, og poengene følger med. Koblingen kan ikke angres."
+                      hint="Deltakeren får navnet fra kontoen og beholder poengene. Dette kan ikke angres."
                       error={row.error}
                     >
                       <select name="userId" required defaultValue="" autoFocus>
@@ -523,7 +523,7 @@ function TestSettings({ p }: { p: TestPageProps }) {
         <p className="field-hint">
           {(doors ? count(doors, 'luke', 'luker') + ', én per dag. ' : '') +
             (dates.length
-              ? `Perioden må dekke alle brusene: de ligger fra ${day(dates[0])} til ${day(dates[dates.length - 1])}.`
+              ? `Alle brusene må få plass. De ligger fra ${day(dates[0])} til ${day(dates[dates.length - 1])}.`
               : '')}
         </p>
         <label className="choice">
@@ -545,7 +545,7 @@ function TestSettings({ p }: { p: TestPageProps }) {
             <b>La deltakerne tjuvtitte</b>
             <small>
               {values.reveal === 'open'
-                ? 'Denne kalenderen er helt åpen: Deltakerne ser alle brusene uten å åpne lukene.'
+                ? 'Denne kalenderen er helt åpen. Deltakerne ser alle brusene uten å åpne lukene.'
                 : 'De kan åpne en luke før dagen kommer. Ellers er brusen hemmelig til da.'}
             </small>
           </span>
@@ -557,8 +557,8 @@ function TestSettings({ p }: { p: TestPageProps }) {
           </a>
         </div>
         <div className="field">
-          <span className="field-label">Bilde på kalenderkortet</span>
-          <p className="field-hint">Vises på kortet i listen over kalendere.</p>
+          <span className="field-label">Bilde av kalenderen</span>
+          <p className="field-hint">Vises i listen over kalendere.</p>
           <div className="row">
             {picture && <img className="setup-photo" src={picture} alt="" />}
             <input

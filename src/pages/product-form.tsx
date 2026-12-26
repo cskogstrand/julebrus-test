@@ -543,7 +543,7 @@ function mergeQuestion(p: PageProps, values: ProductValues, productId?: string):
   return (
     twin && {
       title: 'Slå sammen brusene?',
-      text: `${productLabel(twin)} finnes fra før med samme farge, sukker og emballasje. De to blir én brus, og det kan ikke angres.`,
+      text: `${productLabel(twin)} finnes fra før med samme farge, sukker og emballasje. De to blir én brus. Poeng og bilder følger med. Det kan ikke angres.`,
       yes: 'Slå sammen',
     }
   )
