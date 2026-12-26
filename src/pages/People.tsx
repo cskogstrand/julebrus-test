@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Minus, Plus, Search } from 'lucide-react'
+import { ArrowLeft, Minus, Plus } from 'lucide-react'
 import { standings } from '../../shared/ranking'
 import type { Entry, Participant, Score, TasteTest } from '../../shared/types'
 import { count, criteria, points } from '../format'
@@ -14,9 +14,9 @@ import {
   visibleEntries,
 } from '../model'
 import type { TestPageProps } from '../model'
-import { Avatar, Bottle, Button, DoorTab, RankMedal, SodaTitle } from '../ui'
-import { Crit, Missing, Soda, SortHeads, SortSelect, columns, fold, sorted, tasted } from './Results'
-import type { Sort } from './Results'
+import { Avatar, Bottle, DoorTab, RankMedal, Sealed, SodaTitle } from '../ui'
+import { Crit, Missing, Soda, SortHeads, SortSelect, columns, sorted, tasted } from './Results'
+import type { ResultSort } from './Results'
 import './people.css'
 
 // What one participant has given the sodas in play, as far as the viewer `meId` may see it.
@@ -42,12 +42,11 @@ function statsFor(test: TasteTest, entries: Entry[], person: Participant, meId?:
 
 type Stats = ReturnType<typeof statsFor>
 
-function PersonStats({ test, stats }: { test: TasteTest; stats: Stats }) {
-  const done = stats.given.length
+function PersonStats({ test, stats, done }: { test: TasteTest; stats: Stats; done: number }) {
   return (
     <dl className="ppl-stats">
       <div>
-        <dt>Vurdert</dt>
+        <dt>Har gitt poeng</dt>
         {stats.total ? (
           <dd>
             {done} av {count(stats.total, 'brus', 'bruser')}
@@ -133,8 +132,9 @@ function AcrossCalendars({ p, person }: { p: TestPageProps; person: Participant 
         visible.has(score.entryId) &&
         (person.userId === p.state.user?.id || unsealed(test, score.entryId)),
     )
-    return [{ test, member, scores }]
+    return scores.length ? [{ test, member, scores }] : []
   })
+  if (!rows.length) return null
   const all = rows.flatMap((row) => row.scores)
   const mean = average(all)
   return (
@@ -181,9 +181,6 @@ function AcrossCalendars({ p, person }: { p: TestPageProps; person: Participant 
   )
 }
 
-// The standings columns without the count, which is always one here.
-const personal = columns.filter((column) => column.key !== 'count')
-
 function Sheet({
   p,
   person,
@@ -194,9 +191,10 @@ function Sheet({
   entries: Entry[]
 }) {
   const { test } = p
-  const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<Sort>({ key: 'door', dir: 'asc' })
+  const [sort, setSort] = useState<ResultSort>({ key: 'door', dir: 'asc' })
   const stats = statsFor(test, entries, person, p.me?.id)
+  // Also those whose points are still hidden from the viewer.
+  const given = new Set(test.scores.filter((s) => s.participantId === person.id).map((s) => s.entryId))
   const mayScore = p.canManage || p.me?.id === person.id
   const notes = stats.given.some(({ score }) => score.positive || score.negative)
   // The person's own places: the standings of a table with only them, over the scores the viewer may see.
@@ -223,11 +221,6 @@ function Sheet({
       average: score ? scoreAverage(score) : null,
     }
   })
-  const needle = fold(query)
-  const shown = sorted(
-    rows.filter((row) => fold(row.entry.name).includes(needle)),
-    sort,
-  )
   return (
     <section className="stack" aria-labelledby="ppl-sheet-name">
       <a className="back-link" href={links.byPerson(test.id)}>
@@ -237,44 +230,20 @@ function Sheet({
       <div className="card ppl-head">
         <Avatar name={person.name} userId={person.userId} />
         <Who p={p} person={person} />
-        <PersonStats test={test} stats={stats} />
+        <PersonStats test={test} stats={stats} done={entries.filter((entry) => given.has(entry.id)).length} />
       </div>
-      {entries.length > 0 && (
-        <div className="search-field ppl-search">
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label={'Søk etter brus i poengene til ' + person.name}
-            placeholder="Søk etter brus"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-      )}
-      {needle && (
-        <p className="muted small res-status" role="status">
-          {shown.length
-            ? `Viser ${shown.length} av ${count(rows.length, 'brus', 'bruser')}.`
-            : `Ingen bruser passer «${query.trim()}».`}
-          {!shown.length && (
-            <Button variant="secondary" onClick={() => setQuery('')}>
-              Vis alle bruser
-            </Button>
-          )}
-        </p>
-      )}
       {!entries.length ? (
         <p className="card muted">
           Ingen luker er åpnet ennå. Poengene til {person.name} kommer her, brus for brus.
         </p>
-      ) : shown.length > 0 && (
+      ) : (
         <div className="table-wrap res-wrap">
-          <SortSelect sort={sort} setSort={setSort} only={personal} />
+          <SortSelect columns={columns} sort={sort} setSort={setSort} />
           <table className="table res-table ppl-scores" role="table">
             <caption className="sr-only">Poengene {person.name} har gitt, brus for brus</caption>
             <thead role="rowgroup">
               <tr role="row">
-                <SortHeads sort={sort} setSort={setSort} only={personal} />
+                <SortHeads columns={columns} sort={sort} setSort={setSort} />
                 {notes && (
                   <th role="columnheader" scope="col" className="col-notes">
                     Notater
@@ -283,9 +252,9 @@ function Sheet({
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {shown.map(({ entry, score, rank }) => {
+              {sorted(rows, sort).map(({ entry, score, rank }) => {
                 return (
-                  <tr role="row" key={entry.id}>
+                  <tr role="row" key={entry.id} className={score ? undefined : 'ppl-empty'}>
                     <td role="cell" className="col-rank">
                       <RankMedal rank={rank ?? undefined} />
                     </td>
@@ -301,6 +270,8 @@ function Sheet({
                     <td role="cell" className="num col-points">
                       {score ? (
                         points(scoreAverage(score))
+                      ) : given.has(entry.id) ? (
+                        <Sealed />
                       ) : mayScore ? (
                         <a
                           className="link"

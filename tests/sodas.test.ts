@@ -7,6 +7,7 @@ import {
   filtered,
   group,
   noFilters,
+  readView,
   sorted,
   tastings,
 } from '../src/pages/sodas-data.ts'
@@ -129,7 +130,6 @@ test('snittet er over alle vurderinger, ikke over smakingene', () => {
       ['now', 10, 1],
     ],
   )
-  assert.equal(row.best.test.id, 'now')
 })
 
 test('like poeng deler plass, og plassen regnes blant radene som vises', () => {
@@ -184,4 +184,65 @@ test('bruser-siden har egen rute, og visningen ligger i lenken', () => {
   assert.equal(route.query.vis, 'merke')
   assert.equal(route.query.q, 'aass jul')
   assert.equal(links.sodas(), '#/bruser')
+})
+
+test('mine poeng følger kontoen mellom kalendere, og bare for ferdige bruser', () => {
+  const person = (id: string, userId: string) => ({ id, name: id, userId })
+  const list = tastings(
+    [
+      calendar('t1', '2025', [linked('one', '2025-12-01', 'p', 'Aass', 'Julebrus')], [score('one', 'k1', 8), score('one', 'o1', 2)], {
+        participants: [person('k1', 'kari'), person('o1', 'ola')],
+      }),
+      calendar(
+        't2',
+        '2026',
+        [linked('two', '2026-12-01', 'p', 'Aass', 'Julebrus'), linked('open', '2026-12-02', 'q', 'Aass', 'Lett')],
+        [score('two', 'k2', 5), score('two', 'o2', 9), score('open', 'k2', 10)],
+        { participants: [person('k2', 'kari'), person('o2', 'ola')] },
+      ),
+    ],
+    () => true,
+    today,
+    'kari',
+  )
+  assert.deepEqual(
+    list.map((t) => [t.entry.id, t.mine?.taste]),
+    [
+      ['one', 8],
+      ['two', 5],
+    ],
+  )
+  const [row] = group(list, 'produkt')
+  assert.equal(row.mine, 6.5)
+  assert.equal(row.average, 6)
+  // Without a place at the table there is nothing of your own.
+  assert.equal(group(viewer, 'produkt')[0].mine, null)
+})
+
+test('alle parametre fra gamle lenker leses fortsatt', () => {
+  const link =
+    '#/bruser?vis=navn&q=jul&kalender=old,now&merke=Ringnes&farge=R%C3%B8d&sukker=Nei&emballasje=Boks&min=3' +
+    '&sorter=vurderinger&retning=synkende&valgt=p.p-ringnes,n.aass%250Ajulebrus'
+  const view = readView(parseRoute(link).query)
+  assert.deepEqual(view, {
+    level: 'navn',
+    filters: {
+      query: 'jul',
+      calendars: ['old', 'now'],
+      brand: 'Ringnes',
+      color: 'Rød',
+      sugar: 'Nei',
+      container: 'Boks',
+      minRatings: 3,
+    },
+    sort: { key: 'ratings', dir: 'desc' },
+    selected: ['p.p-ringnes', 'n.aass\njulebrus'],
+  })
+  assert.deepEqual(readView({ sorter: 'kalendere' }).sort, { key: 'calendars', dir: 'asc' })
+  assert.deepEqual(readView({ sorter: 'tull', min: 'x', vis: 'tull', valgt: '%' }), {
+    level: 'produkt',
+    filters: noFilters,
+    sort: { key: 'rank', dir: 'asc' },
+    selected: ['%'],
+  })
 })

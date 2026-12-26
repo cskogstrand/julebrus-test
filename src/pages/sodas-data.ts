@@ -1,7 +1,7 @@
 import type { Entry, Score, TasteTest } from '../../shared/types.ts'
 import { sameText } from '../../shared/products.ts'
 import { mean } from '../format.ts'
-import { contrast, ribbon, scoreAverage, splitName, unsealed, visibleEntries } from '../model.ts'
+import { scoreAverage, splitName, unsealed, visibleEntries } from '../model.ts'
 
 export type Level = 'produkt' | 'navn' | 'merke'
 
@@ -12,6 +12,8 @@ export interface Tasting {
   brand: string
   name: string
   scores: Score[]
+  // The viewer's own.
+  mine?: Score
 }
 
 export interface CalendarPoint {
@@ -32,13 +34,13 @@ export interface SodaRow {
   products: number
   // One per calendar the row appeared in, oldest first.
   calendars: CalendarPoint[]
-  best: CalendarPoint
   ratings: number
   smell: number | null
   taste: number | null
   texture: number | null
   christmas: number | null
   average: number | null
+  mine: number | null
   rank: number | null
 }
 
@@ -49,18 +51,24 @@ export const chronological = (a: TasteTest, b: TasteTest) =>
 
 // Every soda the viewer may see that has at least one rating, oldest calendar and door first.
 // `manage` says whether the viewer leads the calendar; hidden and closed doors never count.
-export function tastings(tests: TasteTest[], manage: (test: TasteTest) => boolean, today: string) {
-  return [...tests].sort(chronological).flatMap((test) =>
-    visibleEntries(test, manage(test), today)
+export function tastings(
+  tests: TasteTest[],
+  manage: (test: TasteTest) => boolean,
+  today: string,
+  userId?: string,
+) {
+  return [...tests].sort(chronological).flatMap((test) => {
+    const me = userId && test.participants.find((person) => person.userId === userId)?.id
+    return visibleEntries(test, manage(test), today)
       .sort((a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus))
       .flatMap((entry): Tasting[] => {
         const scores = test.scores.filter((score) => score.entryId === entry.id)
         // Sealed sodas wait until the whole table has scored them.
         if (!scores.length || !unsealed(test, entry.id)) return []
         const [brand, name] = splitName(entry)
-        return [{ test, entry, brand, name, scores }]
-      }),
-  )
+        return [{ test, entry, brand, name, scores, mine: scores.find((s) => s.participantId === me) }]
+      })
+  })
 }
 
 const productOf = (t: Tasting) =>
@@ -100,13 +108,13 @@ export function group(list: Tasting[], level: Level): SodaRow[] {
       tastings: items,
       products: new Set(items.map(productOf)).size,
       calendars,
-      best: calendars.reduce((a, b) => (b.average > a.average ? b : a)),
       ratings: scores.length,
       smell: mean(scores, 'smell'),
       taste: mean(scores, 'taste'),
       texture: mean(scores, 'texture'),
       christmas: mean(scores, 'christmas'),
       average: pointsOf(scores),
+      mine: pointsOf(items.flatMap((t) => t.mine ?? [])),
       rank: null,
     }
   })
@@ -153,18 +161,6 @@ export const noFilters: Filters = {
   minRatings: 1,
 }
 
-export function activeFilters(f: Filters) {
-  return (
-    Number(!!f.query.trim()) +
-    Number(f.calendars != null) +
-    Number(!!f.brand) +
-    Number(!!f.color) +
-    Number(!!f.sugar) +
-    Number(!!f.container) +
-    Number(f.minRatings > 1)
-  )
-}
-
 // Calendar and soda facts narrow the tastings; the search and the minimum narrow the rows built from them.
 export function filtered(list: Tasting[], level: Level, f: Filters) {
   const keep = (value: string, wanted: string) => !wanted || sameText(value, wanted)
@@ -198,6 +194,7 @@ export type SortKey =
   | 'texture'
   | 'christmas'
   | 'average'
+  | 'mine'
 export interface Sort {
   key: SortKey
   dir: 'asc' | 'desc'
@@ -216,7 +213,7 @@ export function sorted(rows: SodaRow[], { key, dir }: Sort) {
   })
 }
 
-// ---- Calendars on the chart ----
+// ---- Calendar names ----
 
 // Calendar names, shortened to their year when that is all that tells them apart.
 export function calendarLabels(tests: TasteTest[]) {
@@ -230,18 +227,46 @@ export function calendarLabels(tests: TasteTest[]) {
   return new Map(tests.map((test, i) => [test.id, byYear ? years[i]! : test.name]))
 }
 
-// The two --surface values the chart's marks must stand out from: light and dark theme.
-const surfaces = ['#ffffff', '#252230']
+// ---- The view in the link ----
 
-// Series take the sodas' own ribbon colours when those are all different and all reach 3:1 on the
-// surface in both themes; otherwise the fixed series colours.
-export function seriesColors(colors: string[]) {
-  const ribbons = colors.map(ribbon)
-  const usable =
-    new Set(ribbons).size === ribbons.length &&
-    ribbons.every(
-      (value) =>
-        /^[0-9a-f]{6}$/.test(value) && surfaces.every((surface) => contrast('#' + value, surface) >= 3),
-    )
-  return ribbons.map((value, i) => (usable ? '#' + value : `var(--series-${i + 1})`))
+export const sortNames: Record<SortKey, string> = {
+  rank: 'plass',
+  name: 'brus',
+  calendars: 'kalendere',
+  ratings: 'vurderinger',
+  smell: 'lukt',
+  taste: 'smak',
+  texture: 'konsistens',
+  christmas: 'julescore',
+  average: 'poeng',
+  mine: 'du',
+}
+
+// Reads every parameter a link has ever had. The page has fields for `q` and `kalender` only.
+export function readView(query: Record<string, string>) {
+  const level: Level = query.vis === 'navn' || query.vis === 'merke' ? query.vis : 'produkt'
+  const filters: Filters = {
+    query: query.q ?? '',
+    calendars: 'kalender' in query ? query.kalender.split(',').filter(Boolean) : null,
+    brand: query.merke ?? '',
+    color: query.farge ?? '',
+    sugar: query.sukker ?? '',
+    container: query.emballasje ?? '',
+    minRatings: Math.max(1, Number.parseInt(query.min ?? '', 10) || 1),
+  }
+  const key = (Object.keys(sortNames) as SortKey[]).find((k) => sortNames[k] === query.sorter)
+  const sort: Sort = key
+    ? { key, dir: query.retning === 'synkende' ? 'desc' : 'asc' }
+    : { key: 'rank', dir: 'asc' }
+  const selected = (query.valgt ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((key) => {
+      try {
+        return decodeURIComponent(key)
+      } catch {
+        return key
+      }
+    })
+  return { level, filters, sort, selected }
 }

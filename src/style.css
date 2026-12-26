@@ -42,13 +42,6 @@
   --bottle-face: #2b2a33;
   --shadow: 0 8px 24px rgb(43 42 51 / 0.16);
   --backdrop: rgb(43 42 51 / 0.45);
-  /* Series in the compare chart, in fixed order; each reaches 3:1 on --surface. */
-  --series-1: #2a78d6;
-  --series-2: #d0532a;
-  --series-3: #0f8a5f;
-  --series-4: #6250d6;
-  --series-5: #c2477a;
-  --series-6: #9a6a00;
 
   --band-tab: color-mix(in srgb, var(--ground) 45%, var(--band));
   --primary-hover: color-mix(in srgb, var(--primary) 88%, var(--ink));
@@ -114,12 +107,6 @@
   --metal: #a49dba;
   --shadow: 0 8px 24px rgb(0 0 0 / 0.5);
   --backdrop: rgb(0 0 0 / 0.6);
-  --series-1: #4a8fe0;
-  --series-2: #e0672f;
-  --series-3: #1a9e6c;
-  --series-4: #8f80ea;
-  --series-5: #d9578d;
-  --series-6: #b58a1c;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -156,12 +143,6 @@
     --metal: #a49dba;
     --shadow: 0 8px 24px rgb(0 0 0 / 0.5);
     --backdrop: rgb(0 0 0 / 0.6);
-    --series-1: #4a8fe0;
-    --series-2: #e0672f;
-    --series-3: #1a9e6c;
-    --series-4: #8f80ea;
-    --series-5: #d9578d;
-    --series-6: #b58a1c;
   }
 }
 @media (min-width: 760px) {

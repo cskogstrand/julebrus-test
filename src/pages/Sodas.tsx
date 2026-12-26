@@ -1,372 +1,37 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  ChevronsUpDown,
-  Search,
-  SlidersHorizontal,
-  X,
-} from 'lucide-react'
-import type { SodaOptions, TasteTest } from '../../shared/types'
-import { brandsOf } from '../../shared/products'
-import { count, criteria, dateLabel, mean, points } from '../format'
-import { canManage, doorNumber, links, scoreAverage, testStatus } from '../model'
+import { ChevronDown, Search, X } from 'lucide-react'
+import type { TasteTest } from '../../shared/types'
+import { count, criteria, mean, points } from '../format'
+import { average, canManage, doorNumber, links, scoreAverage, testStatus } from '../model'
 import type { PageProps } from '../model'
-import { Bottle, Button, EmptyState, Field, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
-import {
-  activeFilters,
-  calendarLabels,
-  chronological,
-  filtered,
-  label,
-  noFilters,
-  rowKey,
-  seriesColors,
-  sorted,
-  tastings,
-} from './sodas-data'
-import type { Filters, Level, SodaRow, Sort, SortKey, Tasting } from './sodas-data'
+import { Bottle, Button, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
+import { Crit, Missing, SortHeads, SortSelect } from './Results'
+import type { Column } from './Results'
+import { calendarLabels, chronological, filtered, label, readView, sortNames, sorted, tastings } from './sodas-data'
+import type { SodaRow, Sort, SortKey } from './sodas-data'
 import './sodas.css'
 
-const levels: { key: Level; label: string }[] = [
-  { key: 'produkt', label: 'Produkt' },
-  { key: 'navn', label: 'Merke og navn' },
-  { key: 'merke', label: 'Merke' },
-]
-
-const sortNames: Record<SortKey, string> = {
-  rank: 'plass',
-  name: 'brus',
-  calendars: 'kalendere',
-  ratings: 'vurderinger',
-  smell: 'lukt',
-  taste: 'smak',
-  texture: 'konsistens',
-  christmas: 'julescore',
-  average: 'poeng',
-}
-
-// `first` is the direction of the first click: best first for values, natural order for the rest.
-const columns: { key: SortKey; label: string; first: Sort['dir']; className: string }[] = [
+const columns: Column<SortKey>[] = [
   { key: 'rank', label: 'Plass', first: 'asc', className: 'col-rank' },
   { key: 'name', label: 'Brus', first: 'asc', className: 'col-soda' },
-  { key: 'calendars', label: 'Kalendere', first: 'desc', className: 'num col-cals' },
-  { key: 'ratings', label: 'Vurderinger', first: 'desc', className: 'num col-count' },
-  ...criteria.map(([key, label]) => ({ key, label, first: 'desc' as const, className: 'num col-crit' })),
+  { key: 'calendars', label: 'Smakt i', first: 'desc', className: 'col-cals' },
+  ...criteria.map(([key, label]) => ({ key, label, first: 'desc' as const, className: 'num' })),
   { key: 'average', label: 'Poeng', first: 'desc', className: 'num col-points' },
 ]
+const mineColumn: Column<SortKey> = { key: 'mine', label: 'Du', first: 'desc', className: 'num col-mine' }
 
 const maxCompare = 6
 const filterKeys = ['q', 'kalender', 'merke', 'farge', 'sukker', 'emballasje', 'min']
 
-function readView(query: Record<string, string>) {
-  const level: Level = query.vis === 'navn' || query.vis === 'merke' ? query.vis : 'produkt'
-  const filters: Filters = {
-    query: query.q ?? '',
-    calendars: 'kalender' in query ? query.kalender.split(',').filter(Boolean) : null,
-    brand: query.merke ?? '',
-    color: query.farge ?? '',
-    sugar: query.sukker ?? '',
-    container: query.emballasje ?? '',
-    minRatings: Math.max(1, Number.parseInt(query.min ?? '', 10) || 1),
-  }
-  const key = (Object.keys(sortNames) as SortKey[]).find((k) => sortNames[k] === query.sorter)
-  const sort: Sort = key
-    ? { key, dir: query.retning === 'synkende' ? 'desc' : 'asc' }
-    : { key: 'rank', dir: 'asc' }
-  const selected = (query.valgt ?? '')
-    .split(',')
-    .filter(Boolean)
-    .map((key) => {
-      try {
-        return decodeURIComponent(key)
-      } catch {
-        return key
-      }
-    })
-  return { level, filters, sort, selected }
+// Filters that only old links have: shown so they can be seen and removed.
+const linkFilters: Record<string, string> = {
+  merke: 'Merke',
+  farge: 'Farge',
+  sukker: 'Sukker',
+  emballasje: 'Emballasje',
+  min: 'Minste antall som har gitt poeng',
 }
-
-// Values found on the sodas, in the order of the admin's list, then the rest alphabetically.
-function choices(values: string[], list: { name: string }[]) {
-  const seen = new Map<string, string>()
-  for (const value of values) {
-    const key = value.trim().toLocaleLowerCase('nb')
-    if (key && !seen.has(key)) seen.set(key, value.trim())
-  }
-  const position = (value: string) => {
-    const i = list.findIndex((o) => o.name.toLocaleLowerCase('nb') === value.toLocaleLowerCase('nb'))
-    return i < 0 ? list.length : i
-  }
-  return [...seen.values()].sort((a, b) => position(a) - position(b) || a.localeCompare(b, 'nb'))
-}
-
-function Missing({ text = 'ingen poeng' }: { text?: string }) {
-  return (
-    <>
-      <span aria-hidden="true">–</span>
-      <span className="sr-only">{text}</span>
-    </>
-  )
-}
-
-function Crit({ label, value }: { label: string; value: number | null }) {
-  return (
-    <td role="cell" className="num col-crit">
-      <span className="sd-crit-label" aria-hidden="true">
-        {label}
-      </span>
-      {value == null ? <Missing /> : points(value)}
-    </td>
-  )
-}
-
-// One dot per calendar on a 0–10 track: earlier calendars hollow, the latest filled.
-function DotStrip({ row, labels }: { row: SodaRow; labels: Map<string, string> }) {
-  const text = row.calendars
-    .map((c) => labels.get(c.test.id) + ': ' + points(c.average))
-    .join(' · ')
-  const x = (value: number) => 6 + value * 9.2
-  return (
-    <span className="sd-strip" title={text}>
-      <svg viewBox="0 0 104 20" aria-hidden="true">
-        <line className="sd-strip-track" x1={x(0)} x2={x(10)} y1="10" y2="10" />
-        {[0, 5, 10].map((tick) => (
-          <line key={tick} className="sd-strip-tick" x1={x(tick)} x2={x(tick)} y1="6" y2="14" />
-        ))}
-        {row.calendars.map((c, i) => (
-          <circle
-            key={c.test.id}
-            className={i === row.calendars.length - 1 ? 'sd-strip-last' : 'sd-strip-dot'}
-            cx={x(c.average)}
-            cy="10"
-            r="4"
-          />
-        ))}
-      </svg>
-      <span className="sr-only">{text}</span>
-    </span>
-  )
-}
-
-// ---- The compare chart ----
-
-const shapes = [
-  (x: number, y: number) => `M${x - 5.5} ${y}a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0Z`,
-  (x: number, y: number) => `M${x - 5} ${y - 5}h10v10h-10Z`,
-  (x: number, y: number) => `M${x} ${y - 7}L${x + 7} ${y}L${x} ${y + 7}L${x - 7} ${y}Z`,
-  (x: number, y: number) => `M${x} ${y - 6.5}L${x + 6.5} ${y + 5}H${x - 6.5}Z`,
-  (x: number, y: number) => `M${x} ${y + 6.5}L${x + 6.5} ${y - 5}H${x - 6.5}Z`,
-  (x: number, y: number) =>
-    `M${x - 2.5} ${y - 6.5}h5v4h4v5h-4v4h-5v-4h-4v-5h4Z`,
-]
-
-function Marker({ shape, color, x = 8, y = 8 }: { shape: number; color: string; x?: number; y?: number }) {
-  return <path d={shapes[shape](x, y)} fill={color} className="sd-marker" />
-}
-
-const truncate = (text: string, max: number) =>
-  text.length > max ? text.slice(0, Math.max(1, max - 1)).trimEnd() + '…' : text
-
-function CompareChart({
-  rows,
-  calendars,
-  labels,
-  hidden,
-  onRemove,
-  onClear,
-}: {
-  rows: SodaRow[]
-  calendars: TasteTest[]
-  labels: Map<string, string>
-  hidden: number
-  onRemove: (row: SodaRow) => void
-  onClear: () => void
-}) {
-  const frame = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(640)
-  useLayoutEffect(() => {
-    const element = frame.current!
-    const measure = () => setWidth(Math.max(240, Math.floor(element.clientWidth)))
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-
-  const colors = seriesColors(rows.map((row) => row.latest.entry.color))
-  const n = calendars.length
-  const narrow = width < 520
-  const labelSpace = Math.round(Math.min(150, width * (narrow ? 0.3 : 0.22)))
-  // More than six calendars scroll inside the frame instead of squeezing.
-  const W = n > 6 ? Math.max(width, 36 + labelSpace + n * 88) : width
-  const H = 280
-  const top = 18
-  const bottom = 40
-  const left = 34
-  const step = (W - left - labelSpace) / n
-  const xAt = (i: number) => left + step * (i + 0.5)
-  const yAt = (value: number) => top + ((10 - value) / 10) * (H - top - bottom)
-
-  const series = rows.map((row, i) => {
-    const values = calendars.map(
-      (test) => row.calendars.find((c) => c.test.id === test.id)?.average ?? null,
-    )
-    const last = values.findLastIndex((v) => v != null)
-    return { row, color: colors[i], shape: i, values, last }
-  })
-
-  // Direct labels after each series' last point, pushed apart where they would overlap.
-  const tags = series
-    .map((s) => ({ s, x: xAt(s.last) + 12, y: yAt(s.values[s.last]!) }))
-    .sort((a, b) => a.x - b.x || a.y - b.y)
-  tags.forEach((tag, i) => {
-    const prev = tags.slice(0, i).filter((t) => Math.abs(t.x - tag.x) < 1)
-    for (const t of prev) if (tag.y - t.y < 16) tag.y = t.y + 16
-  })
-  const overflow = Math.max(0, ...tags.map((t) => t.y - (H - bottom + 4)))
-  for (const t of tags) t.y -= overflow
-
-  return (
-    <section className="card sd-chart" aria-labelledby="sd-chart-title">
-      <div className="card-head">
-        <h2 id="sd-chart-title">Poeng per kalender</h2>
-        <Button variant="quiet" compact onClick={onClear}>
-          Fjern alle
-        </Button>
-      </div>
-      <ul className="sd-legend" aria-label="Valgte bruser">
-        {series.map((s) => (
-          <li key={s.row.key}>
-            <svg viewBox="0 0 28 16" aria-hidden="true">
-              <line x1="0" x2="28" y1="8" y2="8" stroke={s.color} strokeWidth="2" />
-              <Marker shape={s.shape} color={s.color} x={14} />
-            </svg>
-            <span>{label(s.row)}</span>
-            <button
-              type="button"
-              className="sd-legend-remove"
-              aria-label={'Fjern ' + label(s.row) + ' fra sammenligningen'}
-              onClick={() => onRemove(s.row)}
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="sd-chart-frame" ref={frame} tabIndex={n > 6 ? 0 : undefined}>
-        <svg
-          className="sd-chart-svg"
-          viewBox={`0 0 ${W} ${H}`}
-          width={W}
-          height={H}
-          preserveAspectRatio="xMinYMin meet"
-          role="group"
-          aria-label="Poeng per kalender for de valgte brusene, fra 0 til 10"
-        >
-          {Array.from({ length: 11 }, (_, v) => (
-            <line
-              key={v}
-              className={v % 5 ? 'sd-grid-minor' : 'sd-grid'}
-              x1={left}
-              x2={W - labelSpace + 8}
-              y1={yAt(v)}
-              y2={yAt(v)}
-            />
-          ))}
-          {[0, 5, 10].map((v) => (
-            <text key={v} className="sd-axis" x={left - 10} y={yAt(v) + 4} textAnchor="end">
-              {v}
-            </text>
-          ))}
-          {calendars.map((test, i) => (
-            <text key={test.id} className="sd-axis" x={xAt(i)} y={H - 14} textAnchor="middle">
-              <title>{test.name}</title>
-              {truncate(labels.get(test.id)!, Math.max(4, Math.floor(step / 7.5)))}
-            </text>
-          ))}
-          {series.map((s) =>
-            s.values.map((v, i) => {
-              const next = s.values[i + 1]
-              if (v == null || next == null) return null
-              return (
-                <line
-                  key={s.row.key + i}
-                  className="sd-series-line"
-                  stroke={s.color}
-                  x1={xAt(i)}
-                  y1={yAt(v)}
-                  x2={xAt(i + 1)}
-                  y2={yAt(next)}
-                />
-              )
-            }),
-          )}
-          {series.map((s) =>
-            s.values.map((v, i) => {
-              if (v == null) return null
-              const text = `${label(s.row)}, ${labels.get(calendars[i].id)}: ${points(v)} poeng`
-              return (
-                <g key={s.row.key + i} className="sd-mark" tabIndex={0} role="img" aria-label={text}>
-                  <title>{text}</title>
-                  <circle className="sd-mark-ring" cx={xAt(i)} cy={yAt(v)} r="11" />
-                  <Marker shape={s.shape} color={s.color} x={xAt(i)} y={yAt(v)} />
-                  <text className="sd-mark-value" x={xAt(i) - 14} y={yAt(v) + 4} textAnchor="end">
-                    {points(v)}
-                  </text>
-                </g>
-              )
-            }),
-          )}
-          {tags.map((t) => (
-            <text key={t.s.row.key} className="sd-tag" x={t.x} y={t.y + 4}>
-              {truncate(label(t.s.row), Math.max(6, Math.floor((W - t.x - 4) / 7.4)))}
-            </text>
-          ))}
-        </svg>
-      </div>
-      {hidden > 0 && (
-        <p className="muted small">
-          {count(hidden, 'valgt brus er', 'valgte bruser er')} skjult av filteret.
-        </p>
-      )}
-      <details className="sd-chart-table">
-        <summary>Vis som tabell</summary>
-        <div className="table-wrap">
-          <table className="table compact">
-            <caption className="sr-only">Poeng per kalender for de valgte brusene</caption>
-            <thead>
-              <tr>
-                <th scope="col">Brus</th>
-                {calendars.map((test) => (
-                  <th scope="col" className="num" key={test.id}>
-                    {labels.get(test.id)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {series.map((s) => (
-                <tr key={s.row.key}>
-                  <th scope="row">{label(s.row)}</th>
-                  {s.values.map((v, i) => (
-                    <td className="num" key={calendars[i].id}>
-                      {v == null ? <Missing text="ikke smakt" /> : points(v)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
-    </section>
-  )
-}
-
-// ---- Filters ----
 
 function CalendarPicker({
   all,
@@ -387,12 +52,9 @@ function CalendarPicker({
   }, [])
   const on = (id: string) => !chosen || chosen.includes(id)
   const picked = all.filter((test) => on(test.id)).length
-  const summary = picked === all.length ? 'Alle' : picked ? `${picked} av ${all.length}` : 'Ingen'
+  const summary =
+    picked === all.length ? 'Alle kalendere' : picked ? `${picked} av ${all.length} kalendere` : 'Ingen kalendere'
   return (
-    <div className="field sd-calendars">
-      <span className="sd-label" aria-hidden="true">
-        Kalender
-      </span>
       <details
         ref={ref}
         className="sd-pop"
@@ -402,10 +64,7 @@ function CalendarPicker({
           ref.current.querySelector('summary')?.focus()
         }}
       >
-        <summary>
-          <span className="sr-only">Kalender: </span>
-          {summary}
-        </summary>
+        <summary>{summary}</summary>
         <fieldset className="sd-pop-panel">
           <legend className="sr-only">Kalendere som tas med</legend>
           {all.map((test) => (
@@ -425,116 +84,114 @@ function CalendarPicker({
           ))}
         </fieldset>
       </details>
-    </div>
   )
 }
 
-function Select({
-  label,
-  value,
-  options,
-  onChange,
+// The chosen sodas side by side, a calendar per line.
+function Compare({
+  rows,
+  calendars,
+  labels,
+  onRemove,
 }: {
-  label: string
-  value: string
-  options: string[]
-  onChange: (value: string) => void
+  rows: SodaRow[]
+  calendars: TasteTest[]
+  labels: Map<string, string>
+  onRemove: (row: SodaRow) => void
 }) {
-  // A value from the link that no soda in view has stays selectable, so the filter can be seen and undone.
-  const list = value && !options.some((o) => o.toLocaleLowerCase('nb') === value.toLocaleLowerCase('nb'))
-    ? [value, ...options]
-    : options
   return (
-    <Field label={label}>
-      <select
-        value={list.find((o) => o.toLocaleLowerCase('nb') === value.toLocaleLowerCase('nb')) ?? ''}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">Alle</option>
-        {list.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <div className="table-wrap">
+      <table className="table compact sd-compare">
+        <caption className="sr-only">Poeng per kalender for de valgte brusene</caption>
+        <thead>
+          <tr>
+            <th scope="col">Kalender</th>
+            {rows.map((row) => (
+              <th scope="col" className="num" key={row.key}>
+                <SodaTitle soda={{ name: row.brand, brand: row.brand, productName: row.name }} />
+                <button type="button" aria-label={'Fjern ' + label(row) + ' fra sammenligningen'} onClick={() => onRemove(row)}>
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {calendars.map((test) => (
+            <tr key={test.id}>
+              <th scope="row">{labels.get(test.id)}</th>
+              {rows.map((row) => {
+                const own = row.calendars.find((c) => c.test === test)
+                return (
+                  <td className="num" key={row.key}>
+                    {own ? points(own.average) : <Missing text="ikke smakt" />}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
 // ---- Row detail ----
 
-function Detail({
-  row,
-  labels,
-  variants,
-}: {
-  row: SodaRow
-  labels: Map<string, string>
-  variants: boolean
-}) {
+// Every tasting of the row. On a phone only the calendar, the points and your own fit.
+function Detail({ row, labels, mine }: { row: SodaRow; labels: Map<string, string>; mine: boolean }) {
   return (
-    <div className="sd-detail-body">
-      <p className="small muted">
-        Best i {labels.get(row.best.test.id)} med {points(row.best.average)} poeng
-        {row.calendars.length > 1 &&
-          ` · sist smakt i ${labels.get(row.calendars[row.calendars.length - 1].test.id)}`}
-      </p>
-      <div className="table-wrap">
-        <table className="table compact sd-tastings">
-          <caption className="sr-only">Hver smaking av {label(row)}</caption>
-          <thead>
-            <tr>
-              <th scope="col">Kalender</th>
-              <th scope="col">Luke</th>
-              {variants && <th scope="col">Variant</th>}
-              <th scope="col" className="num">
-                Vurderinger
-              </th>
-              {criteria.map(([key, name]) => (
-                <th scope="col" className="num" key={key}>
-                  {name}
-                </th>
-              ))}
-              <th scope="col" className="num">
-                Poeng
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {row.tastings.map((t: Tasting) => {
-              const total = t.scores.reduce((sum, s) => sum + scoreAverage(s), 0)
+    <table className="table compact sd-tastings">
+      <caption className="sr-only">Poeng til {label(row)} per kalender</caption>
+      <thead>
+        <tr>
+          <th scope="col">Kalender</th>
+          <th scope="col" className="num sd-wide">
+            Har gitt poeng
+          </th>
+          {criteria.map(([key, name]) => (
+            <th scope="col" className="num sd-wide" key={key}>
+              {name}
+            </th>
+          ))}
+          <th scope="col" className="num">
+            Poeng
+          </th>
+          {mine && (
+            <th scope="col" className="num">
+              Du
+            </th>
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        {row.tastings.map((t) => (
+          <tr key={t.test.id + t.entry.id}>
+            <th scope="row">
+              {row.products > 1 && (
+                <span className="sd-variant">
+                  <SodaTitle soda={t.entry} /> <SodaMeta entry={t.entry} />
+                </span>
+              )}
+              <a className="link" href={links.day(t.test.id, t.entry.date)}>
+                {labels.get(t.test.id)}, luke {doorNumber(t.test, t.entry.date)}
+              </a>
+            </th>
+            <td className="num sd-wide">{t.scores.length}</td>
+            {criteria.map(([key]) => {
+              const value = mean(t.scores, key)
               return (
-                <tr key={t.test.id + t.entry.id}>
-                  <td title={t.test.name}>{labels.get(t.test.id)}</td>
-                  <td>
-                    <a className="link" href={links.day(t.test.id, t.entry.date)}>
-                      Luke {doorNumber(t.test, t.entry.date)}
-                      <span className="sd-date"> · {dateLabel(t.entry.date)}</span>
-                    </a>
-                  </td>
-                  {variants && (
-                    <td className="sd-variant">
-                      <SodaTitle soda={t.entry} />
-                      <SodaMeta entry={t.entry} />
-                    </td>
-                  )}
-                  <td className="num">{t.scores.length}</td>
-                  {criteria.map(([key]) => {
-                    const value = mean(t.scores, key)
-                    return (
-                      <td className="num" key={key}>
-                        {value == null ? <Missing /> : points(value)}
-                      </td>
-                    )
-                  })}
-                  <td className="num sd-detail-points">{points(total / t.scores.length)}</td>
-                </tr>
+                <td className="num sd-wide" key={key}>
+                  {value == null ? <Missing /> : points(value)}
+                </td>
               )
             })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+            <td className="num sd-strong">{points(average(t.scores)!)}</td>
+            {mine && <td className="num sd-strong">{t.mine ? points(scoreAverage(t.mine)) : <Missing />}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
@@ -543,7 +200,7 @@ function Detail({
 export default function Sodas(p: PageProps) {
   const id = useId()
   const [open, setOpen] = useState<string | null>(null)
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const compare = useRef<HTMLHeadingElement>(null)
   const query = p.route.query
   const { level, filters, sort, selected } = readView(query)
 
@@ -559,7 +216,7 @@ export default function Sodas(p: PageProps) {
     p.go(href(changes), replace)
   const reset = () => update(Object.fromEntries(filterKeys.map((key) => [key, null])))
 
-  const all = tastings(p.tests, (test) => canManage(test, p.state.user), p.today)
+  const all = tastings(p.tests, (test) => canManage(test, p.state.user), p.today, p.state.user?.id)
 
   if (!p.tests.length)
     return (
@@ -584,15 +241,14 @@ export default function Sodas(p: PageProps) {
     return (
       <Shell p={p}>
         <EmptyState
-          title="Ingen vurderinger ennå"
+          title="Ingen bruser er ferdige ennå"
           action={
             <a className="button" href={running ? links.test(running.id) : links.home}>
               {running ? 'Åpne ' + running.name : 'Se kalenderne'}
             </a>
           }
         >
-          Brusene dukker opp her når noen ved bordet har gitt poeng. Da kan du sortere, filtrere og
-          sammenligne dem på tvers av kalendere.
+          En brus kommer hit når alle rundt bordet har gitt poeng.
         </EmptyState>
       </Shell>
     )
@@ -600,18 +256,17 @@ export default function Sodas(p: PageProps) {
 
   const tests = [...new Set(all.map((t) => t.test))].sort(chronological)
   const labels = calendarLabels(tests)
-  const inCalendars = all.filter((t) => !filters.calendars || filters.calendars.includes(t.test.id))
-  const options: SodaOptions = p.state.options
   const view = filtered(all, level, filters)
   const rows = sorted(view.rows, sort)
-  const active = activeFilters(filters)
+  const active = filterKeys.some((key) => key in query)
+  const mine = all.some((t) => t.mine)
+  const shownColumns = mine ? [...columns, mineColumn] : columns
   const shownTests = [...new Set(view.tastings.map((t) => t.test))].sort(chronological)
-  const chartLabels = calendarLabels(shownTests)
 
   const picked = selected.flatMap((key) => view.rows.find((row) => row.key === key) ?? [])
-  const missing = selected.filter((key) => !view.rows.some((row) => row.key === key)).length
+  const hidden = selected.length - picked.length
   const setSelection = (keys: string[]) =>
-    update({ valgt: keys.length ? keys.map(encodeURIComponent).join(',') : null })
+    update({ valgt: keys.length ? keys.map(encodeURIComponent).join(',') : null }, true)
   function toggle(row: SodaRow) {
     if (selected.includes(row.key)) return setSelection(selected.filter((key) => key !== row.key))
     if (selected.length >= maxCompare) {
@@ -621,183 +276,89 @@ export default function Sodas(p: PageProps) {
     setSelection([...selected, row.key])
   }
 
-  const productCount = new Set(view.tastings.map((t) => rowKey(t, 'produkt'))).size
-  const brandCount = new Set(view.tastings.map((t) => rowKey(t, 'merke'))).size
-  const ratingCount = view.tastings.reduce((sum, t) => sum + t.scores.length, 0)
+  // Old links may sort by the number of ratings, which no longer has a column of its own.
+  const shownSort: Sort = sort.key === 'ratings' ? { ...sort, key: 'calendars' } : sort
+  function setSort({ key, dir }: Sort) {
+    const plain = key === 'rank' && dir === 'asc'
+    update({
+      sorter: plain ? null : sortNames[key],
+      retning: plain ? null : dir === 'asc' ? 'stigende' : 'synkende',
+    })
+  }
 
   return (
     <Shell p={p}>
-      <div className="sd-top">
-        <p className="sd-summary" role="status">
-          {view.rows.length ? (
-            <>
-              {count(productCount, 'produkt', 'produkter')} fra{' '}
-              {count(brandCount, 'merke', 'merker')}, {count(view.tastings.length, 'smaking', 'smakinger')}{' '}
-              og {count(ratingCount, 'vurdering', 'vurderinger')} fra{' '}
-              {count(shownTests.length, 'kalender', 'kalendere')}.
-            </>
-          ) : (
-            'Ingen bruser passer filteret.'
-          )}
-        </p>
+      <div className="sd-bar">
         <SubTabs
           label="Vis"
           current={level}
-          items={levels.map((item) => ({
-            key: item.key,
-            label: item.label,
-            href: href({ vis: item.key === 'produkt' ? null : item.key, valgt: null }),
-          }))}
+          items={[
+            { key: 'produkt', label: 'Bruser', href: href({ vis: null, valgt: null }) },
+            { key: 'merke', label: 'Merker', href: href({ vis: 'merke', valgt: null }) },
+            // Only from old links.
+            ...(level === 'navn' ? [{ key: 'navn', label: 'Merke og navn', href: href({}) }] : []),
+          ]}
         />
-      </div>
-
-      <section className={cls('sd-filters', filtersOpen && 'open')} aria-label="Filter">
-        <button
-          type="button"
-          className="button secondary sd-filter-toggle"
-          aria-expanded={filtersOpen}
-          aria-controls={id + '-filters'}
-          onClick={() => setFiltersOpen(!filtersOpen)}
-        >
-          <SlidersHorizontal size={18} aria-hidden="true" />
-          Filter
-          {active > 0 && (
-            <span className="chip solid">
-              {active}
-              <span className="sr-only"> aktive</span>
-            </span>
-          )}
-          <ChevronDown className="sd-chevron" size={16} aria-hidden="true" />
-        </button>
-        <div className="sd-filter-grid" id={id + '-filters'}>
-          <div className="field sd-search">
-            <label htmlFor={id + '-q'}>Søk</label>
-            <div className="search-field">
-              <Search size={18} aria-hidden="true" />
-              <input
-                id={id + '-q'}
-                type="search"
-                placeholder="Merke eller navn"
-                value={filters.query}
-                onChange={(event) => update({ q: event.target.value || null }, true)}
-              />
-            </div>
-          </div>
+        <div className="search-field">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Søk etter merke eller brus"
+            placeholder="Søk"
+            value={filters.query}
+            onChange={(event) => update({ q: event.target.value || null }, true)}
+          />
+        </div>
+        {(tests.length > 1 || filters.calendars) && (
           <CalendarPicker
             all={tests}
             chosen={filters.calendars}
-            onChange={(ids) => update({ kalender: ids && ids.join(','), valgt: null })}
+            onChange={(ids) => update({ kalender: ids && ids.join(',') })}
           />
-          <Select
-            label="Merke"
-            value={filters.brand}
-            options={brandsOf(inCalendars)}
-            onChange={(value) => update({ merke: value })}
-          />
-          <Select
-            label="Farge"
-            value={filters.color}
-            options={choices(inCalendars.map((t) => t.entry.color), options.colors)}
-            onChange={(value) => update({ farge: value })}
-          />
-          <Select
-            label="Sukker"
-            value={filters.sugar}
-            options={choices(inCalendars.map((t) => t.entry.sugar), options.sugars)}
-            onChange={(value) => update({ sukker: value })}
-          />
-          <Select
-            label="Emballasje"
-            value={filters.container}
-            options={choices(inCalendars.map((t) => t.entry.container), options.containers)}
-            onChange={(value) => update({ emballasje: value })}
-          />
-          <Field label="Minst antall vurderinger">
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              value={query.min ?? '1'}
-              onChange={(event) => {
-                const value = event.target.value
-                if (/^\d*$/.test(value)) update({ min: value === '1' ? null : value }, true)
-              }}
-            />
-          </Field>
-          {active > 0 && (
-            <Button variant="quiet" className="sd-reset" onClick={reset}>
-              <X size={16} aria-hidden="true" />
-              Nullstill
-            </Button>
+        )}
+      </div>
+      <p className="sr-only" role="status">
+        {level === 'merke' ? count(rows.length, 'merke', 'merker') : count(rows.length, 'brus', 'bruser')}
+      </p>
+      {Object.keys(linkFilters).some((key) => query[key]) && (
+        <div className="row">
+          {Object.entries(linkFilters).map(
+            ([key, name]) =>
+              query[key] && (
+                <Button key={key} variant="secondary" compact onClick={() => update({ [key]: null })}>
+                  <span className="sr-only">Fjern filteret </span>
+                  {name}: {query[key]}
+                  <X size={16} aria-hidden="true" />
+                </Button>
+              ),
           )}
         </div>
-      </section>
-
-      {picked.length > 0 && view.rows.length > 0 && (
-        <CompareChart
-          rows={picked}
-          calendars={shownTests}
-          labels={chartLabels}
-          hidden={missing}
-          onRemove={(row) => setSelection(selected.filter((key) => key !== row.key))}
-          onClear={() => setSelection([])}
-        />
       )}
 
       {!view.rows.length ? (
         <EmptyState
-          title="Ingen bruser passer filteret"
+          title="Ingen bruser passer"
           action={
-            <Button variant="secondary" onClick={reset}>
-              Nullstill
-            </Button>
+            active && (
+              <Button variant="secondary" onClick={reset}>
+                Fjern filtrene
+              </Button>
+            )
           }
         >
-          Prøv et annet søk, flere kalendere eller færre vurderinger som krav.
+          Prøv et annet søk eller flere kalendere.
         </EmptyState>
       ) : (
         <div className="table-wrap sd-wrap">
+          <SortSelect columns={shownColumns} sort={shownSort} setSort={setSort} />
           <table className="table sd-table" role="table">
             <caption className="sr-only">
               Alle bruser du kan se, rangert etter poeng: snittet av lukt, smak, konsistens og julescore
-              over alle vurderinger.
+              fra alle som har gitt poeng.
             </caption>
             <thead role="rowgroup">
-              <tr role="row" data-label="Sorter etter">
-                {columns.map((column) => {
-                  const current = sort.key === column.key
-                  const Icon = !current ? ChevronsUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
-                  return (
-                    <th
-                      key={column.key}
-                      role="columnheader"
-                      scope="col"
-                      className={column.className}
-                      aria-sort={current ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const dir = !current ? column.first : sort.dir === 'asc' ? 'desc' : 'asc'
-                          const plain = column.key === 'rank' && dir === 'asc'
-                          update({
-                            sorter: plain ? null : sortNames[column.key],
-                            retning: plain ? null : dir === 'asc' ? 'stigende' : 'synkende',
-                          })
-                        }}
-                      >
-                        {column.label}
-                        <Icon size={14} aria-hidden="true" />
-                      </button>
-                    </th>
-                  )
-                })}
-                <th role="columnheader" scope="col" className="col-trend">
-                  <span title="Poeng per kalender på en skala fra 0 til 10. Den fylte prikken er den siste.">
-                    Utvikling
-                  </span>
-                </th>
+              <tr role="row">
+                <SortHeads columns={shownColumns} sort={shownSort} setSort={setSort} />
                 <th role="columnheader" scope="col" className="col-pick">
                   Sammenlign
                 </th>
@@ -838,18 +399,15 @@ export default function Sodas(p: PageProps) {
                           ) : (
                             <span className="sd-sub">
                               {level === 'merke'
-                                ? count(row.products, 'produkt', 'produkter')
-                                : count(row.products, 'variant', 'varianter')}
+                                ? count(row.products, 'brus', 'bruser')
+                                : count(row.products, 'utgave', 'utgaver')}
                             </span>
                           )}
                         </span>
                       </div>
                     </th>
-                    <td role="cell" className="num col-cals">
-                      {row.calendars.length}
-                    </td>
-                    <td role="cell" className="num col-count">
-                      {row.ratings}
+                    <td role="cell" className="col-cals">
+                      {count(row.calendars.length, 'kalender', 'kalendere')}
                     </td>
                     {criteria.map(([key, name]) => (
                       <Crit key={key} label={name} value={row[key]} />
@@ -857,9 +415,14 @@ export default function Sodas(p: PageProps) {
                     <td role="cell" className="num col-points">
                       {row.average == null ? <Missing /> : points(row.average)}
                     </td>
-                    <td role="cell" className="col-trend">
-                      <DotStrip row={row} labels={labels} />
-                    </td>
+                    {mine && (
+                      <td role="cell" className="num col-mine">
+                        <span className="res-crit-label" aria-hidden="true">
+                          Du
+                        </span>
+                        {row.mine == null ? <Missing /> : points(row.mine)}
+                      </td>
+                    )}
                     <td role="cell" className="col-pick">
                       <label className={cls('sd-pick', chosen && 'on')}>
                         <input type="checkbox" checked={chosen} onChange={() => toggle(row)} />
@@ -869,8 +432,8 @@ export default function Sodas(p: PageProps) {
                   </tr>,
                   expanded && (
                     <tr role="row" key={row.key + '-detail'} className="sd-detail">
-                      <td role="cell" colSpan={columns.length + 2} id={detail}>
-                        <Detail row={row} labels={labels} variants={row.products > 1} />
+                      <td role="cell" colSpan={shownColumns.length + 1} id={detail}>
+                        <Detail row={row} labels={labels} mine={mine} />
                       </td>
                     </tr>
                   ),
@@ -880,6 +443,40 @@ export default function Sodas(p: PageProps) {
           </table>
         </div>
       )}
+
+      {selected.length > 0 && (
+        <div className="sd-picked">
+          <p role="status">
+            {selected.length} valgt{hidden > 0 && `, ${hidden} skjult av filteret`}
+          </p>
+          {picked.length > 1 && (
+            <Button
+              onClick={() => {
+                compare.current?.scrollIntoView({ block: 'start' })
+                compare.current?.focus({ preventScroll: true })
+              }}
+            >
+              Sammenlign
+            </Button>
+          )}
+          <Button variant="quiet" onClick={() => setSelection([])}>
+            Fjern<span className="sr-only"> valgte</span>
+          </Button>
+        </div>
+      )}
+      {picked.length > 1 && (
+        <section className="stack tight" aria-labelledby={id + '-compare'}>
+          <h2 id={id + '-compare'} ref={compare} tabIndex={-1} className="sd-compare-title">
+            Poeng per kalender
+          </h2>
+          <Compare
+            rows={picked}
+            calendars={shownTests}
+            labels={labels}
+            onRemove={(row) => setSelection(selected.filter((key) => key !== row.key))}
+          />
+        </section>
+      )}
     </Shell>
   )
 }
@@ -888,7 +485,7 @@ function Shell({ p, children }: { p: PageProps; children: ReactNode }) {
   return (
     <div className="stack sd-page">
       <div className="page-head">
-        <h1>Bruser</h1>
+        <h1>Alle bruser</h1>
       </div>
       {children}
     </div>
