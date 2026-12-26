@@ -1305,6 +1305,38 @@ test('testlederen velger vinner når førsteplassen er delt, og kan angre', asyn
   }
 })
 
+test('en valgt vinner som fjernes fra kalenderen, stopper ikke import av eksporten', async () => {
+  const source = await start(':memory:')
+  const target = await start(':memory:')
+  try {
+    const { admin, owner } = await family(source.base)
+    const { id } = await owner.ok('/tests', { name: 'Likt', startDate: day(-3), endDate: day(-1) })
+    const path = '/tests/' + id
+    const current = async () => (await owner.state()).tests[0]
+    const participantId = (await current()).participants[0].id
+    const points = { taste: 8, texture: 8, christmas: 8, smell: 8, participantId }
+    for (const [name, offset] of [['Fjellbrus', -3], ['Nordlys', -2]] as const) {
+      const { id: entryId } = await owner.ok(path + '/entries', { name, date: day(offset) })
+      await owner.ok(path + '/scores', { ...points, entryId })
+    }
+    const [kept, gone] = (await current()).entries
+    await owner.ok(path + '/winner', { entryId: gone.id })
+    await owner.ok(path + '/scores', { entryId: gone.id, participantId, skip: true })
+    assert.equal((await current()).winnerId, gone.id)
+    await owner.ok(path + '/calendar', { entries: [kept] })
+    assert.ok(!('winnerId' in (await current())))
+
+    const file = await admin.ok('/admin/export')
+    const { admin: receiver } = await family(target.base)
+    assert.deepEqual(await receiver.ok('/admin/import', file), { importedTests: 1, skippedTests: 0 })
+    const [restored] = (await receiver.state()).tests
+    assert.deepEqual(restored.entries.map((e) => e.id), [kept.id])
+    assert.equal(restored.scores.length, 1)
+  } finally {
+    await Promise.all([stop(source.server), stop(target.server)])
+  }
+})
+
 // A calendar with one ten per criterion, the leader, a member and a guest, and three sodas up to today.
 async function tenTable(base: string) {
   const people = await family(base)

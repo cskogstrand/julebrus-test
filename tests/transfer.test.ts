@@ -330,7 +330,7 @@ test('valgt vinner og regelen om én tier følger eksporten, og eldre filer uten
   try {
     const local = addUser(db, 'destination-owner', 'lokaladmin', 'admin')
     const bad = structuredClone(backup)
-    bad.tests.find(({ test }) => test.id === testId)!.test.winnerId = 'ukjent'
+    Object.assign(bad.tests.find(({ test }) => test.id === testId)!.test, { winnerId: 7 })
     assert.throws(() => importDatabase(db, bad, local), isStatus(400))
     const text = structuredClone(backup)
     Object.assign(text.tests.find(({ test }) => test.id === testId)!.test, { singleTen: 'ja' })
@@ -343,6 +343,19 @@ test('valgt vinner og regelen om én tier følger eksporten, og eldre filer uten
     assert.equal(after.winnerId, tasting.winnerId)
   } finally {
     db.close()
+  }
+  // A file where the picked soda is gone loses the pick and nothing else.
+  const other = openStore(':memory:')
+  try {
+    const local = addUser(other, 'destination-owner', 'lokaladmin', 'admin')
+    tasting.winnerId = 'fjernet'
+    importDatabase(other, backup, local)
+    const after = exportDatabase(other).tests.find(({ test }) => test.id === testId)!.test
+    assert.ok(!('winnerId' in after))
+    assert.equal(after.entries.length, tasting.entries.length)
+    assert.equal(after.scores.length, tasting.scores.length)
+  } finally {
+    other.close()
   }
 })
 

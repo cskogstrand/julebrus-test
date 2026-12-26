@@ -681,6 +681,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         if (!parts.length) return { id, ids }
         test.entries = entries.sort(byDate)
         test.skips = test.skips?.filter((s) => kept.has(s.entryId))
+        if (test.winnerId && !kept.has(test.winnerId)) delete test.winnerId
         record(test, `${user.name} oppdaterte kalenderen: ${parts.join(', ')}.`)
         break
       }

@@ -211,8 +211,9 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       '«står over» for samme deltaker og brus',
     )
 
-  const winnerId = t.winnerId === undefined ? undefined : id(t.winnerId)
-  checked(!winnerId || entryIds.has(winnerId), 'Vinneren er en ukjent brus.')
+  // A pick whose soda is gone counts for nothing, so it must not stop the whole backup.
+  const picked = t.winnerId === undefined ? undefined : id(t.winnerId)
+  const winnerId = picked && entryIds.has(picked) ? picked : undefined
 
   const singleTen = t.singleTen
   checked(singleTen === undefined || typeof singleTen === 'boolean', 'Ugyldig valg for tiere.')
