@@ -164,6 +164,17 @@ test('filtrene snevrer inn, og minstekravet gjelder vurderinger per rad', () => 
   assert.equal(filtered(viewer, 'merke', { ...noFilters, brand: 'RINGNES' }).rows.length, 1)
 })
 
+test('en brus beholder plassen sin når du søker', () => {
+  for (const level of ['produkt', 'merke'] as const) {
+    const all = filtered(viewer, level, noFilters).rows
+    for (const row of all) {
+      const found = filtered(viewer, level, { ...noFilters, query: row.brand }).rows
+      assert.equal(found.find((other) => other.key === row.key)?.rank, row.rank)
+    }
+    assert.ok(all.some((row) => row.rank! > 1))
+  }
+})
+
 test('sortering er stabil og begge retninger', () => {
   const rows = group(viewer, 'produkt')
   const up = sorted(rows, { key: 'ratings', dir: 'asc' }).map((row) => row.ratings)

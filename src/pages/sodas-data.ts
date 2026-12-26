@@ -173,13 +173,13 @@ export function filtered(list: Tasting[], level: Level, f: Filters) {
       keep(t.entry.container, f.container),
   )
   const needle = fold(f.query)
-  const rows = group(narrowed, level).filter(
+  // Ranked before the search, so a soda keeps its place while you look it up.
+  const rows = ranked(group(narrowed, level).filter((row) => row.ratings >= f.minRatings)).filter(
     (row) =>
-      row.ratings >= f.minRatings &&
-      (!needle ||
-        row.tastings.some((t) => fold(t.brand + ' ' + t.name + ' ' + t.entry.name).includes(needle))),
+      !needle ||
+      row.tastings.some((t) => fold(t.brand + ' ' + t.name + ' ' + t.entry.name).includes(needle)),
   )
-  return { tastings: rows.flatMap((row) => row.tastings), rows: ranked(rows) }
+  return { tastings: rows.flatMap((row) => row.tastings), rows }
 }
 
 // ---- Sorting ----
