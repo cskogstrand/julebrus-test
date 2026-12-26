@@ -26,7 +26,14 @@ import {
 } from './auth.ts'
 import { importArchive } from './archive.ts'
 import { exportDatabase, importDatabase } from './database-transfer.ts'
-import { correctSoda, linkAllEntries, productsFor, renameBrand, saveProduct } from './products.ts'
+import {
+  correctSoda,
+  linkAllEntries,
+  productsFor,
+  renameBrand,
+  saveOptions,
+  saveProduct,
+} from './products.ts'
 import {
   createTest,
   field,
@@ -40,7 +47,6 @@ import {
   readTest,
   record,
   requireValue,
-  saveSodaOptions,
   sodaOptions,
   transaction,
   updateTest,
@@ -548,7 +554,7 @@ export function createApp(options: ServerOptions) {
         options.onSetupRequired?.(setupKey)
         json(response, { ok: true, setupRequired: true })
       } else if (path === '/api/admin/options') {
-        saveSodaOptions(db, body)
+        saveOptions(db, body)
         json(response, { ok: true })
       } else if (path === '/api/admin/brands') {
         json(response, renameBrand(db, body))

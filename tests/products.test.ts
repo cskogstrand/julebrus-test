@@ -387,6 +387,66 @@ test('testlederen retter en brus i egne kalendere, og administrator retter overa
   }
 })
 
+test('nytt navn på en farge, sukkerverdi eller emballasje følger med på brusene', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-navn-'))
+  const { base, stop } = await start(join(dir, 'p.sqlite'))
+  try {
+    const { admin, leader } = await family(base)
+    const { id } = await leader.ok('/tests', { name: 'Advent', startDate: day(0), endDate: day(4) })
+    const values = [
+      ['Rød', 'Ja', 'Aluboks'],
+      ['brun', 'Nei', 'Glassflaske'],
+      ['Turkis', 'Ja', 'Glassflaske'],
+      ['Burgunder', 'Ja', 'Aluboks'],
+    ]
+    for (const [i, [color, sugar, container]] of values.entries())
+      await leader.ok('/tests/' + id + '/entries', {
+        brand: 'Aass',
+        productName: 'Julebrus',
+        date: day(i),
+        color,
+        sugar,
+        container,
+      })
+    const lists = (await admin.state()).options
+    const rename = (names: Record<string, string>) => {
+      const rows = <T extends { name: string }>(list: T[]) =>
+        list.map((row) => (names[row.name] ? { ...row, name: names[row.name], from: row.name } : row))
+      return { colors: rows(lists.colors), sugars: rows(lists.sugars), containers: rows(lists.containers) }
+    }
+    const now = async () =>
+      (await leader.state()).tests[0].entries.map((e) => [e.color, e.sugar, e.container])
+    const twice = rename({})
+    twice.colors = twice.colors.map((row) => ({ ...row, from: 'Rød' }))
+    assert.equal((await admin.send('/admin/options', twice)).status, 400)
+    assert.deepEqual((await admin.state()).options, lists)
+    assert.deepEqual(await now(), values)
+
+    // Two colours trade names, whatever the case on the soda; values that are not renamed stay.
+    await admin.ok('/admin/options', rename({ Rød: 'Brun', Brun: 'Rød', Ja: 'Med sukker', Aluboks: 'Boks' }))
+    assert.deepEqual(await now(), [
+      ['Brun', 'Med sukker', 'Boks'],
+      ['Rød', 'Nei', 'Glassflaske'],
+      ['Turkis', 'Med sukker', 'Glassflaske'],
+      ['Burgunder', 'Med sukker', 'Boks'],
+    ])
+    const state = await admin.state()
+    assert.equal(state.products.length, 4)
+    assert.ok(!JSON.stringify(state.options).includes('from'))
+
+    // Sodas that become alike share one product.
+    const colors = state.options.colors.map((row) =>
+      row.name === 'Brun' ? { ...row, name: 'Burgunder', from: 'Brun' } : row,
+    )
+    await admin.ok('/admin/options', { ...state.options, colors })
+    const { entries } = (await leader.state()).tests[0]
+    assert.equal(entries[0].productId, entries[3].productId)
+    assert.equal((await admin.state()).products.length, 3)
+  } finally {
+    await stop()
+  }
+})
+
 test('retting av en brus bak en lukket luke røper den ikke for deltakerne', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-retting-'))
   const { base, stop } = await start(join(dir, 'p.sqlite'))

@@ -1305,7 +1305,7 @@ test('administrator styrer valgene for farge, sukker og emballasje', async () =>
     assert.deepEqual((await admin.state()).options, largest)
     await admin.ok('/admin/options', saved)
 
-    // Sodas store plain text: values outside the lists are kept, and a list change renames nothing.
+    // Sodas store plain text: values outside the lists are kept, and a list change without `from` renames nothing.
     const { id } = await owner.ok('/tests', testData)
     const path = '/tests/' + id
     const values = { color: 'Turkis', sugar: 'Litt', container: 'Kartong' }

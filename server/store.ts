@@ -236,7 +236,7 @@ export function sodaOptions(db: DatabaseSync): SodaOptions {
   return row ? JSON.parse(String(row.value)) : defaultSodaOptions
 }
 
-// Replaces the lists. Sodas keep the values they already have, whether or not they are still listed.
+// Replaces the lists. Sodas keep values that are no longer listed; saveOptions renames them.
 export function saveSodaOptions(db: DatabaseSync, data: Body) {
   function list<T>(input: unknown, label: string, rest: (item: Body, name: string) => T) {
     requireValue(

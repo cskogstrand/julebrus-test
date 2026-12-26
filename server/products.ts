@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
+import { isDeepStrictEqual } from 'node:util'
 import type { Entry, Product, TasteTest, User } from '../shared/types.ts'
 import { osloToday } from '../shared/date.ts'
-import { brandsOf, productKey, productLabel, sameText, splitSodaName } from '../shared/products.ts'
+import { brandsOf, byProduct, productKey, productLabel, sameText, splitSodaName } from '../shared/products.ts'
 import {
   addProductPhoto,
   canManage,
@@ -17,6 +18,7 @@ import {
   readTest,
   record,
   requireValue,
+  saveSodaOptions,
   storedTest,
   transaction,
 } from './store.ts'
@@ -344,5 +346,37 @@ export function renameBrand(db: DatabaseSync, data: Body) {
       if (saved.id !== product.id) merged++
     }
     return { products: products.length, merged }
+  })
+}
+
+// Saves the lists of colours, sugar values and containers. A row with `from`, its name before, takes every
+// product with that value along to the new name. Products that then equal another are merged.
+export function saveOptions(db: DatabaseSync, data: Body) {
+  transaction(db, () => {
+    saveSodaOptions(db, data)
+    const fold = (text: string) => text.trim().toLocaleLowerCase('nb')
+    const renames = (rows: unknown) => {
+      const names = new Map<string, string>()
+      for (const row of rows as Body[]) {
+        if (row.from == null) continue
+        const from = fold(field(row.from, 'tidligere navn', 80))
+        requireValue(!names.has(from), 400, 'To valg kan ikke ha samme tidligere navn.')
+        names.set(from, String(row.name).trim())
+      }
+      return (value: string) => names.get(fold(value)) ?? value
+    }
+    const [color, sugar, container] = [data.colors, data.sugars, data.containers].map(renames)
+    const update = db.prepare('UPDATE products SET color=?, sugar=?, container=? WHERE id=?')
+    // All products first and merging after, so two values can trade names.
+    let renamed = false
+    for (const p of catalog(db).values()) {
+      const next = [color(p.color), sugar(p.sugar), container(p.container)]
+      if (isDeepStrictEqual(next, [p.color, p.sugar, p.container])) continue
+      update.run(...next, p.id)
+      renamed = true
+    }
+    if (!renamed) return
+    for (const [first, ...rest] of byProduct([...catalog(db).values()]).values())
+      for (const twin of rest) merge(db, twin, first)
   })
 }
