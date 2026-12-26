@@ -112,7 +112,7 @@ function Profile({ p, user }: { p: PageProps; user: User }) {
   return (
     <section
       className="card stack"
-      aria-label={editing ? undefined : 'Profil'}
+      aria-label={editing ? undefined : 'Kontoen din'}
       aria-labelledby={editing ? 'account-profile' : undefined}
     >
       {editing ? (
@@ -194,7 +194,7 @@ function Password({ p, user }: { p: PageProps; user: User }) {
               onChange={edit('current')}
             />
           </Field>
-          <Field label="Nytt passord" hint="10–256 tegn." error={nextError}>
+          <Field label="Nytt passord" hint="Minst 10 tegn." error={nextError}>
             <input
               type="password"
               required

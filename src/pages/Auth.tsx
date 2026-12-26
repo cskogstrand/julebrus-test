@@ -16,7 +16,7 @@ export default function Auth(p: PageProps) {
       await post(setup ? 'setup' : 'login', data)
       // The shell leaves this page as soon as the state has a user.
       await p.reload()
-      p.notify(setup ? 'Administratoren er opprettet. Du er logget inn.' : 'Du er logget inn.')
+      p.notify(setup ? 'Kontoen er klar. Du er logget inn.' : 'Du er logget inn.')
     })
   }
 
@@ -24,7 +24,7 @@ export default function Auth(p: PageProps) {
     <div className="narrow stack">
       <h1>{setup ? 'Sett opp appen' : 'Logg inn'}</h1>
       {setup && (
-        <p className="muted">Appen har ingen kontoer ennå. Opprett den første administratoren.</p>
+        <p className="muted">Lag den første kontoen. Den kan styre alt i appen.</p>
       )}
       <form className="card stack" onSubmit={submit}>
         {setup && (
@@ -48,7 +48,7 @@ export default function Auth(p: PageProps) {
             maxLength={64}
           />
         </Field>
-        <Field label="Passord" hint={setup ? 'Bruk minst 10 tegn.' : undefined}>
+        <Field label="Passord" hint={setup ? 'Minst 10 tegn.' : undefined}>
           <input
             name="password"
             type="password"
@@ -61,14 +61,14 @@ export default function Auth(p: PageProps) {
         {setup && (
           <Field
             label="Oppsettsnøkkel"
-            hint="Nøkkelen står i serverens oppstartslogg eller i JULEBRUS_SETUP_KEY."
+            hint="Du finner nøkkelen i loggen til appen, eller i JULEBRUS_SETUP_KEY hvis du har satt den selv."
           >
             <input name="setupKey" type="password" required autoComplete="off" />
           </Field>
         )}
         <ErrorNote>{error}</ErrorNote>
-        <Button type="submit" busy={busy && (setup ? 'Oppretter …' : 'Logger inn …')}>
-          {setup ? 'Opprett administrator' : 'Logg inn'}
+        <Button type="submit" busy={busy && (setup ? 'Lager kontoen …' : 'Logger inn …')}>
+          {setup ? 'Lag kontoen' : 'Logg inn'}
         </Button>
       </form>
       {!setup && (

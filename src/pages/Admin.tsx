@@ -146,7 +146,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
         </Field>
         <Field
           label="Rolle"
-          hint="Administratorer styrer kontoer, data og alle kalendere."
+          hint="Administratorer kan endre alle kontoer og kalendere."
           error={errors.role}
         >
           <select value={draft.role} onChange={edit('role')}>
@@ -157,7 +157,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
         <Field
           label="Nytt passord"
           hint={
-            'Valgfritt, 10–256 tegn. Med nytt passord blir ' +
+            'Valgfritt, minst 10 tegn. Med nytt passord blir ' +
             (user.id === p.state.user?.id
               ? 'du logget ut på de andre enhetene dine.'
               : 'kontoen logget ut overalt.')
@@ -413,11 +413,11 @@ function SodaChoices({ p, send }: { p: PageProps; send: Send }) {
     // The old address of these lists opens them.
     <Fold title="Farger, sukker og emballasje" open={'valglister' in p.route.query}>
       <p className="muted">
-        Valgene når en brus legges inn. Et nytt navn følger med til alle brusene som har det gamle.
+        Dette kan testlederen velge mellom. Gir du et valg nytt navn, endres det på alle brusene som har det.
       </p>
       <OptionList
         title="Farger"
-        help="Fargen fyller brusens figur, poengmerke og dagens luke."
+        help="Vises på brusen, poengene og dagens luke."
         noun="farge"
         rows={options.colors}
         uses={(row) => following(products, 'colors', row)}
@@ -461,7 +461,7 @@ function SodaChoices({ p, send }: { p: PageProps; send: Send }) {
       </OptionList>
       <OptionList
         title="Emballasje"
-        help="Formen bestemmer hvordan figuren tegnes."
+        help="Velg hvilken form brusen tegnes med."
         noun="emballasje"
         rows={options.containers}
         uses={(row) => following(products, 'containers', row)}
@@ -473,7 +473,7 @@ function SodaChoices({ p, send }: { p: PageProps; send: Send }) {
           <>
             <select
               value={row.shape}
-              aria-label={`Figurens form for ${label}`}
+              aria-label={`Form for ${label}`}
               onChange={(event) => set({ shape: event.currentTarget.value as Shape })}
             >
               {Object.entries(shapeLabel).map(([shape, text]) => (
@@ -849,7 +849,7 @@ export default function Admin(p: PageProps) {
   const userForm = useRef<HTMLFormElement>(null)
   useUnsaved(
     JSON.stringify(draft) !== JSON.stringify(blankUser) &&
-      'Den nye kontoen er ikke opprettet.',
+      'Den nye kontoen er ikke lagret.',
   )
   const creating = useRequest()
   const exporting = useRequest()
@@ -869,8 +869,8 @@ export default function Admin(p: PageProps) {
     const body = await response.json().catch(() => ({}))
     const message =
       response.status === 401
-        ? 'Økten har utløpt. Logg inn på nytt.'
-        : body.error || 'Handlingen kunne ikke fullføres. Prøv igjen.'
+        ? 'Du er logget ut. Logg inn på nytt.'
+        : body.error || 'Noe gikk galt. Prøv igjen.'
     if (response.status === 401 || response.status === 403) {
       await p.reload()
       p.notify(message, true)
@@ -889,7 +889,7 @@ export default function Admin(p: PageProps) {
       await post('users', draft)
       setDraft(blankUser)
       await p.reload()
-      p.notify('Kontoen til ' + name + ' er opprettet.')
+      p.notify('Kontoen til ' + name + ' er klar.')
     })
   }
   const usernameError = creating.error.startsWith('Brukernavnet') ? creating.error : undefined
@@ -960,7 +960,7 @@ export default function Admin(p: PageProps) {
       // The app has no accounts now: the login page shows the first-time setup.
       await p.reload()
       p.go(links.login, true)
-      p.notify('Alt er slettet. Lag den første administratorkontoen på nytt.')
+      p.notify('Alt er slettet. Lag den første kontoen på nytt.')
     })
   }
 
@@ -1048,7 +1048,7 @@ export default function Admin(p: PageProps) {
                   onChange={edit('username')}
                 />
               </Field>
-              <Field label="Passord" hint="10–256 tegn." error={passwordError}>
+              <Field label="Passord" hint="Minst 10 tegn." error={passwordError}>
                 <PasswordInput
                   required
                   maxLength={256}
@@ -1060,8 +1060,8 @@ export default function Admin(p: PageProps) {
             </div>
             {!usernameError && !passwordError && <ErrorNote>{creating.error}</ErrorNote>}
             <div className="row">
-              <Button type="submit" busy={creating.busy && 'Oppretter …'}>
-                Opprett konto
+              <Button type="submit" busy={creating.busy && 'Lager kontoen …'}>
+                Lag konto
               </Button>
             </div>
           </form>
@@ -1107,8 +1107,8 @@ export default function Admin(p: PageProps) {
               <h3>Hent inn kalendere</h3>
               <p className="muted" id="admin-import-hint">
                 Velg en fil som er lastet ned herfra, på opptil 32 MB. Deltakere uten konto med samme
-                brukernavn blir gjester. Uendrede kalendere hoppes over. Er en av dem endret her,
-                hentes ingenting inn.
+                brukernavn blir gjester. Kalendere som er like, hoppes over. Er en av dem
+                endret her, hentes ingenting inn.
               </p>
             </div>
             <div className="file-pick">
@@ -1177,7 +1177,7 @@ export default function Admin(p: PageProps) {
         <Dialog title="Slette alt?" onClose={closeConfirmation}>
           <p>
             Alle kalendere, poeng, bruser, valglister, kontoer og API-nøkler slettes for godt, og du
-            blir logget ut. Etterpå må appen settes opp på nytt med serverens oppsettsnøkkel.
+            blir logget ut. Etterpå trenger du oppsettsnøkkelen fra loggen til appen for å komme inn igjen.
           </p>
           <form className="stack" onSubmit={clear}>
             <Field

@@ -22,7 +22,7 @@ const configuration = `rest:
         unique_id: julebrus_test_vinner
         value_template: >-
           {% set ledere = value_json.winners %}
-          {% if ledere | length == 0 %}Ingen vurderinger
+          {% if ledere | length == 0 %}Ingen poeng ennå
           {% elif ledere | length == 1 %}{{ ledere[0].name }}
           {% else %}Delt førsteplass ({{ ledere | length }}){% endif %}
         json_attributes: [winners]
@@ -98,14 +98,14 @@ function CopyField({
       <p className={state === 'manual' ? 'field-hint' : 'sr-only'} role="status">
         {state === 'copied' && 'Kopiert til utklippstavlen.'}
         {state === 'manual' &&
-          'Kunne ikke kopiere automatisk. Teksten er markert: kopier den fra menyen på enheten.'}
+          'Kunne ikke kopiere. Teksten er markert, så du kan kopiere den selv.'}
       </p>
     </div>
   )
 }
 
 const accessLabels: Record<TokenAccess, string> = {
-  participant: 'Deltakervisning',
+  participant: 'Ser det deltakerne ser',
   full: 'Full tilgang',
 }
 
@@ -131,7 +131,7 @@ export function KeyList({ p, onRevoked }: { p: PageProps; onRevoked?: (id: strin
           <div>
             <b>{item.name}</b>
             <small>
-              {accessLabels[item.access]} · Opprettet{' '}
+              {accessLabels[item.access]} · Laget{' '}
               {dateLabel(item.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })}
             </small>
           </div>
@@ -198,11 +198,11 @@ export function HomeAssistant({ p }: { p: PageProps }) {
         name: label,
         access: level,
       })
-      if (!result.token) throw new Error('Serveren returnerte ingen API-nøkkel. Prøv igjen.')
+      if (!result.token) throw new Error('Nøkkelen ble ikke laget. Prøv igjen.')
       setCreated({ id: result.id, name: label, token: result.token })
       setName('')
       await p.reload()
-      p.notify('API-nøkkelen «' + label + '» er opprettet.')
+      p.notify('API-nøkkelen «' + label + '» er klar.')
     })
 
   if (!test)
@@ -251,7 +251,7 @@ export function HomeAssistant({ p }: { p: PageProps }) {
                 </>
               }
               value={created.token}
-              hint="Nøkkelen vises bare denne ene gangen."
+              hint="Nøkkelen vises bare denne gangen."
             />
           </div>
         ) : (

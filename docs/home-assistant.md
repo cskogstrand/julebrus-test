@@ -51,7 +51,7 @@ rest:
         unique_id: julebrus_test_vinner
         value_template: >-
           {% set ledere = value_json.winners %}
-          {% if ledere | length == 0 %}Ingen vurderinger
+          {% if ledere | length == 0 %}Ingen poeng ennå
           {% elif ledere | length == 1 %}{{ ledere[0].name }}
           {% else %}Delt førsteplass ({{ ledere | length }}){% endif %}
         json_attributes: [winners]
