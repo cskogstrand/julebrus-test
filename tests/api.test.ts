@@ -894,6 +894,7 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
       return (await owner.productPhoto(entry.productId!, photoId)).status
     }
     assert.equal(await shot(bonus, lostPhoto), 200)
+    const firstProduct = before.entries.find((e) => e.id === first)!.productId!
     const bonusProduct = before.entries.find((e) => e.id === bonus)!.productId!
 
     const mixed = await owner.ok(path + '/calendar', {
@@ -909,7 +910,7 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
     assert.deepEqual(
       before.entries.map((e) => [e.id, e.name, e.color, e.photoId]),
       [
-        [first, 'Første flaske', 'Rød', keptPhoto],
+        [first, 'Første flaske', 'Rød', undefined],
         [second, 'Andre Julebrus', '', undefined],
         [fresh, 'Ny Julebrus', '', undefined],
       ],
@@ -918,8 +919,9 @@ test('samlet kalenderlagring oppretter, endrer og fjerner bruser i én udelelig 
       before.activity[0].text,
       'Arrangør oppdaterte kalenderen: 1 ny, 1 endret, 1 fjernet.',
     )
-    // The photo follows the soda to its new product, and a removed soda's stays with its product.
-    assert.equal(await shot(first, keptPhoto), 200)
+    // A photo stays with its product, both when the door gets another soda and when it is removed.
+    assert.equal(await shot(first, keptPhoto), 404)
+    assert.equal((await owner.productPhoto(firstProduct, keptPhoto)).status, 200)
     assert.equal((await owner.productPhoto(bonusProduct, lostPhoto)).status, 200)
 
     await owner.ok(path + '/scores', {
@@ -1086,6 +1088,36 @@ test('poeng lagret i mellomtiden blir ikke overskrevet når avsenderen oppgir hv
     // Clients from before the field save as they did.
     await owner.ok(path + '/scores', nine)
     assert.equal((await saved()).taste, 9)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('bytte av brus i en luke tar ikke med det gamle bildet, men lagrer et nytt', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Bytte', startDate: day(0), endDate: day(2) })
+    const path = '/tests/' + id
+    const soda = (brand: string) => ({ brand, productName: 'Julebrus', date: day(0) })
+    const { id: entryId } = await owner.ok(path + '/entries', { ...soda('Gammel'), photo })
+    const now = async () => {
+      const { products, tests } = await owner.state()
+      const entry = tests[0].entries[0]
+      return { entry, photos: products.find((p) => p.id === entry.productId)!.photos ?? [] }
+    }
+    const old = await now()
+    // Moving the same soda keeps its photo.
+    await owner.ok(path + '/entries', { ...soda('Gammel'), id: entryId, date: day(1) })
+    assert.equal((await now()).entry.photoId, old.entry.photoId)
+    await owner.ok(path + '/entries', { ...soda('Ny'), id: entryId })
+    let next = await now()
+    assert.deepEqual([next.entry.brand, next.entry.photoId, next.photos], ['Ny', undefined, []])
+    assert.equal((await owner.productPhoto(old.entry.productId!, old.entry.photoId!)).status, 200)
+    await owner.ok(path + '/entries', { ...soda('Nyere'), id: entryId, photo: replacement })
+    next = await now()
+    assert.ok(next.entry.photoId && next.entry.photoId !== old.entry.photoId)
+    assert.deepEqual(next.photos.map((p) => p.id), [next.entry.photoId])
   } finally {
     await stop(server)
   }

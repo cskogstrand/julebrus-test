@@ -377,8 +377,8 @@ export function addProductPhoto(
   ).run(productId, photo.id, photo.bytes, date, from?.testId ?? null, from?.entryId ?? null)
 }
 
-// A linked soda points at one of its product's photos. After the soda changes product the photo is
-// copied along, so the pointer still holds.
+// A linked soda points at one of its product's photos. When the soda is linked to a product without that
+// photo, the photo is copied along, so the pointer still holds.
 export function placePhoto(db: DatabaseSync, testId: string, entry: Entry) {
   if (!entry.photoId || !entry.productId) return
   if (productPhoto(db, entry.productId, entry.photoId)) return
@@ -395,6 +395,14 @@ export function placePhoto(db: DatabaseSync, testId: string, entry: Entry) {
     entry.date,
     { testId, entryId: entry.id },
   )
+}
+
+// Gives a door the values in `entry`. Another product is another soda, so the old one's photo stays behind.
+function replaceSoda(db: DatabaseSync, testId: string, saved: Entry, entry: Entry) {
+  if (saved.productId && saved.productId !== entry.productId) delete saved.photoId
+  unlinkEntry(saved)
+  Object.assign(saved, entry)
+  placePhoto(db, testId, saved)
 }
 
 // Uniqueness is checked here rather than by SQLite, whose NOCASE does not fold æøå.
@@ -588,11 +596,8 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           'Dagen har allerede en brus. Velg bonusbrus eller en annen dato.',
         )
         const saved: Entry = previous ?? entry
-        if (previous) {
-          unlinkEntry(previous)
-          Object.assign(previous, entry)
-          placePhoto(db, id, previous)
-        } else test.entries.push(saved)
+        if (previous) replaceSoda(db, id, previous, entry)
+        else test.entries.push(saved)
         // A new photo joins the product's photos; removing it only stops the soda pointing at it.
         if (data.photo === null) delete saved.photoId
         else if (data.photo !== undefined) {
@@ -642,9 +647,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
             `«${entry.name}» har poeng og er låst til datoen.`,
           )
           const updated: Entry = { ...previous }
-          unlinkEntry(updated)
-          Object.assign(updated, entry)
-          placePhoto(db, id, updated)
+          replaceSoda(db, id, updated, entry)
           if (!isDeepStrictEqual(previous, updated)) changed++
           return updated
         })
@@ -767,7 +770,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           )
         }
         const skips = (test.skips ??= [])
-        const skipped = skips.findIndex(
+        const seat = skips.findIndex(
           (s) => s.participantId === participant.id && s.entryId === entry.id,
         )
         resultId = entry.id
@@ -781,9 +784,9 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
             `${participant.name} har allerede gitt poeng for ${entry.name}.`,
           )
           if (previous) test.scores.splice(test.scores.indexOf(previous), 1)
-          else if (data.skip === (skipped >= 0)) break
-          if (!data.skip) skips.splice(skipped, 1)
-          else if (skipped < 0) skips.push({ entryId: entry.id, participantId: participant.id })
+          else if (data.skip === (seat >= 0)) break
+          if (!data.skip) skips.splice(seat, 1)
+          else if (seat < 0) skips.push({ entryId: entry.id, participantId: participant.id })
           record(
             test,
             previous
@@ -794,7 +797,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           )
           break
         }
-        if (skipped >= 0) skips.splice(skipped, 1)
+        if (seat >= 0) skips.splice(seat, 1)
         const score = {
           entryId: entry.id,
           participantId: participant.id,
