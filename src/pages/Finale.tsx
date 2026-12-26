@@ -1,31 +1,48 @@
-import type { TasteTest } from '../../shared/types'
+import { useState } from 'react'
+import { post } from '../api'
 import { count } from '../format'
-import { links } from '../model'
-import type { Standing } from '../model'
-import { Bottle, RankMedal, ScoreBadge, SodaTitle, cls } from '../ui'
+import { links, splitName, topThree } from '../model'
+import type { Standing, TestPageProps } from '../model'
+import { Bottle, Button, Dialog, ErrorNote, RankMedal, ScoreBadge, SodaTitle, cls, useRequest } from '../ui'
+import { LeftList, NextButton } from './CatchUp'
+import { listed, nextFor } from './left'
+import type { Left } from './left'
 
-// The cast's curtain call once the last door is behind us: the top three on a podium, the year in numbers.
+// The cast's curtain call once the last door is behind us: the top three on a podium. Nobody has won until
+// every soda is scored, so while some are left the leader only leads, and the way on comes first.
 export function Finale({
-  test,
+  p,
   standings,
+  left,
 }: {
-  test: TasteTest
+  p: TestPageProps
   standings: Standing[]
+  left: Left[]
 }) {
-  const top = standings.slice(0, 3)
-  const ratings = test.scores.filter((s) => standings.some((r) => r.entryId === s.entryId)).length
+  const { test } = p
+  const entryOf = (row: Standing) => test.entries.find((e) => e.id === row.entryId)!
+  const top = topThree(standings)
+  // Places are shared, so anyone past the third step stands on the same place as the last one there.
+  const shared = top.slice(3)
+  const leaders = new Set(top.filter((row) => row.rank === 1).map((row) => splitName(entryOf(row))[0]))
+  const next = nextFor(p)
   return (
     <section className="card finale" aria-labelledby="finale-title">
-      <h2 id="finale-title">Vinneren er kåret</h2>
+      <h2 id="finale-title">
+        {left.length ? listed.format(leaders) + ' leder' : 'Vinneren er kåret'}
+      </h2>
+      {left.length > 0 && (
+        <p>{count(left.length, 'brus', 'bruser')} mangler poeng, så vinneren kan endre seg.</p>
+      )}
       <ol className="podium">
-        {top.map((row, place) => {
-          const entry = test.entries.find((e) => e.id === row.entryId)!
+        {top.slice(0, 3).map((row, place) => {
+          const entry = entryOf(row)
           return (
             <li key={row.entryId} className={'podium-' + (place + 1)}>
               <span
                 className={cls('cell podium-cell', place === 0 && 'settle')}
                 // The medal's colour: a shared place shares its cell.
-                data-pastel={(['butter', 'silver', 'bronze'] as const)[Math.min(row.rank, 3) - 1]}
+                data-pastel={(['butter', 'silver', 'bronze'] as const)[row.rank - 1]}
               >
                 <Bottle entry={entry} testId={test.id} size={place ? 'm' : 'l'} zoom />
               </span>
@@ -38,14 +55,79 @@ export function Finale({
           )
         })}
       </ol>
-      <p className="finale-tally">
-        {count(standings.length, 'brus', 'bruser')} smakt ·{' '}
-        {count(ratings, 'vurdering', 'vurderinger')} ·{' '}
-        {count(test.participants.length, 'deltaker', 'deltakere')}
-      </p>
+      {shared.length > 0 && (
+        <p>
+          Delt {shared[0].rank}. plass med{' '}
+          {shared.map((row, i) => (
+            <span key={row.entryId}>
+              {i > 0 && (i === shared.length - 1 ? ' og ' : ', ')}
+              <a className="link" href={links.day(test.id, entryOf(row).date)}>
+                {row.name}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+      {left.length ? (
+        <div className="finale-left">
+          {next && <NextButton v={p} entry={next} />}
+          <LeftList v={p} rows={left} />
+        </div>
+      ) : (
+        <p className="finale-tally">
+          {count(standings.length, 'brus', 'bruser')} smakt ·{' '}
+          {count(test.participants.length, 'deltaker', 'deltakere')}
+        </p>
+      )}
       <a className="button secondary" href={links.results(test.id)}>
         Se alle resultatene
       </a>
+      {left.length > 0 && p.canManage && <FinishCalendar p={p} left={left.length} />}
     </section>
+  )
+}
+
+// The leader's way out when some sodas will never be tasted.
+export function FinishCalendar({ p, left }: { p: TestPageProps; left: number }) {
+  const [asking, setAsking] = useState(false)
+  const { busy, error, run } = useRequest()
+  const them = left === 1 ? 'den' : 'dem'
+  return (
+    <>
+      <Button variant="quiet" onClick={() => setAsking(true)}>
+        Avslutt kalenderen
+      </Button>
+      {asking && (
+        <Dialog title="Avslutte kalenderen?" onClose={() => setAsking(false)}>
+          <div className="stack">
+            <p>
+              {count(left, 'brus', 'bruser')} mangler poeng. Alle som mangler, står over {them}, og poengene
+              som er gitt, avgjør hvem som vinner.
+            </p>
+            <p className="muted small">
+              En brus ingen har gitt poeng, får ingen plass. Ombestemmer dere dere, må du åpne luken og trykke
+              «Angre» for hver person.
+            </p>
+            <ErrorNote>{error}</ErrorNote>
+            <Button
+              busy={busy && 'Avslutter …'}
+              onClick={() =>
+                void run(async () => {
+                  await post('tests/' + encodeURIComponent(p.test.id) + '/finish')
+                  // The button goes away with the last missing score, and this dialog with it.
+                  await p.reload()
+                  p.notify('Kalenderen er avsluttet.')
+                })
+              }
+            >
+              Avslutt kalenderen
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setAsking(false)}>
+              Avbryt
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </>
   )
 }

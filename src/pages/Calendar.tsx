@@ -6,6 +6,7 @@ import {
   days,
   isVisible,
   links,
+  missing,
   pastel,
   ranking,
   ribbon,
@@ -14,6 +15,7 @@ import {
   sealed,
   shows,
   testStatus,
+  topThree,
 } from '../model'
 import type { Day, TestPageProps } from '../model'
 import {
@@ -28,8 +30,10 @@ import {
   SodaTitle,
   cls,
 } from '../ui'
+import { LeftList } from './CatchUp'
+import { Finale, FinishCalendar } from './Finale'
+import { catchUp, firstMissing, sheetLink, whoIsMissing } from './left'
 import { EditSoda } from './product-form'
-import { Finale } from './Finale'
 import './calendar.css'
 
 export default function Calendar(p: TestPageProps) {
@@ -79,23 +83,27 @@ export default function Calendar(p: TestPageProps) {
     for (const entry of day.entries) p.peek(entry.id)
   }
 
+  // Once everyone is done, a participant may only change the notes.
+  const editLabel = (entry: Entry) =>
+    p.canManage || missing(test, entry.id).length ? 'Endre poeng' : 'Endre notat'
+
   // What the viewer can do with a soda's score sheet from here, most wanted first.
   function scoreLinks(entry: Entry) {
     const table = roundTable(test, entry.id)
     const mine = table.find((row) => row.participant.id === me?.id)
     // Scoring for others is offered only to a leader who is not at the table: the default is your own sheet.
-    const waiting = p.canManage && !mine ? table.find((row) => !row.score) : undefined
+    const waiting = p.canManage && !me ? firstMissing(missing(test, entry.id)) : undefined
     const actions: { href: string; label: string; primary: boolean }[] = []
     if (mine && !mine.score)
       actions.push({ href: sheet(entry, mine.participant.id), label: 'Gi poeng', primary: true })
     else if (waiting)
       actions.push({
-        href: sheet(entry, waiting.participant.id),
-        label: 'Gi poeng for ' + waiting.participant.name,
+        href: sheet(entry, waiting.id),
+        label: 'Gi poeng for ' + waiting.name,
         primary: true,
       })
     if (mine?.score)
-      actions.push({ href: sheet(entry, mine.participant.id), label: 'Endre poeng', primary: false })
+      actions.push({ href: sheet(entry, mine.participant.id), label: editLabel(entry), primary: false })
     return actions
   }
 
@@ -318,9 +326,10 @@ export default function Calendar(p: TestPageProps) {
   }
 
   function people(entry: Entry) {
-    const table = roundTable(test, entry.id)
+    const table = roundTable(test, entry.id, true)
     if (!table.length) return null
-    const done = table.filter((row) => row.score).length
+    const seated = table.filter((row) => !row.skipped)
+    const done = seated.filter((row) => row.score).length
     const mineFirst = [...table].sort(
       (a, b) => Number(b.participant.id === me?.id) - Number(a.participant.id === me?.id),
     )
@@ -329,16 +338,24 @@ export default function Calendar(p: TestPageProps) {
         <div className="row spread">
           <h3>Rundt bordet</h3>
           <span className="muted small">
-            {done} av {table.length} har gitt poeng
+            {done} av {seated.length} har gitt poeng
           </span>
         </div>
         <ul className="today-people">
-          {mineFirst.map(({ participant, score }) => {
+          {mineFirst.map(({ participant, score, skipped }) => {
             const chip = (
               <PersonChip
                 name={participant.name}
                 userId={participant.userId}
-                value={score && (shows(test, score, me?.id) ? points(scoreAverage(score)) : <Sealed short />)}
+                value={
+                  score
+                    ? shows(test, score, me?.id)
+                      ? points(scoreAverage(score))
+                      : <Sealed short />
+                    : skipped
+                      ? 'står over'
+                      : undefined
+                }
               />
             )
             return (
@@ -346,7 +363,7 @@ export default function Calendar(p: TestPageProps) {
                 {p.canManage || participant.id === me?.id ? (
                   <a href={sheet(entry, participant.id)}>
                     {chip}
-                    <span className="sr-only">, {score ? 'endre poeng' : 'gi poeng'}</span>
+                    <span className="sr-only">, {score ? editLabel(entry).toLowerCase() : 'gi poeng'}</span>
                   </a>
                 ) : (
                   chip
@@ -359,8 +376,54 @@ export default function Calendar(p: TestPageProps) {
     )
   }
 
+  const behind = catchUp(p)
+  // Under the count of sodas left, the panel's own heading steps down.
+  const Heading = behind ? 'h3' : 'h2'
+  const titleId = behind ? undefined : 'today-title'
+
+  // The table is behind: what is left, the oldest soda the viewer is missing, and who the rest wait for.
+  function catchUpPanel({ left, card, rest }: NonNullable<typeof behind>) {
+    const entry = card?.entry
+    const index = list.findIndex((day) => day.date === entry?.date)
+    return (
+      <>
+        <h2 id="today-title">{count(left.length, 'brus', 'bruser')} igjen</h2>
+        {entry ? (
+          <>
+            <div className="today-head">
+              <span className="cell today-portrait" data-pastel={pastel(index)}>
+                <Bottle entry={entry} testId={test.id} size="l" zoom />
+              </span>
+              <div className="today-title">
+                <h3>
+                  <a href={links.day(test.id, entry.date)}>
+                    <SodaTitle soda={entry} stack />
+                  </a>
+                </h3>
+                <p className="today-when">
+                  <DoorTab n={list[index].door} /> {longDate(entry.date)}
+                </p>
+                <p className="muted small">
+                  {entry.bonus && 'Bonusbrus · '}
+                  {whoIsMissing(test, card)}
+                </p>
+              </div>
+            </div>
+            <a className="button wide" href={sheetLink(p, entry)}>
+              Gi poeng
+            </a>
+          </>
+        ) : (
+          status === 'running' && todayPanel()
+        )}
+        <LeftList v={p} rows={rest} />
+        {status === 'ended' && p.canManage && <FinishCalendar p={p} left={left.length} />}
+      </>
+    )
+  }
+
   function todayPanel() {
-    // Ended with a winner shows the finale instead of this panel.
+    // Ended with a winner or a leader shows the finale instead of this panel.
     if (status === 'ended')
       return (
         <div className="empty">
@@ -437,7 +500,7 @@ export default function Calendar(p: TestPageProps) {
       return (
         <div className="empty">
           <Bottle entry={{ color: '' }} size="l" />
-          <h2 id="today-title">{none ? 'Ingen bruser ennå' : 'Ingen brus i dag'}</h2>
+          <Heading id={titleId}>{none ? 'Ingen bruser ennå' : 'Ingen brus i dag'}</Heading>
           <p className="empty-text">
             {none
               ? manage
@@ -472,11 +535,11 @@ export default function Calendar(p: TestPageProps) {
           </div>
           <div className="today-title">
             {manage && <EditSoda p={p} entry={main} testId={test.id} />}
-            <h2 id="today-title">
+            <Heading id={titleId}>
               <a href={links.day(test.id, today)}>
                 <SodaTitle soda={main} stack />
               </a>
-            </h2>
+            </Heading>
             <p className="today-when">
               <DoorTab n={day.door} /> I dag,{' '}
               {dateLabel(today, { day: 'numeric', month: 'long' }).replace(' ', ' ')}
@@ -543,15 +606,15 @@ export default function Calendar(p: TestPageProps) {
     )
   }
 
-  // Once the last door is behind us and a soda has won, the podium takes over today's panel and the standings.
+  // Once the last door is behind us and a soda has a place, the podium takes over today's panel and the standings.
   const over = status === 'ended' && standings.length > 0
   return (
     <div className={cls('cal', over && 'over')}>
       {over ? (
-        <Finale test={test} standings={standings} />
+        <Finale p={p} standings={standings} left={behind?.left ?? []} />
       ) : (
         <section className="card cal-today" aria-labelledby="today-title">
-          {todayPanel()}
+          {behind ? catchUpPanel(behind) : todayPanel()}
         </section>
       )}
 
@@ -585,11 +648,11 @@ export default function Calendar(p: TestPageProps) {
 
       {!over && (
       <section className="card cal-standings" aria-labelledby="standings-title">
-        <h2 id="standings-title">{status === 'ended' ? 'Sluttstillingen' : 'Stillingen'}</h2>
+        <h2 id="standings-title">Stillingen</h2>
         {standings.length ? (
           <>
             <ol className="standing">
-              {standings.slice(0, 3).map((row) => {
+              {topThree(standings).map((row) => {
                 const entry = test.entries.find((e) => e.id === row.entryId)!
                 return (
                   <li key={row.entryId}>
@@ -609,7 +672,7 @@ export default function Calendar(p: TestPageProps) {
           </>
         ) : (
           <p className="muted">
-            Stillingen kommer når den første brusen har fått poeng. Da ser du de tre beste her.
+            Stillingen kommer når alle har gitt poeng til den første brusen.
           </p>
         )}
       </section>

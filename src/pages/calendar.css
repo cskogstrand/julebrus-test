@@ -32,13 +32,18 @@
   display: grid;
   gap: 4px;
 }
-.today-title h2 a:hover,
+.today-title :is(h2, h3) a:hover,
 .standing a:hover,
 .today-bonus-name:hover b,
 .checklist a:hover b {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
+}
+.today-title h3 {
+  font-size: var(--t-22);
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 .today-when {
   display: flex;
