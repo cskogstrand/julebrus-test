@@ -656,15 +656,6 @@ a.door.today:hover {
     gap: 8px;
     min-height: 51px;
   }
-  .door .score {
-    min-width: 52px;
-    height: 30px;
-    padding: 0 10px;
-    background: var(--ribbon, var(--surface));
-    color: var(--on-ribbon, var(--ink-2));
-    font-size: var(--t-22);
-    font-weight: 800;
-  }
   .door .medal {
     width: 24px;
     height: 24px;
@@ -693,6 +684,18 @@ a.door.today:hover {
   }
   .door-today-name .soda-product {
     white-space: normal;
+  }
+}
+/* The large score needs this much beside the portrait; in a narrower door it runs over the edge. */
+@container (min-width: 146px) {
+  .door .score {
+    min-width: 52px;
+    height: 30px;
+    padding: 0 10px;
+    background: var(--ribbon, var(--surface));
+    color: var(--on-ribbon, var(--ink-2));
+    font-size: var(--t-22);
+    font-weight: 800;
   }
 }
 
