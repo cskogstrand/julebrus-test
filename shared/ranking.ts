@@ -1,4 +1,4 @@
-import type { Score, TasteTest } from './types.ts'
+import type { Participant, Score, TasteTest } from './types.ts'
 
 // The mean of the criteria the score has: four with smell, three on scores from before it.
 export function scoreAverage(score: Pick<Score, 'taste' | 'texture' | 'christmas' | 'smell'>) {
@@ -7,12 +7,22 @@ export function scoreAverage(score: Pick<Score, 'taste' | 'texture' | 'christmas
   return values.reduce((a, b) => a + b, 0) / values.length
 }
 
+type Table = Pick<TasteTest, 'participants' | 'scores' | 'skips'>
+
+// Everyone at the table who has neither scored the soda nor sits it out.
+export function missing(test: Table, entryId: string): Participant[] {
+  const done = new Set(
+    [...test.scores, ...(test.skips ?? [])]
+      .filter((s) => s.entryId === entryId)
+      .map((s) => s.participantId),
+  )
+  return test.participants.filter((p) => !done.has(p.id))
+}
+
 // A soda's points stay sealed until everyone at the table who is not sitting it out has scored it,
-// so nobody is swayed by the others. Unsealed means at least one score and nobody waiting.
-export function unsealed(test: Pick<TasteTest, 'participants' | 'scores' | 'skips'>, entryId: string) {
-  const scored = new Set(test.scores.filter((s) => s.entryId === entryId).map((s) => s.participantId))
-  const out = new Set(test.skips?.filter((s) => s.entryId === entryId).map((s) => s.participantId))
-  return scored.size > 0 && test.participants.every((p) => scored.has(p.id) || out.has(p.id))
+// so nobody is swayed by the others. Unsealed means at least one score and nobody missing.
+export function unsealed(test: Table, entryId: string) {
+  return test.scores.some((s) => s.entryId === entryId) && !missing(test, entryId).length
 }
 
 // Ranks over the unsealed sodas only: a soda gets its place once the whole table has scored it.

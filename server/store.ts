@@ -23,6 +23,7 @@ import {
   tidy,
 } from '../shared/products.ts'
 import { jpegPrefix, maxPhotoBytes } from '../shared/photo.ts'
+import { missing } from '../shared/ranking.ts'
 
 export class HttpError extends Error {
   status: number
@@ -716,7 +717,17 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         )
         const participant = { id: previous?.id ?? randomUUID(), name, userId }
         if (previous) Object.assign(previous, participant)
-        else test.participants.push(participant)
+        else {
+          // Sodas the table is done with stay done: the newcomer sits them out, and may still score them.
+          const done = test.participants.length
+            ? test.entries.filter((e) => !missing(test, e.id).length)
+            : []
+          if (done.length)
+            (test.skips ??= []).push(
+              ...done.map((e) => ({ entryId: e.id, participantId: participant.id })),
+            )
+          test.participants.push(participant)
+        }
         record(
           test,
           `${user.name} ${previous ? 'endret deltakeren' : 'la til deltakeren'} ${name}.`,

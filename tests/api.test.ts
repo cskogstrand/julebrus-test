@@ -1024,6 +1024,50 @@ test('testlederen kan fjerne deltakere som ikke har gitt poeng', async () => {
   }
 })
 
+test('en ny deltaker midt i kalenderen står over brusene de andre er ferdige med', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Midt i', startDate: day(-3), endDate: day(1) })
+    const path = '/tests/' + id
+    const current = async () => (await owner.state()).tests[0]
+    const leader = (await current()).participants[0].id
+    const { id: guest } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const add = async (name: string, offset: number): Promise<string> =>
+      (await owner.ok(path + '/entries', { name, date: day(offset) })).id
+    const score = { taste: 5, texture: 6, christmas: 7 }
+    const done = await add('Ferdig', -3)
+    const half = await add('Halvferdig', -2)
+    const untasted = await add('Ingen smakte', -1)
+    const planned = await add('Kommende', 1)
+    for (const participantId of [leader, guest]) {
+      await owner.ok(path + '/scores', { ...score, entryId: done, participantId })
+      await owner.ok(path + '/scores', { entryId: untasted, participantId, skip: true })
+    }
+    await owner.ok(path + '/scores', { ...score, entryId: half, participantId: guest })
+    const before = standings(await current())
+    assert.deepEqual(before.map((row) => row.entryId), [done])
+
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: late } = await owner.ok(path + '/participants', { name: 'Sen gjest' })
+    const after = await current()
+    assert.deepEqual(standings(after), before)
+    for (const who of [pid, late])
+      assert.deepEqual(
+        after.skips!.filter((s) => s.participantId === who).map((s) => s.entryId),
+        [done, untasted],
+      )
+    assert.ok(!after.skips!.some((s) => s.entryId === planned))
+    // Editing someone already at the table changes nothing, and the newcomer may still score.
+    await owner.ok(path + '/participants', { id: late, name: 'Sen' })
+    assert.deepEqual((await current()).skips, after.skips)
+    await member.ok(path + '/scores', { ...score, entryId: done, participantId: pid })
+    assert.equal(standings(await current())[0].count, 3)
+  } finally {
+    await stop(server)
+  }
+})
+
 test('administrator styrer valgene for farge, sukker og emballasje', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-valg-'))
   const database = join(dir, 'valg.sqlite')
