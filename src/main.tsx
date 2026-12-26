@@ -15,7 +15,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react'
-import type { AppState, Score, SodaOptions, TasteTest, User } from '../shared/types'
+import type { AppState, SodaOptions, TasteTest, User } from '../shared/types'
 import { ApiError, newestOnly, post } from './api'
 import { confirmDiscard, forgetUnsaved, onAsk, unsavedMessage } from './unsaved'
 import { appVersion } from './version'
@@ -469,7 +469,7 @@ function App() {
   }, [])
 
   const saveScore = useCallback(
-    async (score: Score & { previous?: Score | null }) => {
+    async (score: Parameters<PageProps['saveScore']>[0]) => {
       const { route } = live.current
       if (!route.testId) throw new Error('Åpne en kalender for å gi poeng.')
       try {

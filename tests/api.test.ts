@@ -1305,6 +1305,185 @@ test('testlederen velger vinner når førsteplassen er delt, og kan angre', asyn
   }
 })
 
+// A calendar with one ten per criterion, the leader, a member and a guest, and three sodas up to today.
+async function tenTable(base: string) {
+  const people = await family(base)
+  const { owner, member, memberId } = people
+  const { id } = await owner.ok('/tests', { name: 'Tiere', startDate: day(-3), endDate: day(1) })
+  const path = '/tests/' + id
+  const current = async () => (await owner.state()).tests[0]
+  const leader = (await current()).participants[0].id
+  const { id: pid }: { id: string } = await owner.ok(path + '/participants', { userId: memberId })
+  const { id: guest }: { id: string } = await owner.ok(path + '/participants', { name: 'Kari' })
+  const add = async (productName: string, offset: number): Promise<string> =>
+    (await owner.ok(path + '/entries', { brand: 'Test', productName, date: day(offset) })).id
+  const sodas = [await add('Nordlys', -3), await add('Fjellbrus', -2), await add('Tindebrus', -1)]
+  const plain = { smell: 6, taste: 6, texture: 6, christmas: 6 }
+  const scoreOf = async (entryId: string, who = pid) =>
+    (await current()).scores.find((s) => s.entryId === entryId && s.participantId === who)
+  const give = (entryId: string, values: object, extra: object = {}, by = member, who = pid) =>
+    by.send(path + '/scores', { ...plain, ...values, entryId, participantId: who, ...extra })
+  const lower = async (entryId: string, values: object, who = pid) => ({
+    entryId,
+    values,
+    previous: await scoreOf(entryId, who),
+  })
+  return { ...people, path, current, leader, pid, guest, add, sodas, plain, scoreOf, give, lower }
+}
+
+test('én tier per kategori: en ny tier krever at den gamle settes ned i samme lagring', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, path, current, guest, sodas, scoreOf, give, lower } = await tenTable(base)
+    const [a, b, c] = sodas
+    const status = async (request: ReturnType<typeof give>) => (await request).status
+    assert.equal((await current()).singleTen, true)
+    assert.equal(await status(give(a, { taste: 10, smell: 10 })), 200)
+    // Another criterion has its own ten, and another person theirs.
+    assert.equal(await status(give(b, { texture: 10 })), 200)
+    assert.equal(await status(give(b, { taste: 10 }, {}, owner, guest)), 200)
+
+    const refused = await give(c, { taste: 10 })
+    assert.equal(refused.status, 409)
+    assert.equal(
+      refused.value.error,
+      'Test Nordlys har alt tieren din for smak. Velg hva Test Nordlys skal få i stedet.',
+    )
+    assert.match((await give(c, { taste: 10 }, {}, owner, guest)).value.error, /har alt tieren til Kari for smak/)
+    assert.equal(await scoreOf(c), undefined)
+
+    // Only the ten that moves, only downwards in half steps, and only with a new ten.
+    const taste = async (to: unknown) => ({ lower: [await lower(a, { taste: to })] })
+    for (const to of [10, 9.7, -1, '9', null])
+      assert.equal(await status(give(c, { taste: 10 }, await taste(to))), 400)
+    assert.equal(await status(give(c, { taste: 9 }, await taste(8))), 400)
+    assert.equal(await status(give(c, { taste: 10 }, { lower: [await lower(a, { taste: 9, smell: 1 })] })), 400)
+    assert.equal(await status(give(c, { taste: 10 }, { lower: 'nei' })), 400)
+    // Someone else's ten cannot be named: the soda is looked up for the person being scored.
+    assert.equal(await status(give(c, { taste: 10 }, { lower: [await lower(b, { taste: 1 }, guest)] })), 409)
+    assert.equal((await scoreOf(b, guest))?.taste, 10)
+
+    // Changed since the sheet was opened: neither soda is touched.
+    const stale = { lower: [await lower(a, { taste: 9.5 })] }
+    await owner.ok(path + '/scores', { ...(await scoreOf(a)), texture: 7 })
+    assert.equal(await status(give(c, { taste: 10 }, stale)), 409)
+    assert.deepEqual([(await scoreOf(a))?.taste, await scoreOf(c)], [10, undefined])
+
+    // Two at once.
+    const both = { lower: [await lower(a, { taste: 9.5, smell: 0 })] }
+    assert.equal(await status(give(c, { taste: 10, smell: 10 }, both)), 200)
+    const after = await scoreOf(a)
+    assert.deepEqual([after?.smell, after?.taste, after?.texture], [0, 9.5, 7])
+    assert.deepEqual(
+      (await current()).activity.slice(0, 3).map((line) => line.text),
+      [
+        'Deltaker satte ned smak for Test Nordlys fra 10 til 9,5, for å gi tieren til Test Tindebrus.',
+        'Deltaker satte ned lukt for Test Nordlys fra 10 til 0, for å gi tieren til Test Tindebrus.',
+        'Deltaker ga poeng til Test Tindebrus: lukt 10, smak 10.',
+      ],
+    )
+    // Taking the ten back shows too.
+    assert.equal(await status(give(c, { taste: 8, smell: 10 })), 200)
+    assert.equal(
+      (await current()).activity[0].text,
+      'Deltaker endret poengene for Test Tindebrus: smak fra 10 til 8.',
+    )
+    // Sitting out frees the ten.
+    await member.ok(path + '/scores', { entryId: c, participantId: (await scoreOf(c))!.participantId, skip: true })
+    assert.equal(await status(give(b, { texture: 10, smell: 10 })), 200)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('en låst tier kan bare settes ned av den som ga den, når den flyttes', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, path, leader, guest, sodas, plain, scoreOf, give, lower } = await tenTable(base)
+    const [a, b, c] = sodas
+    await give(a, { taste: 10 })
+    for (const who of [leader, guest]) await give(a, {}, {}, owner, who)
+    // Locked: no way to lower it alone, or along with something that is not a new ten.
+    assert.equal((await give(a, { taste: 9 })).status, 403)
+    assert.equal((await give(b, { taste: 9 }, { lower: [await lower(a, { taste: 9 })] })).status, 400)
+    assert.equal((await give(b, { taste: 10 }, { lower: [await lower(a, { texture: 1 })] })).status, 400)
+    // Nor in someone else's name.
+    assert.equal(
+      (await give(b, { taste: 10 }, { lower: [await lower(a, { taste: 9 })] }, member, guest)).status,
+      403,
+    )
+    // A finished soda does not open for a new ten.
+    await give(c, {})
+    for (const who of [leader, guest]) await give(c, {}, {}, owner, who)
+    assert.equal((await give(c, { taste: 10 }, { lower: [await lower(a, { taste: 9 })] })).status, 403)
+    assert.equal((await scoreOf(a))?.taste, 10)
+
+    assert.equal((await give(b, { taste: 10 }, { lower: [await lower(a, { taste: 9 })] })).status, 200)
+    assert.deepEqual(
+      [(await scoreOf(a))?.taste, (await scoreOf(a))?.texture, (await scoreOf(b))?.taste],
+      [9, plain.texture, 10],
+    )
+    assert.equal((await give(a, { taste: 10 })).status, 403)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('tiere fra før regelen ble slått på, stopper ingenting før det gis en ny', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, path, current, sodas, scoreOf, give, lower } = await tenTable(base)
+    const [a, b, c] = sodas
+    const set = (singleTen: unknown) =>
+      owner.send(path, { name: 'Tiere', startDate: day(-3), endDate: day(1), singleTen })
+    assert.equal((await set('ja')).status, 400)
+    assert.equal((await set(false)).status, 200)
+    assert.equal((await give(a, { taste: 10 })).status, 200)
+    assert.equal((await give(b, { taste: 10 })).status, 200)
+    // Without the rule nothing may be lowered along the way.
+    assert.equal((await give(c, { taste: 10 }, { lower: [await lower(a, { taste: 1 })] })).status, 409)
+    assert.equal((await set(true)).status, 200)
+    // Other settings leave it alone.
+    await owner.ok(path, { name: 'Tiere', startDate: day(-3), endDate: day(1) })
+    assert.equal((await current()).singleTen, true)
+
+    assert.equal((await give(a, { taste: 10, texture: 7 }, { positive: 'Frisk' })).status, 200)
+    assert.equal((await give(c, { taste: 10 }, { lower: [await lower(a, { taste: 9 })] })).status, 409)
+    const all = { lower: [await lower(a, { taste: 9 }), await lower(b, { taste: 8.5 })] }
+    assert.equal((await give(c, { taste: 10 }, all)).status, 200)
+    assert.deepEqual(
+      [(await scoreOf(a))?.taste, (await scoreOf(a))?.positive, (await scoreOf(b))?.taste],
+      [9, 'Frisk', 8.5],
+    )
+  } finally {
+    await stop(server)
+  }
+})
+
+test('en tier bak en lukket luke røpes ikke', async () => {
+  for (const reveal of ['hidden', 'peek']) {
+    const { server, base } = await start(':memory:')
+    try {
+      const { owner, path, pid, add, sodas, plain, give, lower } = await tenTable(base)
+      const secret = await add('Hemmelig', 1)
+      await owner.ok(path, { name: 'Tiere', startDate: day(-3), endDate: day(1), reveal })
+      await owner.ok(path + '/scores', { ...plain, taste: 10, entryId: secret, participantId: pid })
+      const known = await lower(secret, { taste: 9 })
+      const answers = await Promise.all(
+        [known, { ...known, entryId: 'finnes-ikke' }].map((item) => give(sodas[0], { taste: 10 }, { lower: [item] })),
+      )
+      assert.equal(answers[0].status, 409)
+      assert.deepEqual(answers[0], answers[1])
+      assert.doesNotMatch(answers[0].value.error, /Hemmelig/)
+      // The leader sees every door, and is asked.
+      assert.equal((await give(sodas[0], { taste: 10 }, {}, owner)).status, 409)
+      assert.equal((await give(sodas[0], { taste: 10 })).status, 200)
+    } finally {
+      await stop(server)
+    }
+  }
+})
+
 test('en ny deltaker midt i kalenderen står over brusene de andre er ferdige med', async () => {
   const { server, base } = await start(':memory:')
   try {

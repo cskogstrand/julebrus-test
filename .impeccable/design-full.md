@@ -508,6 +508,7 @@ Under kriteriene ligger «Legg til notat», som åpner en dialog med «Hva likte
 
 - **Testlederen:** knappen heter «Lagre» som for alle andre, og går tilbake til luken. Raden der viser hvem som fikk poeng eller står over, så toasten kommer bare når noe som var lagret, er endret eller slettet. Under arket står «Rundt bordet» som en liste, der et trykk bytter person. Poeng som ikke er lagret, står som «ikke lagret».
 - **Endrer lagrede poeng:** et himmelblått banner med blyant under overskriften sier «Du endrer poeng som er lagret.», med navnet når det gjelder en annen, og at snittet og stillingen kan endre seg når alle er ferdige. Det vises ikke sammen med feilen under «Endret i mellomtiden».
+- **Én tier per kategori:** velger du 10 og tieren er brukt, åpnes dialogen «Flytte tieren?» før tallet endres. Den har ett nedtrekk per brus som må gi fra seg tieren (9,5 er valgt), «Flytt tieren hit» i rødt og «Velg et annet tall». Etterpå står «Nordlys får 9,5 for smak når du lagrer.» under linjen, i `ink-2`, 0.875rem.
 - **Låst:** når alle er ferdige, viser arket bare notatet for deltakeren.
 - **Endret i mellomtiden:** lagrelinjen viser feilen, poengene som er lagret, og to valg: «Behold de lagrede» som primær og «Lagre det jeg har ført» som sekundær.
 

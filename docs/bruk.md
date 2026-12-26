@@ -64,6 +64,8 @@ Her endrer testlederen navn, datoer og bilde av kalenderen. **Vis som deltaker**
 - `peek` er valgt når det er krysset av. Lukene er lukket til deltakeren selv velger å tjuvtitte.
 - `open` viser hele kalenderen. Det kan ikke lenger velges for nye kalendere, men en kalender som har det, beholder det til krysset fjernes.
 
+**Bare én tier per kategori** er på i nye kalendere og av i kalendere fra før regelen fantes. Da kan hver deltaker gi én tier for lukt, én for smak, én for konsistens og én for julescore. Tiere som alt er gitt når du slår det på, blir stående. Se [Gi poeng](#gi-poeng).
+
 Testlederen og administratorer ser alltid alt. Deltakerne kan først gi poeng på dagen.
 
 ## Gi poeng
@@ -72,6 +74,7 @@ Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** leg
 
 - **Dine egne poeng** kan du endre til alle rundt bordet er ferdige. Da låses de, og du kan bare endre notatet. Testlederen og administratorer kan alltid rette poeng. Øverst på arket står det når du endrer poeng som er lagret.
 - **Andres poeng** er skjult til alle er ferdige. Imens ser du hvem dere venter på.
+- **Bare én tier per kategori:** har du alt gitt tieren din for smak til en annen brus, spør appen når du velger 10. **Flytt tieren hit** gir den andre brusen 9,5, eller et lavere tall du velger. **Velg et annet tall** lar alt være som før. Ingenting endres før du trykker **Lagre**, og begge brusene lagres samtidig. Du kan flytte tieren selv om alle er ferdige med den andre brusen, men da kan du ikke sette poengene opp igjen selv. Flyttingen står i **Aktivitet**. Sletter du poengene eller står over, er tieren ledig igjen.
 - **Jeg smaker ikke denne** gjør at du står over brusen. Du kan velge det så lenge du kan endre poengene dine. Har du lagret poeng, spør appen først, for de blir slettet. **Angre** tar deg med igjen, helt til alle er ferdige med brusen. Etterpå må testlederen eller en administrator gjøre det. Er du den siste som mangler, spør appen først.
 - **Neste** går rett til neste brus du mangler. Knappen blir rød når alle er ferdige med brusen dere smaker.
 

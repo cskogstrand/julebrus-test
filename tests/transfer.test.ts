@@ -320,10 +320,11 @@ test('reveal følger eksporten, og eldre filer uten feltet leses som hidden', ()
   }
 })
 
-test('valgt vinner følger eksporten, og må være en brus i kalenderen', () => {
+test('valgt vinner og regelen om én tier følger eksporten, og eldre filer uten dem virker', () => {
   const { backup, testId } = sourceFixture()
   const tasting = backup.tests.find(({ test }) => test.id === testId)!.test
   assert.ok(!('winnerId' in tasting))
+  assert.equal(tasting.singleTen, true)
   tasting.winnerId = tasting.entries[1].id
   const db = openStore(':memory:')
   try {
@@ -331,8 +332,14 @@ test('valgt vinner følger eksporten, og må være en brus i kalenderen', () => 
     const bad = structuredClone(backup)
     bad.tests.find(({ test }) => test.id === testId)!.test.winnerId = 'ukjent'
     assert.throws(() => importDatabase(db, bad, local), isStatus(400))
+    const text = structuredClone(backup)
+    Object.assign(text.tests.find(({ test }) => test.id === testId)!.test, { singleTen: 'ja' })
+    assert.throws(() => importDatabase(db, text, local), isStatus(400))
     importDatabase(db, backup, local)
-    const after = exportDatabase(db).tests.find(({ test }) => test.id === testId)!.test
+    const saved = exportDatabase(db).tests
+    const after = saved.find(({ test }) => test.id === testId)!.test
+    assert.equal(after.singleTen, true)
+    assert.ok(!('singleTen' in saved.find(({ test }) => test.id !== testId)!.test))
     assert.equal(after.winnerId, tasting.winnerId)
   } finally {
     db.close()

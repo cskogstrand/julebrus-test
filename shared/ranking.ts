@@ -1,8 +1,13 @@
 import { osloToday } from './date.ts'
 import type { Entry, Participant, Score, TasteTest } from './types.ts'
 
-const criteria = ['taste', 'texture', 'christmas', 'smell'] as const
-export type Criterion = (typeof criteria)[number]
+export const criteria = [
+  ['smell', 'Lukt'],
+  ['taste', 'Smak'],
+  ['texture', 'Konsistens'],
+  ['christmas', 'Julescore'],
+] as const
+export type Criterion = (typeof criteria)[number][0]
 
 // The mean of the criteria the score has: four with smell, three on scores from before it.
 export function scoreAverage(score: Pick<Score, 'taste' | 'texture' | 'christmas' | 'smell'>) {
@@ -43,6 +48,30 @@ export function unscored(test: TasteTest, today: string): { entry: Entry; missin
 // so nobody is swayed by the others. Unsealed means at least one score and nobody missing.
 export function unsealed(test: Table, entryId: string) {
   return test.scores.some((s) => s.entryId === entryId) && !missing(test, entryId).length
+}
+
+export const samePoints = (a?: Partial<Score> | null, b?: Partial<Score> | null) =>
+  !a === !b && criteria.every(([key]) => a?.[key] == b?.[key])
+
+// The other sodas where the person already has a ten. Without `all`, one behind a door after today is left out:
+// saying that it is there would give the door away.
+export function tenHolders(
+  test: TasteTest,
+  participantId: string,
+  entryId: string,
+  key: Criterion,
+  all: boolean,
+  today = osloToday(),
+) {
+  if (!test.singleTen) return []
+  return test.entries.filter(
+    (entry) =>
+      entry.id !== entryId &&
+      (all || test.reveal === 'open' || entry.date <= today) &&
+      test.scores.some(
+        (s) => s.entryId === entry.id && s.participantId === participantId && s[key] === 10,
+      ),
+  )
 }
 
 // Past its last day with nobody missing on any soda: the winner is final. Until then someone only leads.

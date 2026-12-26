@@ -24,7 +24,7 @@ import {
   tidy,
 } from '../shared/products.ts'
 import { jpegPrefix, maxPhotoBytes } from '../shared/photo.ts'
-import { finished, missing, standings, unsealed } from '../shared/ranking.ts'
+import { criteria, finished, missing, samePoints, standings, tenHolders, unsealed } from '../shared/ranking.ts'
 
 export class HttpError extends Error {
   status: number
@@ -101,6 +101,12 @@ export function revealField(input: unknown, fallback: Reveal = 'hidden'): Reveal
     400,
     'Velg hva deltakerne kan se før dagen.',
   )
+  return input
+}
+
+function singleTenField(input: unknown, fallback: boolean): boolean {
+  if (input === undefined) return fallback
+  requireValue(typeof input === 'boolean', 400, 'Velg om hver deltaker bare kan gi én tier per kategori.')
   return input
 }
 
@@ -531,6 +537,7 @@ export function createTest(user: User, data: Body): TasteTest {
     startDate,
     endDate,
     reveal: revealField(data.reveal),
+    singleTen: singleTenField(data.singleTen, true),
     ownerId: user.id,
     participants: [{ id: randomUUID(), name: user.name, userId: user.id }],
     entries: [],
@@ -564,6 +571,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           'Noen bruser ligger utenfor datoene. Flytt dem først, eller velg andre datoer.',
         )
         Object.assign(test, { name, startDate, endDate, reveal })
+        if (data.singleTen !== undefined) test.singleTen = singleTenField(data.singleTen, false)
         if (data.photo !== undefined) {
           const old = test.photoId
           if (data.photo === null) delete test.photoId
@@ -830,14 +838,31 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
             (key) => score[key] !== undefined && score[key] !== previous[key],
           )
         if (previous ? pointsChanged : seat >= 0) requireOpen()
+        const whose = participant.userId === user.id ? 'din' : 'til ' + participant.name
+        const lowered = tensGivenUp(test, score, previous, data.lower, manager, whose)
+        const tens = criteria.flatMap(([key, label]) => {
+          const from = previous?.[key]
+          const to = score[key]
+          if (!test.singleTen || to === undefined || from === to || (from !== 10 && to !== 10)) return []
+          return [label.toLowerCase() + (from === undefined ? ' ' : ` fra ${decimal(from)} til `) + decimal(to)]
+        })
         if (seat >= 0) skips.splice(seat, 1)
         if (previous) Object.assign(previous, score)
         else test.scores.push(score)
         const did = !previous ? 'ga poeng til' : `endret ${pointsChanged ? 'poengene' : 'notatet'} for`
+        const behalf = user.id === participant.userId ? '' : ' på vegne av ' + participant.name
         record(
           test,
-          `${user.name} ${did} ${entry.name}${user.id === participant.userId ? '' : ' på vegne av ' + participant.name}.`,
+          `${user.name} ${did} ${entry.name}${behalf}${tens.length ? ': ' + tens.join(', ') : ''}.`,
         )
+        // Past the lock on a finished soda, so it is always in the log.
+        for (const { other, key, label, saved, to } of lowered) {
+          saved[key] = to
+          record(
+            test,
+            `${user.name} satte ned ${label.toLowerCase()} for ${other.name} fra 10 til ${decimal(to)}${behalf}, for å gi tieren til ${entry.name}.`,
+          )
+        }
         break
       }
       // Whoever lacks points on a soda up to today sits it out. A soda nobody tasted gets no score, so it
@@ -893,6 +918,65 @@ function dropPhoto(db: DatabaseSync, test: TasteTest, photoId: string) {
 }
 
 const scoreFields = ['taste', 'texture', 'christmas', 'smell', 'positive', 'negative'] as const
+
+const decimal = (n: number) => String(n).replace('.', ',')
+
+// With one ten per criterion, a new ten takes over from every soda the person already gave one. The sender
+// says what those get instead; anything else in `lower` is refused, since this passes the lock on finished sodas.
+// A number that already was ten is not checked, so older tens never stop a note from being saved.
+function tensGivenUp(
+  test: TasteTest,
+  score: Score,
+  previous: Score | undefined,
+  lower: unknown,
+  manager: boolean,
+  whose: string,
+) {
+  const bad = 'Ugyldig flytting av tier.'
+  const fresh = criteria.filter(([key]) => score[key] === 10 && previous?.[key] !== 10)
+  const moves = fresh.flatMap(([key, label]) =>
+    tenHolders(test, score.participantId, score.entryId, key, manager).map((other) => {
+      const saved = test.scores.find(
+        (s) => s.entryId === other.id && s.participantId === score.participantId,
+      )!
+      return { other, key, label, saved }
+    }),
+  )
+  requireValue(lower === undefined || Array.isArray(lower), 400, bad)
+  const targets = new Map<string, number>()
+  for (const item of (lower ?? []) as Body[]) {
+    requireValue(item && typeof item === 'object' && item.values && typeof item.values === 'object', 400, bad)
+    for (const [key, to] of Object.entries(item.values)) {
+      requireValue(
+        fresh.some(([name]) => name === key) &&
+          typeof to === 'number' &&
+          to >= 0 &&
+          to <= 9.5 &&
+          Number.isInteger(to * 2),
+        400,
+        bad,
+      )
+      const move = moves.find((m) => m.other.id === item.entryId && m.key === key)
+      // The same answer for a soda that is unknown, changed or behind a closed door.
+      requireValue(
+        move && samePoints(move.saved, item.previous as Partial<Score> | null),
+        409,
+        'Poengene er endret på brusen som hadde tieren. Se over og lagre på nytt.',
+      )
+      targets.set(move.other.id + '/' + key, to)
+    }
+  }
+  return moves.map((move) => {
+    const to = targets.get(move.other.id + '/' + move.key)
+    const { name } = move.other
+    requireValue(
+      to !== undefined,
+      409,
+      `${name} har alt tieren ${whose} for ${move.label.toLowerCase()}. Velg hva ${name} skal få i stedet.`,
+    )
+    return { ...move, to }
+  })
+}
 
 const byDate = (a: Entry, b: Entry) =>
   a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus)

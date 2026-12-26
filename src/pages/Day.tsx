@@ -16,7 +16,8 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { Entry, Participant, Score } from '../../shared/types'
+import { samePoints, tenHolders } from '../../shared/ranking'
+import type { Entry, Lowered, Participant, Score } from '../../shared/types'
 import { ApiError, post } from '../api'
 import { count, criteria, longDate, points } from '../format'
 import type { Criterion } from '../format'
@@ -66,7 +67,12 @@ interface Draft {
   negative: string
   // The saved score this was written on top of, so the server can tell when it has changed since.
   previous: Score | null
+  // Tens this sheet takes over: what each other soda gets instead, and its score when that was chosen.
+  lower: { entryId: string; key: Criterion; to: number; previous: Score }[]
 }
+
+const sameScore = (a?: Score | null, b?: Score | null) =>
+  samePoints(a, b) && a?.positive === b?.positive && a?.negative === b?.negative
 
 const fromScore = (score?: Score): Draft => ({
   values: {
@@ -78,6 +84,7 @@ const fromScore = (score?: Score): Draft => ({
   positive: score?.positive ?? '',
   negative: score?.negative ?? '',
   previous: score ?? null,
+  lower: [],
 })
 
 const criterionIcons: Record<Criterion, LucideIcon> = {
@@ -151,8 +158,71 @@ function NoteFields({
   )
 }
 
+// The person has given their one ten for the criterion to another soda: move it here, with a new number there,
+// or keep it. More than one soda only when the tens are older than the rule.
+function MoveTen({
+  p,
+  person,
+  label,
+  held,
+  onMove,
+  onClose,
+}: {
+  p: TestPageProps
+  person: Participant
+  label: string
+  held: { other: Entry; saved: Score }[]
+  onMove: (to: number[]) => void
+  onClose: () => void
+}) {
+  const [to, setTo] = useState(() => held.map(() => 9.5))
+  const opened = useRef(performance.now())
+  // The dialog opens under the finger that just tapped 10: a double tap must neither close it nor answer it.
+  const early = () => performance.now() - opened.current < 250
+  const done = held.filter(({ other }) => !missing(p.test, other.id).length).map(({ other }) => other.name)
+  const criterion = label.toLowerCase()
+  const whose = person.id === p.me?.id ? 'din' : 'til ' + person.name
+  return (
+    <Dialog title="Flytte tieren?" onClose={() => !early() && onClose()}>
+      <div className="stack">
+        <p>
+          {listed.format(held.map(({ other }) => other.name))} har alt tieren {whose} for {criterion}.{' '}
+          {person.id === p.me?.id ? 'Du' : person.name} kan bare gi én.
+        </p>
+        {held.map(({ other }, i) => (
+          <Field key={other.id} label={other.name + ' får i stedet'}>
+            <select
+              value={to[i]}
+              onChange={(event) => setTo(to.with(i, Number(event.currentTarget.value)))}
+            >
+              {Array.from({ length: 20 }, (_, n) => 9.5 - n / 2).map((n) => (
+                <option key={n} value={n}>
+                  {decimal(n)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ))}
+        {done.length > 0 && (
+          <p className="muted small">
+            Alle er ferdige med {listed.format(done)}, så stillingen kan endre seg.
+            {!p.canManage && ' Du kan ikke sette poengene opp igjen selv.'}
+          </p>
+        )}
+        <Button data-autofocus onClick={() => !early() && onMove(to)}>
+          Flytt tieren hit
+        </Button>
+        <Button variant="secondary" onClick={() => !early() && onClose()}>
+          Velg et annet tall
+        </Button>
+      </div>
+    </Dialog>
+  )
+}
+
 function Sheet({
   p,
+  entry,
   person,
   existing,
   locked,
@@ -166,6 +236,7 @@ function Sheet({
   onSkip,
 }: {
   p: TestPageProps
+  entry: Entry
   person: Participant
   existing?: Score
   // The whole table is done, so a participant may only change the notes.
@@ -181,7 +252,7 @@ function Sheet({
   onDraft: (draft: Draft | null) => void
   onClose: () => void
   onSave: (
-    score: Omit<Score, 'entryId' | 'participantId'> & { previous: Score | null },
+    score: Omit<Score, 'entryId' | 'participantId'> & { previous: Score | null; lower?: Lowered[] },
   ) => Promise<void>
   // Present while the person's points can change: they may sit the soda out, which clears saved points.
   onSkip?: (previous: Score | null) => Promise<void>
@@ -192,8 +263,11 @@ function Sheet({
   const [noting, setNoting] = useState(false)
   // Asking before sitting out throws away points or cannot be undone.
   const [leaving, setLeaving] = useState(false)
-  // What the server said when someone else had saved this score in the meantime.
-  const [conflict, setConflict] = useState('')
+  // What the server said when a score had been saved in the meantime: this one, or else the one giving up a ten.
+  const [refused, setRefused] = useState({ text: '', here: true })
+  const conflict = refused.here ? refused.text : ''
+  const latest = useRef(existing)
+  latest.current = existing
   const { busy, error, run } = useRequest()
   const id = useId()
   const mine = person.id === p.me?.id
@@ -205,8 +279,42 @@ function Sheet({
     setEdited(draft)
     onDraft(draft)
   }
-  const set = (key: Criterion, value: number) =>
-    change({ values: { ...state.values, [key]: value } })
+  // Any other number than ten lets go of the ten this sheet was about to take over.
+  const set = (key: Criterion, value: number, lower?: Draft['lower']) =>
+    change({
+      values: { ...state.values, [key]: value },
+      lower:
+        value === 10 && !lower
+          ? state.lower
+          : [...state.lower.filter((item) => item.key !== key), ...(lower ?? [])],
+    })
+
+  // The other sodas that must give up their ten for this one, each with what it gets, once that is chosen and
+  // its points are still the ones it was chosen for. Read from what is saved now, so another phone's changes count.
+  const held = (key: Criterion) =>
+    existing?.[key] === 10
+      ? []
+      : tenHolders(p.test, person.id, entry.id, key, p.canManage, p.today).map((other) => {
+          const saved = p.test.scores.find(
+            (s) => s.entryId === other.id && s.participantId === person.id,
+          )!
+          const chosen = state.lower.find((item) => item.key === key && item.entryId === other.id)
+          return { other, saved, to: chosen && samePoints(chosen.previous, saved) ? chosen.to : undefined }
+        })
+  const taking = locked ? [] : criteria.filter(([key]) => state.values[key] === 10)
+  const [moving, setMoving] = useState<{ key: Criterion; advance: boolean } | null>(null)
+  // Back on the number that counts: the dialog returns the focus to the 10 that was tried.
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (!moving) form.current?.querySelector<HTMLElement>('.pad-numbers:focus-within :checked')?.focus()
+  }, [moving])
+  // True when ten first needs an answer, so the number must stay as it is.
+  function asks(key: Criterion, n: number, advance: boolean) {
+    if (n !== 10 || !held(key).some((row) => row.to === undefined)) return false
+    // A tap arrives both as a click and as a change; the click comes first and decides.
+    setMoving((now) => (now?.key === key ? now : { key, advance }))
+    return true
+  }
   // One pad open at a time: the first criterion still without a number, or none when all have one.
   const firstMissing = (values: Draft['values'], after = -1) =>
     criteria.find(([key], i) => i > after && values[key] == null)?.[0] ??
@@ -215,24 +323,24 @@ function Sheet({
   const [open, setOpen] = useState<Criterion | null>(() => firstMissing(state.values))
   // A tapped number moves on to the next criterion still missing one; arrow keys stay put.
   const picked = useRef(-Infinity)
-  function pick(key: Criterion, n: number) {
+  function pick(key: Criterion, n: number, lower?: Draft['lower']) {
     const values = { ...state.values, [key]: n }
-    change({ values })
+    set(key, n, lower)
     setOpen(firstMissing(values, criteria.findIndex(([k]) => k === key)))
   }
   // Saving waits for a number on every criterion.
   const left = criteria.filter(([key]) => state.values[key] == null).length
 
-  const request = (work: () => Promise<void>) =>
+  const request = (previous: Score | null, work: () => Promise<void>) =>
     void run(async () => {
-      setConflict('')
+      setRefused({ text: '', here: true })
       try {
         await work()
       } catch (cause) {
         if (!(cause instanceof ApiError) || cause.status !== 409) throw cause
         // Fresh data shows what is saved, beside what was entered here.
         await p.reload()
-        setConflict(cause.message)
+        setRefused({ text: cause.message, here: !sameScore(latest.current, previous) })
       }
     })
 
@@ -251,18 +359,27 @@ function Sheet({
           ? null
           : { smell, taste, texture, christmas }
     if (!values) return
-    request(() =>
+    const unsettled = taking.find(([key]) => held(key).some((row) => row.to === undefined))
+    if (unsettled) return setMoving({ key: unsettled[0], advance: false })
+    const lower = new Map<string, Lowered>()
+    for (const [key] of taking)
+      for (const { other, saved, to } of held(key)) {
+        const item = lower.get(other.id) ?? { entryId: other.id, values: {}, previous: saved }
+        lower.set(other.id, { ...item, values: { ...item.values, [key]: to } })
+      }
+    request(previous, () =>
       onSave({
         ...values,
         positive: state.positive.trim(),
         negative: state.negative.trim(),
         previous,
+        ...(lower.size > 0 && { lower: [...lower.values()] }),
       }),
     )
   }
 
   function useSaved() {
-    setConflict('')
+    setRefused({ text: '', here: true })
     setEdited(undefined)
     onDraft(null)
     setOpen(firstMissing(fromScore(existing).values))
@@ -272,6 +389,7 @@ function Sheet({
   const leader = p.state.users.find((user) => user.id === p.test.ownerId)?.firstName
   return (
     <form
+      ref={form}
       className="card sheet"
       noValidate
       onSubmit={(event: FormEvent<HTMLFormElement>) => {
@@ -369,11 +487,11 @@ function Sheet({
                           type="radio"
                           name={id + key}
                           checked={whole === n}
-                          onChange={() => set(key, n)}
+                          onChange={() => asks(key, n, false) || set(key, n)}
                           onClick={(event) => {
                             if (!event.detail) return
                             picked.current = event.timeStamp
-                            pick(key, n)
+                            if (!asks(key, n, true)) pick(key, n)
                           }}
                         />
                         {n}
@@ -381,9 +499,44 @@ function Sheet({
                     ))}
                   </div>
                 )}
+                {value === 10 &&
+                  held(key).map(({ other, to }) => (
+                    <p className="criterion-moved" key={other.id}>
+                      {to === undefined
+                        ? `${other.name} har alt tieren. Når du lagrer, velger du hva den får i stedet.`
+                        : `${other.name} får ${decimal(to)} for ${label.toLowerCase()} når du lagrer.`}
+                    </p>
+                  ))}
               </div>
             )
           })}
+          {moving && held(moving.key).length > 0 && (
+            <MoveTen
+              // Asked again from the start when the other sodas change meanwhile.
+              key={moving.key + JSON.stringify(held(moving.key).map((row) => row.saved))}
+              p={p}
+              person={person}
+              label={criteria.find(([key]) => key === moving.key)![1]}
+              held={held(moving.key)}
+              onMove={(to) => {
+                const { key, advance } = moving
+                const lower = held(key).map(({ other, saved }, i) => ({
+                  entryId: other.id,
+                  key,
+                  to: to[i],
+                  previous: saved,
+                }))
+                setMoving(null)
+                if (advance) pick(key, 10, lower)
+                else set(key, 10, lower)
+              }}
+              onClose={() => {
+                // Asked on the way to saving: the number to change is ten itself.
+                if (state.values[moving.key] === 10) setOpen(moving.key)
+                setMoving(null)
+              }}
+            />
+          )}
           <div className="sheet-notes">
             <Notes positive={state.positive.trim()} negative={state.negative.trim()} />
             <button type="button" className="sheet-note-button" onClick={() => setNoting(true)}>
@@ -432,7 +585,7 @@ function Sheet({
           </Fragment>
         ) : (
           <Fragment key="save">
-            <ErrorNote>{error && error + ' Det du har ført, står her fortsatt.'}</ErrorNote>
+            <ErrorNote>{(refused.text || error) && (refused.text || error) + ' Det du har ført, står her fortsatt.'}</ErrorNote>
             {!locked && (left > 0 || (!p.canManage && !done)) && (
               <p className="muted small" id={id + 'left'}>
                 {left === criteria.length
@@ -461,7 +614,7 @@ function Sheet({
           disabled={busy}
           onClick={() => {
             if (existing || edited || final) setLeaving(true)
-            else request(() => onSkip(state.previous))
+            else request(state.previous, () => onSkip(state.previous))
           }}
         >
           {mine ? 'Jeg smaker ikke denne' : `${person.name} står over denne brusen`}
@@ -491,7 +644,7 @@ function Sheet({
               variant="danger"
               onClick={() => {
                 setLeaving(false)
-                request(() => onSkip(state.previous))
+                request(state.previous, () => onSkip(state.previous))
               }}
             >
               {existing ? 'Slett poengene' : final ? 'Stå over' : 'Forkast'}
@@ -632,6 +785,7 @@ function Scoring({
         <Sheet
           key={person.id}
           p={p}
+          entry={entry}
           person={person}
           existing={existing}
           locked={locked}
@@ -651,7 +805,17 @@ function Scoring({
             onDraft(person.id, null)
             // New points of the viewer's own show at the top of the door.
             const what = locked ? 'Notatet ditt' : `Poengene ${mine ? 'dine' : 'til ' + person.name}`
-            onDone(mine && !existing ? '' : what + ' er lagret.', !!existing)
+            // A number changed on another soda is not on this door, so it is always said.
+            const moved = (score.lower ?? []).map(({ entryId, values }) => {
+              const now = criteria.flatMap(([key, label]) =>
+                values[key] === undefined ? [] : `${decimal(values[key])} for ${label.toLowerCase()}`,
+              )
+              return `${test.entries.find((e) => e.id === entryId)?.name} har nå ${listed.format(now)}.`
+            })
+            onDone(
+              mine && !existing && !moved.length ? '' : [what + ' er lagret.', ...moved].join(' '),
+              !!existing || moved.length > 0,
+            )
           }}
           onSkip={
             table[at]?.skipped || locked

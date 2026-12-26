@@ -503,8 +503,8 @@ function TestSettings({ p }: { p: TestPageProps }) {
   const changed = (Object.keys(draft) as (keyof Settings)[]).some((key) => draft[key] !== now[key])
   useUnsaved(changed && 'Innstillingene er ikke lagret.')
   const { busy, error, run } = useRequest()
-  // The switch saves at once, like the picks under Bruser, and leaves what is typed above alone.
-  const peeking = useRequest()
+  // The switches save at once, like the picks under Bruser, and leave what is typed above alone.
+  const toggling = useRequest()
   const [photoError, setPhotoError] = useState('')
   const file = useRef<HTMLInputElement>(null)
   const values: Settings = { ...now, photo: undefined, ...draft }
@@ -538,13 +538,12 @@ function TestSettings({ p }: { p: TestPageProps }) {
     })
   }
 
-  function setPeek(on: boolean) {
+  function toggle(setting: { reveal: Reveal } | { singleTen: boolean }, message: string) {
     const { name, startDate, endDate } = test
-    const reveal: Reveal = on ? 'peek' : 'hidden'
-    void peeking.run(async () => {
-      await post('tests/' + encodeURIComponent(test.id), { name, startDate, endDate, reveal })
+    void toggling.run(async () => {
+      await post('tests/' + encodeURIComponent(test.id), { name, startDate, endDate, ...setting })
       await p.reload()
-      p.notify(on ? 'Deltakerne kan tjuvtitte.' : 'Deltakerne kan ikke tjuvtitte.')
+      p.notify(message)
     })
   }
 
@@ -629,8 +628,12 @@ function TestSettings({ p }: { p: TestPageProps }) {
           <input
             type="checkbox"
             checked={test.reveal !== 'hidden'}
-            disabled={peeking.busy}
-            onChange={(event) => setPeek(event.currentTarget.checked)}
+            disabled={toggling.busy}
+            onChange={(event) =>
+              event.currentTarget.checked
+                ? toggle({ reveal: 'peek' }, 'Deltakerne kan tjuvtitte.')
+                : toggle({ reveal: 'hidden' }, 'Deltakerne kan ikke tjuvtitte.')
+            }
           />
           <span>
             <b>La deltakerne tjuvtitte</b>
@@ -641,7 +644,26 @@ function TestSettings({ p }: { p: TestPageProps }) {
             </small>
           </span>
         </label>
-        <ErrorNote>{peeking.error}</ErrorNote>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={!!test.singleTen}
+            disabled={toggling.busy}
+            onChange={(event) =>
+              event.currentTarget.checked
+                ? toggle({ singleTen: true }, 'Hver deltaker kan gi én tier per kategori.')
+                : toggle({ singleTen: false }, 'Deltakerne kan gi så mange tiere de vil.')
+            }
+          />
+          <span>
+            <b>Bare én tier per kategori</b>
+            <small>
+              Hver deltaker kan gi én tier for lukt, én for smak, én for konsistens og én for julescore. Tiere
+              som alt er gitt, blir stående.
+            </small>
+          </span>
+        </label>
+        <ErrorNote>{toggling.error}</ErrorNote>
         <div className="row">
           <a className="button secondary" href={links.preview(test.id)}>
             <Eye size={18} aria-hidden="true" />

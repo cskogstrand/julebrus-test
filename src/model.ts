@@ -1,6 +1,7 @@
 import type {
   AppState,
   Entry,
+  Lowered,
   Participant,
   Score,
   SodaOptions,
@@ -190,7 +191,8 @@ export interface PageProps {
   notify: (message: string, error?: boolean) => void;
   // Saves in the current test and resolves when the new state is loaded. `previous` is the score the sheet
   // was opened with, null for none: the server refuses to save over one that changed since.
-  saveScore: (score: Score & { previous?: Score | null }) => Promise<void>;
+  // `lower` gives up tens on other sodas in the same save.
+  saveScore: (score: Score & { previous?: Score | null; lower?: Lowered[] }) => Promise<void>;
   // Reveals a closed door on this device (peek rule) and re-renders.
   peek: (entryId: string) => void;
   // Where a door's back link leads: the page the viewer opened it from, if any.

@@ -1,7 +1,8 @@
 import type { TasteTest } from '../shared/types.ts'
 
 export { osloToday } from '../shared/date.ts'
-export { mean } from '../shared/ranking.ts'
+export { criteria, mean } from '../shared/ranking.ts'
+export type { Criterion } from '../shared/ranking.ts'
 export const dateLabel = (
   date: string,
   options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' },
@@ -14,13 +15,6 @@ export const longDate = (date: string) =>
 export const points = (n: number) =>
   n.toLocaleString('nb-NO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 export const count = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one : many)
-export const criteria = [
-  ['smell', 'Lukt'],
-  ['taste', 'Smak'],
-  ['texture', 'Konsistens'],
-  ['christmas', 'Julescore'],
-] as const
-export type Criterion = (typeof criteria)[number][0]
 // "1.–24. desember", with the year when asked for or when it is not this year.
 export function periodLabel(test: Pick<TasteTest, 'startDate' | 'endDate'>, year = false) {
   const thisYear = String(new Date().getFullYear())

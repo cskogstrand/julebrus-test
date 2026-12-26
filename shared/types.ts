@@ -68,6 +68,14 @@ export interface Score {
   negative: string
 }
 
+// A ten given up on another soda, sent with the score that takes it over. `previous` is that soda's score
+// as the sender saw it.
+export interface Lowered {
+  entryId: string
+  values: Partial<Record<'taste' | 'texture' | 'christmas' | 'smell', number>>
+  previous: Score
+}
+
 // A participant who sits a soda out: not asked for points, and counted as done. Undone by
 // removing it, or by the participant scoring the soda after all.
 export interface Skip {
@@ -104,6 +112,8 @@ export interface TasteTest {
   skips?: Skip[]
   // The soda picked as winner among those sharing first place. Counts only while it is one of them.
   winnerId?: string
+  // Each participant may give one ten per criterion. Absent, as in older calendars, means off.
+  singleTen?: boolean
   activity: Activity[]
 }
 
