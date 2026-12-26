@@ -28,11 +28,14 @@ export function Finale({
   const next = nextFor(p)
   return (
     <section className="card finale" aria-labelledby="finale-title">
-      <h2 id="finale-title">
+      <h2 id="finale-title" tabIndex={-1}>
         {left.length ? listed.format(leaders) + ' leder' : 'Vinneren er kåret'}
       </h2>
       {left.length > 0 && (
-        <p>{count(left.length, 'brus', 'bruser')} mangler poeng, så vinneren kan endre seg.</p>
+        <p>
+          {count(left.length, 'brus', 'bruser')} {p.me && !next ? 'venter på andre' : 'mangler poeng'}, så
+          vinneren kan endre seg.
+        </p>
       )}
       <ol className="podium">
         {top.slice(0, 3).map((row, place) => {
@@ -94,7 +97,7 @@ export function FinishCalendar({ p, left }: { p: TestPageProps; left: number }) 
   const them = left === 1 ? 'den' : 'dem'
   return (
     <>
-      <Button variant="quiet" onClick={() => setAsking(true)}>
+      <Button variant="secondary" onClick={() => setAsking(true)}>
         Avslutt kalenderen
       </Button>
       {asking && (
@@ -117,6 +120,9 @@ export function FinishCalendar({ p, left }: { p: TestPageProps; left: number }) 
                   // The button goes away with the last missing score, and this dialog with it.
                   await p.reload()
                   p.notify('Kalenderen er avsluttet.')
+                  // The button sat below the list; the winner stands at the top.
+                  document.getElementById('finale-title')?.focus({ preventScroll: true })
+                  window.scrollTo(0, 0)
                 })
               }
             >
