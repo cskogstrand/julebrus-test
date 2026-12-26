@@ -66,7 +66,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 ## Evidence on Hand
 
 - `server/fixtures/2025.json` og `server/fixtures/2025-products.json`: ekte smaking fra 2025, med ekte bruser og poeng. Dataene er private og skal ikke vises offentlig, for eksempel i README eller skjermbilder.
-- `docs/images/kalender.png`, `mobil.png` og `resultater.png`: skjermbilder med fiktive deltakere, til bruk i README og veiledninger. De viser utseendet fra før forenklingen i desember 2026 og må tas på nytt.
+- `docs/images/kalender.png`, `mobil.png` og `resultater.png`: skjermbilder med oppdiktede deltakere, bruser og poeng, til bruk i README og veiledninger.
 - Det finnes ingen brukeruttalelser, tall om antall installasjoner eller presseomtale. Slikt skal ikke diktes opp.
 
 ## Product Principles

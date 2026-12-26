@@ -2,9 +2,9 @@
 
 **Brusklubben** gjør julebrussmakingen til en julekalender. Hver dag åpner dere en ny luke, smaker dagens brus og gir poeng fra mobilen, mens stillingen oppdateres for hele bordet.
 
-![Julekalender med 25 luker, en brusfigur og et snitt i hver luke, og vinneren av kalenderen ved siden av](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/kalender.png)
+![Julekalender med 24 luker, med brusfigurer og snitt i lukene som er åpnet. Ved siden av står brusene som mangler poeng, og stillingen](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/kalender.png)
 
-*Eksempel med fiktive deltakere.*
+*Eksempel med oppdiktede deltakere, bruser og poeng.*
 
 ## Kort fortalt
 
@@ -30,13 +30,13 @@ Deltakerne på samme nett åpner `http://<HA-vert>:3000` på mobilen. Appen kjø
 
 ## Rundt bordet
 
-Mobilen viser dagens luke. Når alle er ferdige, kommer snittet og poengene fra alle rundt bordet.
+Mobilen viser hva du skal smake nå, og hvilke bruser som er igjen. Når alle er ferdige, kommer snittet og poengene fra alle rundt bordet.
 
-![Kalenderen og dagens luke på mobil, med poeng fra fire deltakere](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/mobil.png)
+![To skjermer på mobil: seks bruser som mangler poeng, og en ferdig luke med snittet og poengene rundt bordet](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/mobil.png)
 
-## Hvem vant?
+## Hvem leder?
 
-![Resultatliste med plass, smak, konsistens, julescore og snitt for hver brus](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/resultater.png)
+![Resultatliste med plass, lukt, smak, konsistens, julescore og snitt for hver brus, og brusene som mangler poeng under](https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/resultater.png)
 
 ## Les mer
 
