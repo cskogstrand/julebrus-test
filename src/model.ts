@@ -2,7 +2,6 @@ import type {
   AppState,
   Entry,
   Participant,
-  Reveal,
   Score,
   SodaOptions,
   TasteTest,
@@ -155,7 +154,7 @@ export const links = {
   byPerson: (testId: string) => testHash(testId) + byPerson,
   people: (testId: string, participantId: string) =>
     testHash(testId) + "/deltakere/" + encodeURIComponent(participantId),
-  // `date` focuses that date's row in the soda table.
+  // `date` opens the dialog for that date's door.
   setup: (
     testId: string,
     tab: "bruser" | "deltakere" | "test" = "bruser",
@@ -417,24 +416,6 @@ export function splitName(
   return match ? [match[1], match[2]] : [name.trim(), ""];
 }
 
-export const revealOptions: { value: Reveal; label: string; help: string }[] = [
-  {
-    value: "hidden",
-    label: "Hemmelig til dagen",
-    help: "Bare testlederen ser hva som kommer. Luken åpner på datoen.",
-  },
-  {
-    value: "peek",
-    label: "Deltakerne kan tjuvtitte",
-    help: "Lukene er lukket, men den som vil kan åpne en luke før dagen.",
-  },
-  {
-    value: "open",
-    label: "Åpen kalender",
-    help: "Alle ser hele kalenderen fra første dag.",
-  },
-];
-
 // ---- Viewer ----
 
 export function canManage(test: TasteTest, user: User | null) {
@@ -575,10 +556,6 @@ export function nextUnscored(
 // Past its last day with nobody missing on any soda: the winner is final. Until then someone only leads.
 export const finished = (test: TasteTest, today = osloToday()) =>
   testStatus(test, today) === "ended" && !unscored(test, today).length;
-
-// The scores anyone may see: those of sodas the whole table has scored.
-export const openScores = (test: TasteTest) =>
-  test.scores.filter((score) => unsealed(test, score.entryId));
 
 // Scored by some, still waiting on others: the soda shows a lock instead of its points.
 export const sealed = (test: TasteTest, entryId: string) =>

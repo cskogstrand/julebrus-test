@@ -1,7 +1,7 @@
 {
   "name": "Brusklubben",
   "short_name": "Brusklubben",
-  "description": "Julebrustesting med kalender, smaking og resultater.",
+  "description": "Julekalender for julebrus: åpne luken, smak og gi poeng.",
   "lang": "nb",
   "start_url": "/",
   "scope": "/",

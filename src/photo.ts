@@ -18,7 +18,7 @@ export function makePhoto(
   canvas.width = Math.max(1, Math.round(w * scale))
   canvas.height = Math.max(1, Math.round(h * scale))
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Nettleseren kunne ikke klargjøre bildet.')
+  if (!ctx) throw new Error('Bildet kunne ikke brukes. Prøv et annet bilde.')
   // JPEG has no transparency: see-through pictures get a white backdrop.
   ctx.fillStyle = 'white'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -31,7 +31,7 @@ export function makePhoto(
 }
 
 export async function readPhoto(file: File, square?: number) {
-  if (file.size > 32 * 1024 * 1024) throw new Error('Velg et bilde under 32 MiB.')
+  if (file.size > 32 * 1024 * 1024) throw new Error('Velg et bilde under 32 MB.')
   const image = new Image()
   const url = URL.createObjectURL(file)
   try {

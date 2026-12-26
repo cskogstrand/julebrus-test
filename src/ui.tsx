@@ -6,7 +6,7 @@ import type {
   ReactNode,
 } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, History, Lock, Star, X } from "lucide-react";
-import type { Entry, Reveal, SodaOptions } from "../shared/types";
+import type { Entry, SodaOptions } from "../shared/types";
 import { points } from "./format";
 import {
   avatarSrc,
@@ -14,7 +14,6 @@ import {
   faint,
   isSugarFree,
   productPhotos,
-  revealOptions,
   ribbon,
   sodaPhotoSrc,
   splitName,
@@ -238,7 +237,7 @@ export function Bottle({
   if (src) {
     // The soda shows its own photo while its product has a newer one.
     const older = !!own && !!history[0] && history[0].id !== entry.photoId;
-    const note = older ? "Eget bilde for luken. Produktbildet er nyere." : undefined;
+    const note = older ? "Denne luken har et eldre bilde av brusen." : undefined;
     const img = (
       <img className={"bottle bottle-" + size} src={src} alt="" loading="lazy" />
     );
@@ -355,7 +354,7 @@ function PhotoView({
     return () => window.removeEventListener("keydown", keys);
   });
   const tags = [
-    index === 0 && "Produktbilde",
+    index === 0 && "Nyeste bilde",
     entryId && photo.entryId === entryId && "Bildet til denne luken",
   ].filter(Boolean);
   return (
@@ -477,7 +476,7 @@ export function RankMedal({ rank }: { rank?: number }) {
   return (
     <span className={cls("medal", !!rank && rank <= 3 && "medal-" + rank)}>
       {rank ?? "–"}
-      <span className="sr-only">{rank ? ". plass" : " uten plassering"}</span>
+      <span className="sr-only">{rank ? ". plass" : " uten plass"}</span>
     </span>
   );
 }
@@ -507,7 +506,7 @@ export function ScoreBadge({
     <span
       className={cls("score", small && "small", star && "starred")}
       data-ribbon={value == null ? undefined : ribbon(color)}
-      title={star ? "Snittpoeng" : undefined}
+      title={star ? "Snitt" : undefined}
     >
       {star && <Star size="0.8em" fill="currentColor" strokeWidth={0} aria-hidden="true" />}
       {value == null ? "–" : points(value)}
@@ -530,7 +529,7 @@ export function Sealed({ lock, short }: { lock?: boolean; short?: boolean }) {
       ) : (
         <>
           <Check size={14} strokeWidth={3} aria-hidden="true" />
-          <span className={short ? "sr-only" : undefined}>avgitt</span>
+          <span className={short ? "sr-only" : undefined}>har gitt poeng</span>
         </>
       )}
     </span>
@@ -586,7 +585,7 @@ export function PersonChip({
         {waiting ? (
           <>
             <span aria-hidden="true">–</span>
-            <span className="sr-only">venter</span>
+            <span className="sr-only">mangler</span>
           </>
         ) : (
           value
@@ -764,35 +763,5 @@ export function SubTabs({
         ),
       )}
     </Tag>
-  );
-}
-
-// The peek rule as a radio group, for the new-calendar form and the test settings.
-export function RevealField({
-  value,
-  onChange,
-}: {
-  value: Reveal;
-  onChange: (value: Reveal) => void;
-}) {
-  return (
-    <fieldset className="choices">
-      <legend>Hva kan deltakerne se før dagen?</legend>
-      {revealOptions.map((option) => (
-        <label className="choice" key={option.value}>
-          <input
-            type="radio"
-            name="reveal"
-            value={option.value}
-            checked={value === option.value}
-            onChange={() => onChange(option.value)}
-          />
-          <span>
-            <b>{option.label}</b>
-            <small>{option.help}</small>
-          </span>
-        </label>
-      ))}
-    </fieldset>
   );
 }

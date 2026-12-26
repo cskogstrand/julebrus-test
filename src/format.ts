@@ -1,4 +1,4 @@
-import type { Entry, Score, TasteTest } from '../shared/types.ts'
+import type { Score, TasteTest } from '../shared/types.ts'
 
 export { osloToday } from '../shared/date.ts'
 export const dateLabel = (

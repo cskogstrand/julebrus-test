@@ -97,8 +97,8 @@ const titles: Record<Route['page'], string> = {
 }
 
 const previewNotes = {
-  hidden: 'Slik ser deltakerne kalenderen: kommende luker er hemmelige til dagen.',
-  peek: 'Slik ser deltakerne kalenderen: kommende luker er lukket, men de kan tjuvtitte.',
+  hidden: 'Slik ser deltakerne kalenderen. Kommende luker er hemmelige til dagen.',
+  peek: 'Slik ser deltakerne kalenderen. Kommende luker er lukket, men de kan tjuvtitte.',
   open: 'Deltakerne ser hele kalenderen, akkurat som deg.',
 }
 
@@ -343,7 +343,7 @@ function Search({
 function Loading() {
   return (
     <div className="stack" role="status">
-      <span className="sr-only">Henter kalenderen …</span>
+      <span className="sr-only">Henter …</span>
       <div className="skeleton title" />
       <div className="skeleton block" />
     </div>
@@ -767,7 +767,7 @@ function App() {
           ) : (
             ready && (
               <>
-                <Menu label="Utseende" trigger={<SunMoon size={20} aria-hidden="true" />}>
+                <Menu label="Meny" trigger={<SunMoon size={20} aria-hidden="true" />}>
                   <ThemeSwitch />
                   <InstallButton className="menu-item" />
                   <p className="menu-version">Versjon {appVersion}</p>
@@ -790,7 +790,7 @@ function App() {
           {update && (
             <div className="banner" role="status">
               <RefreshCw size={18} aria-hidden="true" />
-              <span>Versjon {update} av appen er installert. Last inn på nytt for å oppdatere.</span>
+              <span>Versjon {update} av appen er klar.</span>
               <Button variant="secondary" compact onClick={() => location.reload()}>
                 Last inn på nytt
               </Button>
@@ -810,7 +810,7 @@ function App() {
               <Eye size={18} aria-hidden="true" />
               <span>{previewNotes[test!.reveal]}</span>
               <a className="link" href={links.setup(test!.id, 'test')}>
-                Avslutt visningen
+                Vis som testleder
               </a>
             </div>
           )}

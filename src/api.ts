@@ -22,7 +22,7 @@ export async function post<T = { id?: string }>(path: string, body: object = {})
     throw new Error('Fikk ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.')
   }
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new ApiError(data.error || 'Kunne ikke lagre. Prøv igjen.', response.status)
+  if (!response.ok) throw new ApiError(data.error || 'Noe gikk galt. Prøv igjen.', response.status)
   return data
 }
 
