@@ -1,6 +1,6 @@
 # Forenkling av Brusklubben
 
-Status: **venter på godkjenning**. Ingen appkode er endret.
+Status: **godkjent 26. desember 2026**, med anbefalingen på alle ti spørsmålene.
 
 Planen bygger på tolv analyser: én per hovedoppgave, én for struktur og én for språk. Appen er prøvd med fiktive data, mest på mobilbredde i et nettleservindu. Ekte mobil, Safari, kamera og Home Assistant er ikke prøvd. Tall for «etter» er regnet ut, ikke målt. Faktisk bruk er ukjent, og det usikre er merket **(usikker)**.
 
@@ -12,11 +12,11 @@ Planen bygger på tolv analyser: én per hovedoppgave, én for struktur og én f
 4. **Testlederen klarer seg selv.** Feil farge, navn eller bilde kan rettes uten administrator.
 5. **Ett ord per ting.** «Test», «produkt» og «vurdering» forsvinner fra skjermen.
 
-## Dette må du avgjøre
+## Avgjort
 
-«Godkjent» betyr at du sier ja til anbefalingen på alle ti. Skriv ellers numrene du vil ha annerledes.
+Eieren har sagt ja til alle ti.
 
-| # | Spørsmål | Anbefaling | Hvorfor du må velge |
+| # | Spørsmål | Vedtatt | Hvorfor eieren måtte velge |
 | --- | --- | --- | --- |
 | 1 | Når skal poengene låses? | Når hele bordet er ferdig med brusen, ikke ved lagring. Andres poeng er skjult fram til da, så ingen kan tilpasse seg. Den som lagrer sist, låser med en gang. | **Endrer noe du har godkjent.** |
 | 2 | Hva skal øverste kort vise når dere ligger etter? | Den eldste brusen du mangler. Dagens brus står i listen rett under. | I dag viser kortet alltid dagens brus. |
