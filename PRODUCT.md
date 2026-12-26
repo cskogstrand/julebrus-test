@@ -53,7 +53,6 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 - Alle bruser i lukene peker på en brus i registeret. En brus som bare har et navn, får navnet delt i merke og navn.
 - Deltakerne ser ikke aktivitetsloggen i appen.
 - API-nøkler lages i Admin → Home Assistant. Vanlige kontoer kan bare slette nøkler de har fra før.
-- Kalenderen fra 2025 tilbys bare når appen er tom.
 - Lese-API-et og datamodellen må forbli kompatible med eksisterende Home Assistant-oppsett.
 - Grensesnittet er på norsk bokmål, med korte setninger og ett ord for hver ting: kalender, luke, brus, poeng, snitt, deltaker, gjest, konto, testleder.
 
@@ -65,7 +64,6 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 
 ## Evidence on Hand
 
-- `server/fixtures/2025.json` og `server/fixtures/2025-products.json`: ekte smaking fra 2025, med ekte bruser og poeng. Dataene er private og skal ikke vises offentlig, for eksempel i README eller skjermbilder.
 - `docs/images/kalender.png`, `mobil.png` og `resultater.png`: skjermbilder med oppdiktede deltakere, bruser og poeng, til bruk i README og veiledninger.
 - Det finnes ingen brukeruttalelser, tall om antall installasjoner eller presseomtale. Slikt skal ikke diktes opp.
 

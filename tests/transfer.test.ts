@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { TasteTest, User } from '../shared/types.ts'
-import { importArchive } from '../server/archive.ts'
+import { createAccount } from '../server/auth.ts'
 import { exportDatabase, importDatabase } from '../server/database-transfer.ts'
-import { createTest, HttpError, openStore, updateTest } from '../server/store.ts'
+import { createTest, HttpError, openStore, updateTest, visibleTests } from '../server/store.ts'
 
 function addUser(
   db: DatabaseSync,
@@ -20,6 +21,30 @@ function addUser(
     'INSERT INTO users (id,name,firstName,lastName,username,role,passwordHash) VALUES (?,?,?,?,?,?,?)',
   ).run(id, name, name, '', username, role, 'private-hash-fixture')
   return { id, name, firstName: name, lastName: '', username, role }
+}
+
+// A calendar with a source, as the import of 2025 in earlier versions left it: guests only, and scores
+// without smell.
+function addWorkbook(db: DatabaseSync, owner: User | null) {
+  const id = randomUUID()
+  const test: TasteTest = {
+    id,
+    ownerId: owner?.id ?? null,
+    name: 'Gammel smaking',
+    startDate: '2025-12-01',
+    endDate: '2025-12-01',
+    reveal: 'hidden',
+    participants: [{ id: 'gjest', name: 'Gjest', userId: null }],
+    entries: [
+      { id: 'brus', name: 'Fjellbrus julebrus', date: '2025-12-01', bonus: false, color: 'Rød', sugar: 'Ja', container: '' },
+    ],
+    scores: [
+      { entryId: 'brus', participantId: 'gjest', taste: 6.5, texture: 5, christmas: 4, positive: 'God', negative: '' },
+    ],
+    activity: [],
+  }
+  db.prepare("INSERT INTO tests (id,source,document) VALUES (?,'workbook-2025',?)").run(id, JSON.stringify(test))
+  return id
 }
 
 function isStatus(status: number) {
@@ -79,18 +104,18 @@ function sourceFixture() {
         negative: 'Lite kullsyre',
       })
     }
-    const archiveId = importArchive(db, admin).id
+    const workbookId = addWorkbook(db, admin)
     const backup = JSON.parse(JSON.stringify(exportDatabase(db))) as ReturnType<
       typeof exportDatabase
     >
-    return { backup, testId: tasting.id, archiveId, account, unmatched, guest }
+    return { backup, testId: tasting.id, workbookId, account, unmatched, guest }
   } finally {
     db.close()
   }
 }
 
 test('portabel eksport bevarer vurderinger, 2025-kilde, logg og lokale eller navngitte deltakere', () => {
-  const { backup, testId, archiveId, account, unmatched, guest } = sourceFixture()
+  const { backup, testId, workbookId, account, unmatched, guest } = sourceFixture()
   const json = JSON.stringify(backup)
   for (const sensitive of [
     'private-hash-fixture',
@@ -109,8 +134,13 @@ test('portabel eksport bevarer vurderinger, 2025-kilde, logg og lokale eller nav
     assert.throws(() => importDatabase(db, backup, linked), isStatus(403))
     assert.deepEqual(importDatabase(db, backup, local), { importedTests: 2, skippedTests: 0 })
     assert.deepEqual(importDatabase(db, backup, local), { importedTests: 0, skippedTests: 2 })
-    assert.equal(importArchive(db, local).id, archiveId)
     const after = exportDatabase(db)
+    const workbook = (file: typeof backup) => file.tests.find(({ source }) => source === 'workbook-2025')!.test
+    assert.equal(workbook(after).id, workbookId)
+    assert.equal(workbook(after).ownerId, local.id)
+    assert.deepEqual(workbook(after).scores, workbook(backup).scores)
+    assert.deepEqual(workbook(after).participants, workbook(backup).participants)
+    assert.equal(workbook(after).entries[0].name, 'Fjellbrus Julebrus')
     const original = backup.tests.find(({ test }) => test.id === testId)!.test
     const restored = after.tests.find(({ test }) => test.id === testId)!.test
     assert.equal(restored.ownerId, local.id)
@@ -218,7 +248,7 @@ test('kilde-, ID- og brukerkonflikter bevarer alle eksisterende data', () => {
   const db = openStore(':memory:')
   try {
     const actor = addUser(db, 'admin', 'lokal', 'admin')
-    const localArchive = importArchive(db, actor).id
+    addWorkbook(db, actor)
     const ordered = structuredClone(backup)
     ordered.tests.sort((a, b) => Number(b.test.id === testId) - Number(a.test.id === testId))
     const before = exportDatabase(db).tests
@@ -236,7 +266,6 @@ test('kilde-, ID- og brukerkonflikter bevarer alle eksisterende data', () => {
     addUser(db, 'source-user', 'annen.bruker')
     assert.throws(() => importDatabase(db, onlyTasting, actor), isStatus(409))
     assert.deepEqual(exportDatabase(db).tests, baseline)
-    assert.equal(importArchive(db, actor).id, localArchive)
   } finally {
     db.close()
   }
@@ -313,4 +342,19 @@ test('kontoer fra før fornavn og etternavn får navnet delt ved første mellomr
   again.prepare("UPDATE users SET firstName='Ann Kristin', lastName='Hansen' WHERE id='a'").run()
   again.close()
   assert.equal(openStore(path).prepare("SELECT firstName FROM users WHERE id='a'").get()?.firstName, 'Ann Kristin')
+})
+
+test('den første administratoren overtar en kalender med kilde som mangler eier', async () => {
+  const db = openStore(':memory:')
+  try {
+    const id = addWorkbook(db, null)
+    const admin = await createAccount(
+      db,
+      { name: 'Første', username: 'lokal', password: 'testpassord til oppsett' },
+      true,
+    )
+    assert.deepEqual(visibleTests(db, admin).map((t) => [t.id, t.ownerId]), [[id, admin.id]])
+  } finally {
+    db.close()
+  }
 })

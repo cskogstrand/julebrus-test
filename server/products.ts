@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
 import type { Entry, Product, TasteTest, User } from '../shared/types.ts'
@@ -24,40 +23,10 @@ import {
 } from './store.ts'
 import type { Body } from './store.ts'
 
-const archiveSource = 'workbook-2025'
-const readFixture = (name: string) =>
-  JSON.parse(readFileSync(new URL('./fixtures/' + name, import.meta.url), 'utf8'))
-
-let curated: Map<string, { brand: string; name: string; original: string }> | undefined
-// Brand and name for each date of the bundled 2025 archive, for entries that still carry the
-// workbook's name for that date.
-function curatedProducts() {
-  if (!curated) {
-    const mapping: Record<string, { brand: string; name: string }> =
-      readFixture('2025-products.json')
-    const archive: { entries: { date: string; name: string }[] } = readFixture('2025.json')
-    curated = new Map(
-      archive.entries.map(({ date, name }) => [date, { ...mapping[date], original: name }]),
-    )
-  }
-  return curated
-}
-
-// Links an entry that has no product: the curated mapping for the 2025 archive, the name split for
-// everything else. `brands` are the brands to recognise at the start of a name. A photo the entry has
-// in its test `testId` joins the product's photos.
-export function linkUnlinked(
-  db: DatabaseSync,
-  testId: string,
-  entry: Entry,
-  source: string | null,
-  brands: string[],
-) {
-  const known = source === archiveSource ? curatedProducts().get(entry.date) : undefined
-  const { brand, name } =
-    known && known.brand && known.original === entry.name
-      ? known
-      : splitSodaName(entry.name, brands)
+// Links an entry that has no product by splitting its name. `brands` are the brands to recognise at the
+// start of a name. A photo the entry has in its test `testId` joins the product's photos.
+export function linkUnlinked(db: DatabaseSync, testId: string, entry: Entry, brands: string[]) {
+  const { brand, name } = splitSodaName(entry.name, brands)
   if (!brand) return
   const { color, sugar, container } = entry
   const product = findOrCreateProduct(db, { brand, name, color, sugar, container })
@@ -68,15 +37,12 @@ export function linkUnlinked(
 
 export const knownBrands = (db: DatabaseSync) => brandsOf([...catalog(db).values()])
 
-// Links every stored entry that has no product, once per database. The 2025 archive goes first, so
-// its brands are known when other names are split.
+// Links every stored entry that has no product, once per database.
 export function linkAllEntries(db: DatabaseSync) {
   if (db.prepare("SELECT 1 FROM settings WHERE key='productsLinked'").get()) return 0
   return transaction(db, () => {
     const brands = knownBrands(db)
-    const rows = db
-      .prepare(`SELECT id, source, document FROM tests ORDER BY source IS NOT ?, rowid`)
-      .all(archiveSource)
+    const rows = db.prepare('SELECT id, document FROM tests ORDER BY rowid').all()
     const update = db.prepare('UPDATE tests SET document = ? WHERE id = ?')
     let linked = 0
     for (const row of rows) {
@@ -84,7 +50,7 @@ export function linkAllEntries(db: DatabaseSync) {
       const before = linked
       for (const entry of test.entries) {
         if (entry.productId || !entry.name) continue
-        linkUnlinked(db, String(row.id), entry, row.source == null ? null : String(row.source), brands)
+        linkUnlinked(db, String(row.id), entry, brands)
         if (entry.productId) linked++
       }
       if (linked > before) update.run(JSON.stringify(test), row.id)

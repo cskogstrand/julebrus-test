@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 const directory = mkdtempSync(join(tmpdir(), "brusklubben-deploy-"));
 const visibility = "gh repo view --json visibility --jq .visibility";
 const prerequisites = ["gh auth status", visibility];
-const checks = ["npm test", "python3 tests/check-archive.py", "npm run --silent test:release", "npm run --silent test:deploy", "npm run --silent build", "npm run --silent test:ha-app"];
+const checks = ["npm test", "npm run --silent test:release", "npm run --silent test:deploy", "npm run --silent build", "npm run --silent test:ha-app"];
 const watch = "gh run watch 42 --exit-status --interval 10";
 const write = (file, content, executable = false) => {
   mkdirSync(dirname(file), { recursive: true });
@@ -69,7 +69,6 @@ if (process.argv[3] === 'list') {
   if (process.env.DEPLOY_TEST_PULL_FAIL) fs.renameSync(remote, remote + '-offline');
 }
 `, true);
-  write(join(root, "bin/python3"), check("python3"), true);
   write(log, "");
   write(join(cwd, "VERSION"), "0.9.9\n");
   write(join(cwd, "config.yaml"), 'version: "0.9.8"\n');

@@ -22,18 +22,9 @@ npm start
 
 Ved drift bak en HTTPS-proxy peker du proxyen til Node-serveren og setter `PUBLIC_ORIGIN` til appens offentlige adresse, for eksempel `https://brus.eksempel.no`, uten avsluttende skråstrek. Dette aktiverer også Secure på innloggingskapselen. Du kan sette `COOKIE_SECURE=true` direkte når proxyen beholder Host-headeren. Bruk HTTPS når trafikken går over et ubeskyttet nett.
 
-### Kalenderen fra 2025
-
-For å legge kalenderen fra 2025 i den lokale databasen, kjør `npm run seed:2025`. Skriptet bruker samme database som serveren og kan kjøres på nytt. På en tom database får den første administratoren eierskap når du fullfører oppsettet. I en eksisterende database blir den tidligst opprettede administratoren eier. Du kan også bruke en separat testdatabase:
-
-```sh
-JULEBRUS_DB=data/prove.sqlite npm run seed:2025
-JULEBRUS_DB=data/prove.sqlite PORT=3001 npm start
-```
-
 ## Publiser en appversjon
 
-Kjør `npm ci` med Node.js 24.12 eller nyere. Fra en ren `main` med ferdig committede endringer kjører du én av kommandoene nedenfor. Du trenger Docker, Python 3 og en innlogget GitHub CLI.
+Kjør `npm ci` med Node.js 24.12 eller nyere. Fra en ren `main` med ferdig committede endringer kjører du én av kommandoene nedenfor. Du trenger Docker og en innlogget GitHub CLI.
 
 ```sh
 ./deploy.sh        # patch, f.eks. 0.1.0 → 0.1.1
@@ -59,7 +50,6 @@ Flytt kopien til et privat sikkerhetskopiområde. Den inneholder poeng, navn og 
 
 ```sh
 npm test
-python3 tests/check-archive.py
 ```
 
-Den første kommandoen bruker midlertidig lagring og lokale HTTP-porter. Den andre sammenligner 2025-uttrekket med Excel-filens verdier.
+Kommandoen bruker midlertidig lagring og lokale HTTP-porter.

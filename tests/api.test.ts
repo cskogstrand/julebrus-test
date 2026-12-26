@@ -396,7 +396,6 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     await outsider.ok('/login', { username: 'utenfor', password: account.password })
     assert.equal((await member.send('/users', { ...account, username: 'annen' })).status, 403)
     assert.ok((await member.state()).users.every((u) => u.username && !('role' in u)))
-    assert.equal((await member.send('/tests/import-2025', {})).status, 403)
     assert.equal((await owner.send('/tests', { ...testData, startDate: '2026-02-30' })).status, 400)
     // Open, so the participant can score whatever today's date is.
     const { id } = await owner.ok('/tests', { ...testData, reveal: 'open' })
@@ -532,14 +531,6 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     await member.ok('/logout', {})
     assert.equal((await member.state()).user, null)
 
-    const first = await owner.ok('/tests/import-2025', {})
-    assert.deepEqual(await owner.ok('/tests/import-2025', {}), first)
-    const archive = (await owner.state()).tests.find((t) => t.id === first.id)!
-    assert.equal(archive.entries.length, 25)
-    assert.equal(archive.scores.length, 100)
-    assert.ok(archive.participants.every((p) => p.userId === null))
-    assert.ok(archive.scores.some((s) => s.taste === 7.2))
-    assert.ok(standings(archive).length > 0)
     await stop(server)
     const restarted = await start(database)
     base = restarted.base
@@ -642,7 +633,7 @@ test('samtidige oppsett og innlegginger bevarer én administrator og én ordinæ
   }
 })
 
-test('administrator eksporterer JSON, tømmer databasen og importerer 2025 etter nytt oppsett', async () => {
+test('administrator eksporterer JSON, tømmer databasen og importerer filen etter nytt oppsett', async () => {
   const { server, base } = await start(':memory:')
   try {
     const admin = client(base)
@@ -653,7 +644,32 @@ test('administrator eksporterer JSON, tømmer databasen og importerer 2025 etter
     await admin.ok('/users', account)
     await member.ok('/login', account)
     const { token } = await admin.ok('/tokens', { name: 'Testnøkkel' })
-    const archive = await admin.ok('/tests/import-2025', {})
+    // A calendar with a source, no owner and scores from before smell, as older databases hold.
+    const old: TasteTest = {
+      id: 'gammel',
+      ownerId: null,
+      name: 'Gammel smaking',
+      startDate: '2025-12-01',
+      endDate: '2025-12-02',
+      reveal: 'hidden',
+      participants: [{ id: 'gjest', name: 'Gjest', userId: null }],
+      entries: [
+        { id: 'a', name: 'Fjellbrus julebrus', date: '2025-12-01', bonus: false, color: 'Rød', sugar: 'Ja', container: '' },
+        { id: 'b', name: 'Tindebrus', date: '2025-12-02', bonus: false, color: '', sugar: '', container: '' },
+      ],
+      scores: ['a', 'b'].map((entryId) => ({
+        entryId, participantId: 'gjest', taste: 6.5, texture: 5, christmas: 4, positive: 'God', negative: '',
+      })),
+      activity: [],
+    }
+    const file = {
+      format: 'brusklubben',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      users: [],
+      tests: [{ source: 'workbook-2025', test: old }],
+    }
+    assert.deepEqual(await admin.ok('/admin/import', file), { importedTests: 1, skippedTests: 0 })
 
     for (const [path, body] of [
       ['/admin/export', undefined],
@@ -668,7 +684,8 @@ test('administrator eksporterer JSON, tømmer databasen og importerer 2025 etter
     assert.equal(backup.version, 1)
     assert.equal(backup.tests.length, 1)
     assert.equal((await admin.send('/admin/clear', { confirmation: '' })).status, 400)
-    assert.equal((await admin.state()).tests[0].id, archive.id)
+    assert.equal(backup.tests[0].source, 'workbook-2025')
+    assert.equal((await admin.state()).tests[0].id, old.id)
     assert.equal((await admin.ok('/admin/import', backup)).skippedTests, 1)
     assert.deepEqual(await admin.ok('/admin/clear', clear), { ok: true, setupRequired: true })
     assert.equal((await member.state()).user, null)
@@ -679,10 +696,10 @@ test('administrator eksporterer JSON, tømmer databasen og importerer 2025 etter
     await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
     assert.deepEqual((await admin.state()).tests, [])
     assert.deepEqual(await admin.ok('/admin/import', backup), { importedTests: 1, skippedTests: 0 })
-    assert.equal((await admin.ok('/tests/import-2025', {})).id, archive.id)
     const restored = (await admin.state()).tests[0]
-    assert.equal(restored.entries.length, 25)
-    assert.equal(restored.scores.length, 100)
+    assert.deepEqual(restored.entries.map((e) => e.name), ['Fjellbrus Julebrus', 'Tindebrus Julebrus'])
+    assert.deepEqual(restored.scores, old.scores)
+    assert.equal(standings(restored)[0].count, 1)
     assert.equal(restored.ownerId, (await admin.state()).user?.id)
   } finally {
     await stop(server)

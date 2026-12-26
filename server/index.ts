@@ -24,7 +24,6 @@ import {
   tokenUser,
   updateAccount,
 } from './auth.ts'
-import { importArchive } from './archive.ts'
 import { exportDatabase, importDatabase } from './database-transfer.ts'
 import {
   correctSoda,
@@ -569,8 +568,6 @@ export function createApp(options: ServerOptions) {
         )
         succeeded?.()
         json(response, result)
-      } else if (path === '/api/tests/import-2025') {
-        json(response, importArchive(db, user))
       } else if (path === '/api/tests') {
         const test = createTest(user, body)
         record(test, `${user.name} lagde kalenderen.`)

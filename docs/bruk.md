@@ -128,7 +128,3 @@ Her er adressen til kalenderen, API-nøklene og oppsettet for sensorer. Se [Home
 - **Slett alt** sletter kalendere, poeng, bruser, kontoer og API-nøkler, og setter valglistene tilbake til standard. Skriv `SLETT ALT` for å bekrefte. Etterpå setter du opp appen på nytt med oppsettsnøkkelen, som står i loggen eller i `JULEBRUS_SETUP_KEY`.
 
 Filen har ikke kontoer. For å ta vare på alt, bruk sikkerhetskopien i [drift og utvikling](utvikling.md#lagring-og-kontroll).
-
-### Kalenderen fra 2025
-
-Når appen er tom, kan administratoren velge **Hent inn kalenderen fra 2025**. Den har 25 datoer og fire gjester.

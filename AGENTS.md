@@ -19,7 +19,6 @@ Use Node.js 24.12 or newer and run from the repository root.
 | `npm run dev` | API server and Vite dev server; prints a setup key for the first administrator |
 | `npm test` | Node test runner over `tests/*.test.ts`, with temporary storage and local ports |
 | `npm run build` | Type-check (`tsc --noEmit`) and build the client to `dist/` |
-| `python3 tests/check-archive.py` | Compare the 2025 extract with the spreadsheet values |
 | `npm run test:release` | Check `VERSION`, `config.yaml` and `CHANGELOG.md` against the release rules |
 | `npm run test:deploy` | Exercise `deploy.sh` against a fake Git remote and GitHub CLI |
 | `npm run test:ha-app` | Build the Docker image and test it as a Home Assistant app (needs Docker) |
@@ -51,5 +50,4 @@ Treat [PLAN.md](PLAN.md) and past verification notes as historical evidence, not
 ## Personal information and secrets
 
 - Never add real personal or household-specific information to this repository, including source code, documentation, examples, test fixtures, screenshots, or commit messages. This includes names, contact details, addresses, locations and private device or network identifiers. Never commit credentials, setup keys, API keys or databases (`data/` is ignored).
-- `server/fixtures/2025.json` and `server/fixtures/2025-products.json` hold a real 2025 tasting. Never show that data publicly, for example in the README, docs or screenshots; screenshots use fictional participants.
 - Home Assistant examples reference values with `!secret` and keep the real values in the user's own `secrets.yaml`, outside this repository, as in [docs/home-assistant.md](docs/home-assistant.md). Committed examples contain only generic placeholders.

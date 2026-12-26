@@ -64,7 +64,6 @@ cp "$deploy_expected" "$deploy_file"
 echo "Testing release $deploy_version"
 
 npm test
-python3 tests/check-archive.py
 npm run --silent test:release
 npm run --silent test:deploy
 npm run --silent build

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -526,9 +525,20 @@ test('deltakere ser bare produktene bak bruser de kan se', async () => {
   }
 })
 
-const archive = JSON.parse(
-  readFileSync(new URL('../server/fixtures/2025.json', import.meta.url), 'utf8'),
-)
+// Sodas from before products existed: the first and the third are the same.
+const oldSodas: Omit<Entry, 'id'>[] = [
+  ['Fjellbrus - Julebrus', 'Rød'],
+  ['Granli; nissebrus', 'Lilla'],
+  ['Fjellbrus julebrus (reprise)', 'Rød'],
+  ['Fjellbrus julebrus', 'Brun'],
+].map(([name, color], i) => ({
+  name,
+  date: `2025-12-0${i + 1}`,
+  bonus: false,
+  color,
+  sugar: 'Ja',
+  container: 'Glassflaske',
+}))
 
 // A test document as the app stored it before products existed.
 function oldTest(ownerId: string, name: string, entries: Omit<Entry, 'id'>[]): TasteTest {
@@ -546,7 +556,7 @@ function oldTest(ownerId: string, name: string, entries: Omit<Entry, 'id'>[]): T
   }
 }
 
-test('en database fra før produktene kobles én gang, og 2025-arkivet får de kuraterte produktene', async () => {
+test('en database fra før produktene kobles én gang, også en kalender med kilde', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-migrering-'))
   const database = join(dir, 'gammel.sqlite')
   let app = await start(database)
@@ -557,14 +567,10 @@ test('en database fra før produktene kobles én gang, og 2025-arkivet får de k
   const adminId = String(db.prepare("SELECT id FROM users WHERE role='admin'").get()!.id)
   // As the database was before this version: no products and no flag.
   db.exec("DELETE FROM products; DELETE FROM settings WHERE key='productsLinked'")
-  const workbook = oldTest(
-    adminId,
-    archive.name,
-    archive.entries.map(({ scores, ...entry }: { scores: unknown }) => entry),
-  )
+  const workbook = oldTest(adminId, 'Gammel smaking', oldSodas)
   const planned = oldTest(adminId, 'Neste år', [
     {
-      name: 'Ringnes julebrus',
+      name: 'Fjellbrus julebrus',
       date: '2026-12-01',
       bonus: false,
       ...glass,
@@ -580,7 +586,7 @@ test('en database fra før produktene kobles én gang, og 2025-arkivet får de k
       container: '',
     },
     {
-      name: 'Solo Super Julebrus',
+      name: 'Fjellbrus Super Julebrus',
       date: '2026-12-03',
       bonus: false,
       color: 'Rød',
@@ -600,34 +606,30 @@ test('en database fra før produktene kobles én gang, og 2025-arkivet får de k
     const state = await admin.state()
     const linked = state.tests.find((t) => t.id === workbook.id)!.entries
     assert.ok(linked.every((e) => e.productId))
-    const mapping = JSON.parse(
-      readFileSync(new URL('../server/fixtures/2025-products.json', import.meta.url), 'utf8'),
+    assert.deepEqual(
+      linked.map((e) => [e.name, e.brand, e.productName]),
+      [
+        ['Fjellbrus Julebrus', 'Fjellbrus', 'Julebrus'],
+        ['Granli Nissebrus', 'Granli', 'Nissebrus'],
+        ['Fjellbrus Julebrus', 'Fjellbrus', 'Julebrus'],
+        ['Fjellbrus Julebrus', 'Fjellbrus', 'Julebrus'],
+      ],
     )
-    for (const entry of linked) {
-      assert.equal(entry.brand, mapping[entry.date].brand)
-      assert.equal(entry.productName, mapping[entry.date].name)
-      assert.equal(entry.name, entry.brand + ' ' + entry.productName)
-    }
-    const byDate = (date: string) => linked.find((e) => e.date === date)!.productId
-    assert.equal(byDate('2025-12-05'), byDate('2025-12-19'))
-    assert.equal(byDate('2025-12-06'), byDate('2025-12-25'))
-    assert.notEqual(byDate('2025-12-04'), byDate('2025-12-14'))
-    const archiveProducts = new Set(linked.map((e) => e.productId))
-    assert.equal(archiveProducts.size, 23)
+    assert.equal(linked[0].productId, linked[2].productId)
+    assert.notEqual(linked[0].productId, linked[3].productId)
 
     const next = state.tests.find((t) => t.id === planned.id)!.entries
     assert.deepEqual(
       next.map((e) => [e.brand, e.productName]),
       [
-        ['Ringnes', 'Julebrus'],
+        ['Fjellbrus', 'Julebrus'],
         ['Hansa', 'Fersk julebrus'],
-        ['Solo', 'Super Julebrus'],
+        ['Fjellbrus', 'Super Julebrus'],
       ],
     )
-    // The 2025 brands are known when other names are split, and the same variant is the same product.
-    assert.equal(next[0].productId, byDate('2025-12-14'))
-    assert.equal(next[2].productId, byDate('2025-12-15'))
-    assert.equal(state.products.length, 24)
+    // A brand seen before is recognised in a longer name, and the same variant in two calendars is the same product.
+    assert.equal(next[0].productId, linked[3].productId)
+    assert.equal(state.products.length, 5)
     // Scores and other data are untouched.
     assert.deepEqual(
       state.tests.find((t) => t.id === workbook.id)!.entries.map((e) => [e.id, e.date, e.color]),
@@ -667,7 +669,13 @@ test('eksport tar med produktene, og import kobler både nye og gamle filer', as
   let backup: ReturnType<typeof exportDatabase>
   try {
     const { admin, leader } = await family(base)
-    await admin.ok('/tests/import-2025', {})
+    await admin.ok('/admin/import', {
+      format: 'brusklubben',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      users: [],
+      tests: [{ source: 'workbook-2025', test: { ...oldTest('', 'Gammel smaking', oldSodas), ownerId: null } }],
+    })
     const { id } = await leader.ok('/tests', { name: 'Advent', startDate: day(1), endDate: day(3) })
     const path = '/tests/' + id
     await leader.ok(path + '/entries', {
@@ -726,11 +734,11 @@ test('eksport tar med produktene, og import kobler både nye og gamle filer', as
     old.tests
       .find(({ source }) => source === 'workbook-2025')!
       .test.entries.forEach((entry, i) => {
-        entry.name = archive.entries[i].name
+        entry.name = oldSodas[i].name
       })
     assert.deepEqual(importDatabase(db, old, actor), { importedTests: 0, skippedTests: 2 })
     const changed = structuredClone(old)
-    changed.tests.find(({ source }) => source)!.test.scores[0].taste = 1
+    changed.tests.find(({ source }) => source)!.test.entries[0].bonus = true
     assert.throws(
       () => importDatabase(db, changed, actor),
       (error) => error instanceof HttpError && error.status === 409,
@@ -744,8 +752,8 @@ test('eksport tar med produktene, og import kobler både nye og gamle filer', as
       const tests = exportDatabase(fresh).tests
       const workbook = tests.find(({ source }) => source === 'workbook-2025')!.test.entries
       assert.ok(workbook.every((e) => e.productId))
-      assert.equal(workbook[4].productId, workbook[18].productId)
-      assert.equal(workbook[0].name, 'Hamar og Lillehammer Bryggeri Julebrus')
+      assert.equal(workbook[0].productId, workbook[2].productId)
+      assert.equal(workbook[1].name, 'Granli Nissebrus')
       const plain = tests.find(({ source }) => source === null)!.test.entries
       assert.deepEqual(
         plain.map((e) => [e.brand, e.productName]),

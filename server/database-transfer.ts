@@ -383,7 +383,7 @@ function storeTests(
         }
         linkEntry(entry, local)
         placePhoto(db, test.id, entry)
-      } else linkUnlinked(db, test.id, entry, source, brands)
+      } else linkUnlinked(db, test.id, entry, brands)
     }
     db.prepare('DELETE FROM photos WHERE testId = ? AND id IS NOT ?').run(
       test.id,

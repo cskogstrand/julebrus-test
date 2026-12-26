@@ -200,16 +200,8 @@ function NewCalendar(p: PageProps) {
 }
 
 export default function Home(p: PageProps) {
-  const { busy, error, run } = useRequest()
   if (p.route.page === 'new') return <NewCalendar {...p} />
 
-  const importArchive = () =>
-    run(async () => {
-      const { id } = await post<{ id: string }>('tests/import-2025')
-      await p.reload()
-      p.notify('Kalenderen fra 2025 er hentet inn.')
-      p.go(links.test(id))
-    })
   const ended = p.tests.filter((test) => finished(test, p.today))
   // The running calendar first, then those past their last day with sodas left, then the planned ones.
   const order = (test: TasteTest) =>
@@ -230,7 +222,6 @@ export default function Home(p: PageProps) {
         <h1>Kalendere</h1>
         {p.tests.length > 0 && create}
       </div>
-      <ErrorNote>{error}</ErrorNote>
       {p.tests.length ? (
         <div className="stack loose">
           {current.length > 0 && (
@@ -272,18 +263,7 @@ export default function Home(p: PageProps) {
       ) : (
         <EmptyState
           title="Lag den første kalenderen"
-          action={
-            <>
-              {create}
-              <Button
-                variant="secondary"
-                busy={busy && 'Henter inn …'}
-                onClick={() => void importArchive()}
-              >
-                Hent inn kalenderen fra 2025
-              </Button>
-            </>
-          }
+          action={create}
         >
           <p>
             En kalender har én luke per dag. Bak hver luke er det en brus som dere smaker og gir
