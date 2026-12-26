@@ -189,6 +189,8 @@ function Sheet({
   const [edited, setEdited] = useState(draft)
   const state = edited ?? fromScore(existing)
   const [noting, setNoting] = useState(false)
+  // Asking before sitting out throws away points.
+  const [leaving, setLeaving] = useState(false)
   // What the server said when someone else had saved this score in the meantime.
   const [conflict, setConflict] = useState('')
   const { busy, error, run } = useRequest()
@@ -458,13 +460,34 @@ function Sheet({
           onClick={(event) => {
             // The next guest's sheet has this button in the same place: a double tap must not seat them out too.
             if (event.timeStamp - shownAt < 500) return
-            const lost = existing ? `Slette poengene ${their}?` : edited && 'Forkaste det du har ført?'
-            if (lost && !confirm(`${lost} ${mine ? 'Du' : person.name} står da over denne brusen.`)) return
-            request(() => onSkip(state.previous))
+            if (existing || edited) setLeaving(true)
+            else request(() => onSkip(state.previous))
           }}
         >
           {mine ? 'Jeg smaker ikke denne' : `${person.name} står over denne brusen`}
         </Button>
+      )}
+      {onSkip && leaving && (
+        <Dialog
+          title={existing ? `Slette poengene ${their}?` : 'Forkaste det du har ført?'}
+          onClose={() => setLeaving(false)}
+        >
+          <p>{mine ? 'Du' : person.name} står da over denne brusen.</p>
+          <div className="row end">
+            <Button variant="secondary" data-autofocus onClick={() => setLeaving(false)}>
+              Avbryt
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setLeaving(false)
+                request(() => onSkip(state.previous))
+              }}
+            >
+              {existing ? 'Slett poengene' : 'Forkast'}
+            </Button>
+          </div>
+        </Dialog>
       )}
     </form>
   )
