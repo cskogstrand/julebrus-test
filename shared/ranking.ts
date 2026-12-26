@@ -1,4 +1,4 @@
-import type { Participant, Score, TasteTest } from './types.ts'
+import type { Entry, Participant, Score, TasteTest } from './types.ts'
 
 // The mean of the criteria the score has: four with smell, three on scores from before it.
 export function scoreAverage(score: Pick<Score, 'taste' | 'texture' | 'christmas' | 'smell'>) {
@@ -17,6 +17,16 @@ export function missing(test: Table, entryId: string): Participant[] {
       .map((s) => s.participantId),
   )
   return test.participants.filter((p) => !done.has(p.id))
+}
+
+// The sodas up to today that someone at the table is missing on, oldest first and the main soda before
+// bonus sodas, so today's come last. The read API answers with the same list.
+export function unscored(test: TasteTest, today: string): { entry: Entry; missing: Participant[] }[] {
+  return test.entries
+    .filter((entry) => entry.date <= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus))
+    .map((entry) => ({ entry, missing: missing(test, entry.id) }))
+    .filter((row) => row.missing.length)
 }
 
 // A soda's points stay sealed until everyone at the table who is not sitting it out has scored it,

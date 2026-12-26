@@ -8,12 +8,16 @@ import {
   containerShape,
   contrast,
   days,
+  finished,
   defaultSodaOptions,
   doorNumber,
   isSugarFree,
   isVisible,
   legacyHash,
   links,
+  missing,
+  myUnscored,
+  nextUnscored,
   parseRoute,
   progress,
   ranking,
@@ -24,6 +28,8 @@ import {
   setAvatars,
   setSodaOptions,
   splitName,
+  topThree,
+  unscored,
 } from "../src/model.ts";
 
 const entry = (
@@ -341,4 +347,66 @@ test("en lasting som blir forbigått, venter på den nyeste", async () => {
   finish[2]();
   await Promise.all([first, second, third]);
   assert.deepEqual(seen, ["lasting 2", "lasting 2", "lasting 2"]);
+});
+
+test("reglene for hva som gjenstår følger datoen, bordet og den som ser", () => {
+  const [leader, kari, guest] = ["leder", "kari", "gjest"].map((id) => ({
+    id,
+    name: id,
+    userId: id === "gjest" ? null : id,
+  }));
+  const seat = (entryId: string, who: { id: string }) => ({ entryId, participantId: who.id });
+  const score = (entryId: string, who: { id: string }) => ({
+    ...seat(entryId, who),
+    taste: 5,
+    texture: 5,
+    christmas: 5,
+    positive: "",
+    negative: "",
+  });
+  const table = calendar({
+    participants: [leader, kari, guest],
+    scores: [score("first", leader), score("second", kari)],
+    skips: [seat("first", guest)],
+  });
+  const ids = (entries: Entry[]) => entries.map((e) => e.id);
+  const today = "2026-12-02";
+
+  assert.deepEqual(missing(table, "first"), [kari]);
+  // Oldest first, bonus after the main soda, and nothing from doors that have not opened.
+  assert.deepEqual(
+    unscored(table, today).map((row) => [row.entry.id, row.missing.map((p) => p.id)]),
+    [
+      ["first", ["kari"]],
+      ["second", ["leder", "gjest"]],
+      ["bonus", ["leder", "kari", "gjest"]],
+    ],
+  );
+  assert.deepEqual(ids(myUnscored(table, leader, today)), ["second", "bonus"]);
+  assert.deepEqual(ids(myUnscored(table, kari, today)), ["first", "bonus"]);
+  assert.deepEqual(myUnscored(table, undefined, today), []);
+
+  const at = (id: string) => table.entries.find((e) => e.id === id)!;
+  assert.equal(nextUnscored(table, at("first"), kari, today)?.id, "bonus");
+  assert.equal(nextUnscored(table, at("second"), kari, today)?.id, "bonus");
+  // After the last one it goes back to the oldest, and never to the soda itself.
+  assert.equal(nextUnscored(table, at("bonus"), kari, today)?.id, "first");
+  assert.equal(nextUnscored(table, at("bonus"), leader, "2026-12-01"), undefined);
+
+  assert.equal(finished(table, "2026-12-06"), false);
+  const rest = unscored(table, "2026-12-06").flatMap((row) =>
+    row.missing.map((p) => seat(row.entry.id, p)),
+  );
+  const done = { ...table, skips: [...table.skips!, ...rest] };
+  assert.equal(finished(done, "2026-12-05"), false);
+  assert.equal(finished(done, "2026-12-06"), true);
+});
+
+test("topp 3 tar med alle på en delt plass", () => {
+  const row = (rank: number) => ({ entryId: "e", name: "e", average: 5, count: 1, rank });
+  const ranks = (list: number[]) => topThree(list.map(row)).map((r) => r.rank);
+  assert.deepEqual(ranks([1, 2, 3, 3, 5]), [1, 2, 3, 3]);
+  assert.deepEqual(ranks([1, 2, 2, 4]), [1, 2, 2]);
+  assert.deepEqual(ranks([1, 1, 1, 1, 5]), [1, 1, 1, 1]);
+  assert.deepEqual(ranks([1]), [1]);
 });

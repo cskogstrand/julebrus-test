@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
 import type { AppState, Entry, TasteTest, User } from '../shared/types.ts'
 import { maxPhotoBytes } from '../shared/photo.ts'
-import { standings } from '../shared/ranking.ts'
+import { standings, unscored } from '../shared/ranking.ts'
 import { osloToday } from '../shared/date.ts'
 import {
   checkPassword,
@@ -237,10 +237,6 @@ function integration(
     return jpeg
   }
   if (match[2] === 'unscored') {
-    // Someone sitting a soda out counts as done.
-    const done = new Set(
-      [...test.scores, ...(test.skips ?? [])].map((s) => s.entryId + ':' + s.participantId),
-    )
     const tests = visibleTests(db, user).map(view)
     const https = request.headers['x-forwarded-proto'] === 'https'
     const origin = publicOrigin || (https ? 'https://' : 'http://') + request.headers.host
@@ -253,17 +249,14 @@ function integration(
       const picture = `/api/v1/tests/${encodeURIComponent(test.id)}/entries/${encodeURIComponent(entry.id)}.jpg`
       return `${origin}${picture}?key=${key.id}&expires=${expires}&signature=${signature}`
     }
-    const entries = test.entries
-      .filter((entry) => entry.date <= today)
-      .sort((a, b) => a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus))
-      .map((entry) => ({
-        ...entry,
-        missing: test.participants
-          .filter((p) => !done.has(entry.id + ':' + p.id))
-          .map((p) => ({ id: p.id, name: p.name })),
-      }))
-      .filter((entry) => entry.missing.length)
-      .map(({ photoId, ...entry }) => ({ ...entry, image: image({ ...entry, photoId }) }))
+    const entries = unscored(test, today).map(({ entry, missing }) => {
+      const { photoId, ...rest } = entry
+      return {
+        ...rest,
+        missing: missing.map((p) => ({ id: p.id, name: p.name })),
+        image: image(entry),
+      }
+    })
     return { date: today, entries }
   }
   // Today's sodas, the main one before any bonus sodas.

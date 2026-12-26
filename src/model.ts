@@ -12,7 +12,7 @@ import { osloToday } from "../shared/date.ts";
 import { defaultSodaOptions } from "../shared/options.ts";
 import { avatarUrl, photoUrl, productPhotoUrl } from "../shared/photo.ts";
 import { dateLabel } from "./format.ts";
-import { scoreAverage, standings, unsealed } from "../shared/ranking.ts";
+import { missing, scoreAverage, standings, unscored, unsealed } from "../shared/ranking.ts";
 
 // ---- Routes ----
 
@@ -527,7 +527,31 @@ export function roundTable(
 
 export type Standing = ReturnType<typeof standings>[number];
 
-export { unsealed };
+export { missing, unscored, unsealed };
+
+// The sodas `me` is missing on, in the order of `unscored`. `me` is the viewer's own participant, also for a
+// test leader who takes part. Empty for a viewer who does not.
+export const myUnscored = (test: TasteTest, me?: Participant, today = osloToday()) =>
+  unscored(test, today).flatMap((row) =>
+    row.missing.some((p) => p.id === me?.id) ? [row.entry] : [],
+  );
+
+// The soda for `me` to score after this one: the next they are missing on, wrapping round to the oldest.
+export function nextUnscored(
+  test: TasteTest,
+  entry: Entry,
+  me?: Participant,
+  today = osloToday(),
+): Entry | undefined {
+  const mine = myUnscored(test, me, today).filter((e) => e.id !== entry.id);
+  const later = (e: Entry) =>
+    e.date === entry.date ? Number(e.bonus) >= Number(entry.bonus) : e.date > entry.date;
+  return mine.find(later) ?? mine[0];
+}
+
+// Past its last day with nobody missing on any soda: the winner is final. Until then someone only leads.
+export const finished = (test: TasteTest, today = osloToday()) =>
+  testStatus(test, today) === "ended" && !unscored(test, today).length;
 
 // The scores anyone may see: those of sodas the whole table has scored.
 export const openScores = (test: TasteTest) =>
@@ -549,6 +573,9 @@ export function ranking(
 ): Standing[] {
   return standings({ ...test, entries: visibleEntries(test, manage, today) });
 }
+
+// The three best places of a ranking. A shared place brings everyone on it, so there may be more than three rows.
+export const topThree = (rows: Standing[]) => rows.filter((row) => row.rank <= 3);
 
 // ---- Product photos ----
 
