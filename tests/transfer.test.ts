@@ -320,6 +320,25 @@ test('reveal følger eksporten, og eldre filer uten feltet leses som hidden', ()
   }
 })
 
+test('valgt vinner følger eksporten, og må være en brus i kalenderen', () => {
+  const { backup, testId } = sourceFixture()
+  const tasting = backup.tests.find(({ test }) => test.id === testId)!.test
+  assert.ok(!('winnerId' in tasting))
+  tasting.winnerId = tasting.entries[1].id
+  const db = openStore(':memory:')
+  try {
+    const local = addUser(db, 'destination-owner', 'lokaladmin', 'admin')
+    const bad = structuredClone(backup)
+    bad.tests.find(({ test }) => test.id === testId)!.test.winnerId = 'ukjent'
+    assert.throws(() => importDatabase(db, bad, local), isStatus(400))
+    importDatabase(db, backup, local)
+    const after = exportDatabase(db).tests.find(({ test }) => test.id === testId)!.test
+    assert.equal(after.winnerId, tasting.winnerId)
+  } finally {
+    db.close()
+  }
+})
+
 test('kontoer fra før fornavn og etternavn får navnet delt ved første mellomrom', (t) => {
   const path = join(mkdtempSync(join(tmpdir(), 'julebrus-names-')), 'db.sqlite')
   t.after(() => rmSync(dirname(path), { recursive: true, force: true }))

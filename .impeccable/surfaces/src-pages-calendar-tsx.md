@@ -102,7 +102,8 @@ under the open sheet. "Neste" is the leader's own next soda. A leader who is not
 - Sodas left and no standings yet: no podium. The card and the list as when behind.
 - The test leader also gets "Avslutt kalenderen", secondary and last, with a dialog that says how many sodas are affected and
   that everyone missing will sit them out.
-- `finished` with standings: "Vinneren er kåret", as now. `finished` without any: no winner is named.
+- `finished` with standings: "Vinneren er kåret", as now. Shared first place: "Delt førsteplass", and the leader gets
+  "Velg vinneren", then "Angre valget av vinner". `finished` without any: no winner is named.
 - The podium has three steps. Anyone else sharing the last place is named under it: "Delt 3. plass med Nordlys".
 
 ## Boundaries

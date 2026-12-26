@@ -10,8 +10,9 @@ import type {
 import { osloToday } from "../shared/date.ts";
 import { defaultSodaOptions } from "../shared/options.ts";
 import { avatarUrl, photoUrl, productPhotoUrl } from "../shared/photo.ts";
-import { dateLabel } from "./format.ts";
-import { missing, scoreAverage, standings, unscored, unsealed } from "../shared/ranking.ts";
+import { criteria, dateLabel, points } from "./format.ts";
+import { finished, missing, scoreAverage, standings, unscored, unsealed } from "../shared/ranking.ts";
+import type { Ahead } from "../shared/ranking.ts";
 
 // ---- Routes ----
 
@@ -531,7 +532,7 @@ export function roundTable(
 
 export type Standing = ReturnType<typeof standings>[number];
 
-export { missing, unscored, unsealed };
+export { finished, missing, unscored, unsealed };
 
 // The sodas `me` is missing on, in the order of `unscored`. `me` is the viewer's own participant, also for a
 // test leader who takes part. Empty for a viewer who does not.
@@ -553,10 +554,6 @@ export function nextUnscored(
   return mine.find(later) ?? mine[0];
 }
 
-// Past its last day with nobody missing on any soda: the winner is final. Until then someone only leads.
-export const finished = (test: TasteTest, today = osloToday()) =>
-  testStatus(test, today) === "ended" && !unscored(test, today).length;
-
 // Scored by some, still waiting on others: the soda shows a lock instead of its points.
 export const sealed = (test: TasteTest, entryId: string) =>
   test.scores.some((s) => s.entryId === entryId) && !unsealed(test, entryId);
@@ -570,17 +567,30 @@ export const satOut = (test: TasteTest, entryId: string, participantId: string) 
 export const shows = (test: TasteTest, score: Score, meId?: string) =>
   score.participantId === meId || unsealed(test, score.entryId);
 
-// Shared ranks over the sodas this viewer may see, best first. Unscored sodas are not in the list.
+// Places over the sodas this viewer may see, best first. Unscored sodas are not in the list.
 export function ranking(
   test: TasteTest,
   manage: boolean,
   today = osloToday(),
 ): Standing[] {
-  return standings({ ...test, entries: visibleEntries(test, manage, today) });
+  return standings({ ...test, entries: visibleEntries(test, manage, today) }, today);
 }
 
 // The three best places of a ranking. A shared place brings everyone on it, so there may be more than three rows.
-export const topThree = (rows: Standing[]) => rows.filter((row) => row.rank <= 3);
+export const topThree = <T extends { rank: number }>(rows: T[]) => rows.filter((row) => row.rank <= 3);
+
+// Why a row is ahead of the next place when their points look the same: "Foran på smak". `rows` hold them all.
+export function aheadText(row: Place, rows: Place[]) {
+  if (row.ahead === "pick") return "Valgt som vinner";
+  if (row.ahead !== "average")
+    return criteria.flatMap(([key, label]) =>
+      key === row.ahead ? ["Foran på " + label.toLowerCase()] : [],
+    )[0];
+  const next = Math.min(...rows.flatMap((other) => (other.rank! > row.rank! ? [other.rank!] : [])));
+  const same = rows.some((other) => other.rank === next && points(other.average!) === points(row.average!));
+  return same ? "Foran på desimalene" : undefined;
+}
+type Place = { rank: number | null; average: number | null; ahead?: Ahead };
 
 // ---- Product photos ----
 

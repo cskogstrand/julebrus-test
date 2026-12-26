@@ -21,6 +21,7 @@ import { ApiError, post } from '../api'
 import { count, criteria, longDate, points } from '../format'
 import type { Criterion } from '../format'
 import {
+  aheadText,
   days,
   isVisible,
   links,
@@ -729,7 +730,7 @@ function Soda({
   entry: Entry
   // The first soda on the page carries the h1, the door and the date.
   first: boolean
-  standing?: Standing & { shared: boolean }
+  standing?: Standing & { shared: boolean; why?: string }
   // How many sodas have a place in the standings.
   ranked: number
   // The one soda on the page that shows the way on, and whether that button is the page's red one.
@@ -813,6 +814,7 @@ function Soda({
                     ? 'Alle står over'
                     : 'Venter på ' + names(waiting)}
               </b>
+              {standing?.why && <span className="soda-result-state">{standing.why}</span>}
               <span className="soda-result-state">
                 {!complete
                   ? carrier && me && !next
@@ -1134,7 +1136,11 @@ export default function Day(p: TestPageProps) {
               entry={entry}
               first={i === 0}
               standing={
-                row && { ...row, shared: standings.filter((s) => s.rank === row.rank).length > 1 }
+                row && {
+                  ...row,
+                  shared: standings.filter((s) => s.rank === row.rank).length > 1,
+                  why: aheadText(row, standings),
+                }
               }
               ranked={standings.length}
               carrier={carrier === entry}

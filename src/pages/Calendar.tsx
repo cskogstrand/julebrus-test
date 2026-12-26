@@ -16,6 +16,7 @@ import {
   sealed,
   shows,
   testStatus,
+  aheadText,
   topThree,
 } from '../model'
 import type { Day, TestPageProps } from '../model'
@@ -259,11 +260,12 @@ export default function Calendar(p: TestPageProps) {
     )
     // The top three show on their door. An icon replaces the digit, which read like a door number.
     const place = row?.rank
+    const ahead = row && aheadText(row, standings)
     const PlaceIcon = place === 1 ? Trophy : Medal
     const medal = !!place && place <= 3 && (
-      <span className={`medal medal-${place}`} title={`${place}. plass totalt`}>
+      <span className={`medal medal-${place}`} title={[`${place}. plass totalt`, ahead].filter(Boolean).join(', ')}>
         <PlaceIcon size={12} strokeWidth={2.5} aria-hidden="true" />
-        <span className="sr-only">{place}. plass</span>
+        <span className="sr-only">{[`${place}. plass`, ahead].filter(Boolean).join(', ')}</span>
       </span>
     )
 
@@ -659,12 +661,16 @@ export default function Calendar(p: TestPageProps) {
             <ol className="standing">
               {topThree(standings).map((row) => {
                 const entry = test.entries.find((e) => e.id === row.entryId)!
+                const ahead = aheadText(row, standings)
                 return (
                   <li key={row.entryId}>
                     <RankMedal rank={row.rank} />
                     <Bottle entry={entry} testId={test.id} zoom />
                     <a href={links.day(test.id, entry.date)}>
-                      <SodaTitle soda={entry} stack />
+                      <span>
+                        <SodaTitle soda={entry} stack />
+                        {ahead && <small className="ahead">{ahead}</small>}
+                      </span>
                     </a>
                     <b className="num">{points(row.average)}</b>
                   </li>

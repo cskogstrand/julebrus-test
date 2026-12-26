@@ -355,6 +355,14 @@ summary {
 .num {
   font-variant-numeric: tabular-nums;
 }
+/* Why a soda is ahead of one with the same points. */
+.ahead {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--t-13);
+  font-weight: 500;
+  line-height: 1.3;
+}
 .link {
   font-weight: 700;
   text-decoration: underline;

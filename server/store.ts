@@ -24,7 +24,7 @@ import {
   tidy,
 } from '../shared/products.ts'
 import { jpegPrefix, maxPhotoBytes } from '../shared/photo.ts'
-import { missing, unsealed } from '../shared/ranking.ts'
+import { finished, missing, standings, unsealed } from '../shared/ranking.ts'
 
 export class HttpError extends Error {
   status: number
@@ -856,6 +856,26 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           test,
           `${user.name} avsluttet kalenderen. De som manglet poeng, står over (${added.length} ${added.length === 1 ? 'gang' : 'ganger'}).`,
         )
+        break
+      }
+      // Picks the winner among the sodas sharing first place, or with null undoes it.
+      case 'winner': {
+        if (data.entryId === null) {
+          if (!test.winnerId) return { id }
+          delete test.winnerId
+          record(test, `${user.name} angret valget av vinner.`)
+          break
+        }
+        const tied = standings({ ...test, winnerId: undefined }).filter((row) => row.rank === 1)
+        const winner = tied.find((row) => row.entryId === data.entryId)
+        requireValue(
+          winner && tied.length > 1 && finished(test),
+          409,
+          'Stillingen er endret. Se over den før du velger vinner.',
+        )
+        if (test.winnerId === winner.entryId) return { id }
+        test.winnerId = winner.entryId
+        record(test, `${user.name} valgte ${winner.name} som vinner.`)
         break
       }
       default:

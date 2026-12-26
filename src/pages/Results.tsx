@@ -4,6 +4,7 @@ import type { Entry, Score, TasteTest } from '../../shared/types'
 import { criteria, dateLabel, mean, points } from '../format'
 import type { Criterion } from '../format'
 import {
+  aheadText,
   doorNumber,
   links,
   ranking,
@@ -45,11 +46,14 @@ export function Soda({
   entry,
   door,
   meta,
+  ahead,
 }: {
   test: TasteTest
   entry: Entry
   door?: number
   meta?: boolean
+  // What puts it ahead of a soda with the same points.
+  ahead?: string
 }) {
   return (
     <div className="res-soda">
@@ -63,6 +67,7 @@ export function Soda({
           {entry.bonus && <span className="chip plain">Bonus</span>}
         </span>
         {meta && <SodaMeta entry={entry} />}
+        {ahead && <small className="ahead">{ahead}</small>}
       </span>
     </div>
   )
@@ -109,6 +114,7 @@ interface Row {
   order: number
   scores: Score[]
   rank: number | null
+  ahead?: string
   smell: number | null
   taste: number | null
   texture: number | null
@@ -298,7 +304,8 @@ export default function Results(p: TestPageProps) {
   const { test } = p
   const [sort, setSort] = useState<ResultSort>({ key: 'rank', dir: 'asc' })
 
-  const standing = new Map(ranking(test, p.canManage, p.today).map((s) => [s.entryId, s]))
+  const places = ranking(test, p.canManage, p.today)
+  const standing = new Map(places.map((s) => [s.entryId, s]))
   const rows: Row[] = tasted(test, p.canManage, p.today).map((entry, order) => {
     const scores = scoresFor(test, entry.id)
     const open = unsealed(test, entry.id) ? scores : []
@@ -309,6 +316,7 @@ export default function Results(p: TestPageProps) {
       scores,
       open,
       rank: place?.rank ?? null,
+      ahead: place && aheadText(place, places),
       smell: mean(open, 'smell'),
       taste: mean(open, 'taste'),
       texture: mean(open, 'texture'),
@@ -361,7 +369,12 @@ export default function Results(p: TestPageProps) {
               {sorted(rows, { key: 'rank', dir: 'asc' }).map((row) => (
                 <tr key={row.entry.id}>
                   <th scope="row" className="col-soda">
-                    <Soda test={test} entry={row.entry} door={doorNumber(test, row.entry.date)} />
+                    <Soda
+                      test={test}
+                      entry={row.entry}
+                      door={doorNumber(test, row.entry.date)}
+                      ahead={row.ahead}
+                    />
                   </th>
                   {people.map((person) => {
                     const score = row.scores.find((s) => s.participantId === person.id)
@@ -395,7 +408,7 @@ export default function Results(p: TestPageProps) {
               <SortSelect columns={columns} sort={sort} setSort={setSort} />
               <table className="table res-table res-standings" role="table">
                 <caption className="sr-only">
-                  Stillingen, etter snittet av lukt, smak, konsistens og julescore.
+                  Stillingen, etter snittet av lukt, smak, konsistens og julescore. Ved likt snitt teller smak først.
                 </caption>
                 <thead role="rowgroup">
                   <tr role="row">
@@ -412,7 +425,7 @@ export default function Results(p: TestPageProps) {
                         <DoorTab n={doorNumber(test, row.entry.date)} />
                       </td>
                       <th role="rowheader" scope="row" className="col-soda">
-                        <Soda test={test} entry={row.entry} meta />
+                        <Soda test={test} entry={row.entry} meta ahead={row.ahead} />
                       </th>
                       {criteria.map(([key, label]) => (
                         <Crit key={key} label={label} value={row[key]} />

@@ -102,7 +102,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       'activity',
     ],
     'test',
-    ['reveal', 'photoId', 'skips'],
+    ['reveal', 'photoId', 'skips', 'winnerId'],
   )
   const ownerId = t.ownerId === null ? null : id(t.ownerId)
   checked(
@@ -211,6 +211,9 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       '«står over» for samme deltaker og brus',
     )
 
+  const winnerId = t.winnerId === undefined ? undefined : id(t.winnerId)
+  checked(!winnerId || entryIds.has(winnerId), 'Vinneren er en ukjent brus.')
+
   const activity = array(t.activity, 'logghendelser').map((raw) => {
     const a = object(raw, ['id', 'at', 'text'], 'logghendelse')
     return { id: id(a.id), at: timestamp(a.at), text: string(a.text, 'loggtekst', 1500) }
@@ -231,6 +234,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
     entries,
     scores,
     ...(skips && { skips }),
+    ...(winnerId && { winnerId }),
     activity,
   }
 }

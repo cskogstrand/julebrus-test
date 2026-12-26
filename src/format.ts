@@ -1,6 +1,7 @@
-import type { Score, TasteTest } from '../shared/types.ts'
+import type { TasteTest } from '../shared/types.ts'
 
 export { osloToday } from '../shared/date.ts'
+export { mean } from '../shared/ranking.ts'
 export const dateLabel = (
   date: string,
   options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' },
@@ -20,11 +21,6 @@ export const criteria = [
   ['christmas', 'Julescore'],
 ] as const
 export type Criterion = (typeof criteria)[number][0]
-// Over the scores that have the criterion: older scores have no smell.
-export function mean(scores: Score[], key: Criterion) {
-  const values = scores.flatMap((row) => row[key] ?? [])
-  return values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : null
-}
 // "1.–24. desember", with the year when asked for or when it is not this year.
 export function periodLabel(test: Pick<TasteTest, 'startDate' | 'endDate'>, year = false) {
   const thisYear = String(new Date().getFullYear())

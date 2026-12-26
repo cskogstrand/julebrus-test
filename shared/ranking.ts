@@ -1,10 +1,20 @@
+import { osloToday } from './date.ts'
 import type { Entry, Participant, Score, TasteTest } from './types.ts'
+
+const criteria = ['taste', 'texture', 'christmas', 'smell'] as const
+export type Criterion = (typeof criteria)[number]
 
 // The mean of the criteria the score has: four with smell, three on scores from before it.
 export function scoreAverage(score: Pick<Score, 'taste' | 'texture' | 'christmas' | 'smell'>) {
   const values = [score.taste, score.texture, score.christmas]
   if (score.smell != null) values.push(score.smell)
   return values.reduce((a, b) => a + b, 0) / values.length
+}
+
+// Over the scores that have the criterion: older scores have no smell.
+export function mean(scores: Score[], key: Criterion) {
+  const values = scores.flatMap((score) => score[key] ?? [])
+  return values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : null
 }
 
 type Table = Pick<TasteTest, 'participants' | 'scores' | 'skips'>
@@ -35,25 +45,70 @@ export function unsealed(test: Table, entryId: string) {
   return test.scores.some((s) => s.entryId === entryId) && !missing(test, entryId).length
 }
 
-// Ranks over the unsealed sodas only: a soda gets its place once the whole table has scored it.
-export function standings(test: TasteTest) {
-  const totals = new Map<string, { points: number; count: number }>()
-  for (const score of test.scores) {
-    const total = totals.get(score.entryId) ?? { points: 0, count: 0 }
-    total.points += scoreAverage(score)
-    total.count += 1
-    totals.set(score.entryId, total)
-  }
-  const rows = test.entries.flatMap((entry) => {
-    const total = totals.get(entry.id)
-    if (!total || !unsealed(test, entry.id)) return []
-    // Ignore floating-point noise when equal averages come from a different number of ratings.
-    const average = Number((total.points / total.count).toFixed(10))
-    return [{ entryId: entry.id, name: entry.name, average, count: total.count, rank: 0 }]
+// Past its last day with nobody missing on any soda: the winner is final. Until then someone only leads.
+export const finished = (test: TasteTest, today = osloToday()) =>
+  today > test.endDate && !unscored(test, today).length
+
+type Averages = { average: number } & Record<Criterion, number | null>
+
+// What put a row ahead of the next place: the average, a criterion when the averages are equal, or the
+// test leader's pick. Absent on the last place.
+export type Ahead = 'average' | Criterion | 'pick'
+
+// Equal averages are told apart by the first of these that differs.
+const order = ['average', 'taste', 'christmas', 'texture', 'smell'] as const
+
+// Ignore floating-point noise when equal averages come from a different number of ratings.
+const even = (n: number) => Number(n.toFixed(10))
+
+// Whole groups are split, not pairs compared: a soda without smell would equal both of two that differ.
+function split<T extends Averages>(rows: T[], step = 0): { rows: T[]; ahead?: Ahead }[] {
+  const key = order[step]
+  if (!key || rows.length < 2) return [{ rows }]
+  if (rows.some((row) => row[key] == null)) return split(rows, step + 1)
+  const values = [...new Set(rows.map((row) => even(row[key]!)))].sort((a, b) => b - a)
+  return values.flatMap((value, i) => {
+    const parts = split(rows.filter((row) => even(row[key]!) === value), step + 1)
+    if (i < values.length - 1) parts.at(-1)!.ahead = key
+    return parts
   })
-  rows.sort((a, b) => b.average - a.average || a.name.localeCompare(b.name, 'nb'))
-  rows.forEach((row, i) => {
-    row.rank = i > 0 && row.average === rows[i - 1].average ? rows[i - 1].rank : i + 1
+}
+
+// Best first. Rows that nothing tells apart share a place, in the order they came.
+export function placed<T extends Averages>(rows: T[]): (T & { rank: number; ahead?: Ahead })[] {
+  let rank = 1
+  return split(rows).flatMap((part) => {
+    const place = rank
+    rank += part.rows.length
+    return part.rows.map((row) => ({ ...row, rank: place, ahead: part.ahead }))
   })
-  return rows
+}
+
+// Ranks over the unsealed sodas only: a soda gets its place once the whole table has scored it. In a finished
+// calendar the leader's pick wins a shared first place, as long as the soda is still on it.
+export function standings(test: TasteTest, today = osloToday()) {
+  const rows = placed(
+    test.entries
+      .filter((entry) => unsealed(test, entry.id))
+      .map((entry) => {
+        const scores = test.scores.filter((score) => score.entryId === entry.id)
+        return {
+          entryId: entry.id,
+          name: entry.name,
+          average: even(scores.reduce((sum, s) => sum + scoreAverage(s), 0) / scores.length),
+          count: scores.length,
+          taste: mean(scores, 'taste'),
+          christmas: mean(scores, 'christmas'),
+          texture: mean(scores, 'texture'),
+          smell: mean(scores, 'smell'),
+        }
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'nb')),
+  )
+  const winner = rows.find((row) => row.rank === 1 && row.entryId === test.winnerId)
+  if (!winner || rows[1]?.rank !== 1 || !finished(test, today)) return rows
+  return [
+    { ...winner, ahead: 'pick' as const },
+    ...rows.filter((row) => row !== winner).map((row) => (row.rank === 1 ? { ...row, rank: 2 } : row)),
+  ]
 }

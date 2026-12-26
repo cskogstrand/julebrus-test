@@ -521,10 +521,10 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
       rankings.leaderboard.map((row: { rank: number; average: number }) => [row.rank, row.average]),
       [
         [1, 8],
-        [1, 8],
+        [2, 8],
       ],
     )
-    assert.equal(rankings.winners.length, 2)
+    assert.equal(rankings.winners.length, 1)
     assert.equal((await outsider.send('/tokens/' + tokenId + '/revoke', {})).status, 404)
     await member.ok('/tokens/' + tokenId + '/revoke', {})
     assert.equal((await member.send('/v1/tests', undefined, token)).status, 401)
@@ -1247,6 +1247,59 @@ test('testlederen avslutter kalenderen, og de som mangler poeng, står over', as
     assert.deepEqual(await unscored(), [half])
     await member.ok(path + '/scores', { ...score, entryId: half, participantId: pid })
     assert.equal(standings(await current())[0].count, 2)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('testlederen velger vinner når førsteplassen er delt, og kan angre', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Likt', startDate: day(-3), endDate: day(0) })
+    const path = '/tests/' + id
+    const leader = (await owner.state()).tests[0].participants[0].id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const add = async (name: string, offset: number, value: number): Promise<string> => {
+      const { id: entryId } = await owner.ok(path + '/entries', { name, date: day(offset) })
+      const points = { taste: value, texture: value, christmas: value, smell: value }
+      for (const participantId of [leader, pid])
+        await owner.ok(path + '/scores', { ...points, entryId, participantId })
+      return entryId
+    }
+    const tied = [await add('Fjellbrus', -3, 8), await add('Nordlys', -2, 8)]
+    const last = await add('Tindebrus', -1, 5)
+    const { token } = await owner.ok('/tokens', { name: 'Dashboard' })
+    const winners = async () =>
+      (await owner.ok('/v1' + path + '/leaderboard', undefined, token)).winners.map(
+        (row: { entryId: string }) => row.entryId,
+      )
+    const pick = (entryId: string | null | undefined, who = owner) => who.send(path + '/winner', { entryId })
+
+    // The last day is not over yet.
+    assert.equal((await pick(tied[1])).status, 409)
+    await owner.ok(path, { name: 'Likt', startDate: day(-3), endDate: day(-1) })
+    assert.deepEqual((await winners()).sort(), [...tied].sort())
+    assert.equal((await pick(tied[1], member)).status, 403)
+    assert.equal((await pick(last)).status, 409)
+    assert.equal((await pick(undefined)).status, 409)
+    assert.equal((await pick(tied[1])).status, 200)
+    assert.deepEqual(await winners(), [tied[1]])
+    const { leaderboard } = await owner.ok('/v1' + path, undefined, token)
+    assert.deepEqual(
+      leaderboard.map((row: { rank: number }) => row.rank),
+      [1, 2, 3],
+    )
+    for (const row of leaderboard)
+      assert.deepEqual(Object.keys(row), ['entryId', 'name', 'average', 'count', 'rank'])
+    const log = async () => (await owner.state()).tests[0].activity[0].text
+    assert.equal(await log(), 'Arrangør valgte Nordlys Julebrus som vinner.')
+    assert.equal((await pick(tied[0])).status, 200)
+    assert.deepEqual(await winners(), [tied[0]])
+    assert.equal((await pick(null)).status, 200)
+    assert.equal(await log(), 'Arrangør angret valget av vinner.')
+    assert.equal((await winners()).length, 2)
+    assert.ok(!('winnerId' in (await owner.state()).tests[0]))
   } finally {
     await stop(server)
   }

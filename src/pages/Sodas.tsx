@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { ChevronDown, Search, X } from 'lucide-react'
 import type { TasteTest } from '../../shared/types'
 import { count, criteria, mean, points } from '../format'
-import { average, canManage, doorNumber, links, scoreAverage, testStatus } from '../model'
+import { aheadText, average, canManage, doorNumber, links, scoreAverage, testStatus } from '../model'
 import type { PageProps } from '../model'
 import { Bottle, Button, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
 import { Crit, Missing, SortHeads, SortSelect } from './Results'
@@ -367,6 +367,7 @@ export default function Sodas(p: PageProps) {
                 const expanded = open === row.key
                 const detail = id + '-d-' + rows.indexOf(row)
                 const chosen = selected.includes(row.key)
+                const ahead = aheadText(row, rows)
                 return [
                   <tr
                     role="row"
@@ -401,6 +402,7 @@ export default function Sodas(p: PageProps) {
                                 : count(row.products, 'utgave', 'utgaver')}
                             </span>
                           )}
+                          {ahead && <small className="ahead">{ahead}</small>}
                         </span>
                       </div>
                     </th>

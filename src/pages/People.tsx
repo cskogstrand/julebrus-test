@@ -4,6 +4,7 @@ import { standings } from '../../shared/ranking'
 import type { Entry, Participant, Score, TasteTest } from '../../shared/types'
 import { count, criteria, points } from '../format'
 import {
+  aheadText,
   average,
   canManage,
   doorNumber,
@@ -28,13 +29,21 @@ function statsFor(test: TasteTest, entries: Entry[], person: Participant, meId?:
     )
     return score && shows(test, score, meId) ? [{ entry, score }] : []
   })
+  // The person's own places: the standings of a table with only them, over the scores the viewer may see, and
+  // without the winner picked for the whole table.
+  const places = standings({
+    ...test,
+    entries,
+    participants: [person],
+    scores: given.map((row) => row.score),
+    skips: [],
+    winnerId: undefined,
+  })
   // Of equally good sodas the earliest stays the favourite.
-  const favourite = given.reduce<(typeof given)[number] | undefined>(
-    (best, row) => (best && scoreAverage(best.score) >= scoreAverage(row.score) ? best : row),
-    undefined,
-  )
+  const favourite = given.find((row) => places.find((s) => s.entryId === row.entry.id)?.rank === 1)
   return {
     given,
+    places,
     average: average(given.map((row) => row.score)),
     favourite,
     total: entries.length,
@@ -202,23 +211,15 @@ function Sheet({
   const given = new Set(test.scores.filter((s) => s.participantId === person.id).map((s) => s.entryId))
   const mayScore = p.canManage || p.me?.id === person.id
   const notes = stats.given.some(({ score }) => score.positive || score.negative)
-  // The person's own places: the standings of a table with only them, over the scores the viewer may see.
-  const places = new Map(
-    standings({
-      ...test,
-      entries,
-      participants: [person],
-      scores: stats.given.map((row) => row.score),
-      skips: [],
-    }).map((row) => [row.entryId, row.rank]),
-  )
   const rows = entries.map((entry, order) => {
     const score = stats.given.find((row) => row.entry === entry)?.score
+    const place = stats.places.find((row) => row.entryId === entry.id)
     return {
       entry,
       order,
       score,
-      rank: places.get(entry.id) ?? null,
+      rank: place?.rank ?? null,
+      ahead: place && aheadText(place, stats.places),
       smell: score?.smell ?? null,
       taste: score?.taste ?? null,
       texture: score?.texture ?? null,
@@ -257,7 +258,7 @@ function Sheet({
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {sorted(rows, sort).map(({ entry, score, rank }) => {
+              {sorted(rows, sort).map(({ entry, score, rank, ahead }) => {
                 return (
                   <tr role="row" key={entry.id} className={score ? undefined : 'ppl-empty'}>
                     <td role="cell" className="col-rank">
@@ -267,7 +268,7 @@ function Sheet({
                       <DoorTab n={doorNumber(test, entry.date)} />
                     </td>
                     <th role="rowheader" scope="row" className="col-soda">
-                      <Soda test={test} entry={entry} />
+                      <Soda test={test} entry={entry} ahead={ahead} />
                     </th>
                     {criteria.map(([key, label]) => (
                       <Crit key={key} label={label} value={score?.[key]} />

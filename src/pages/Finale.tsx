@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { post } from '../api'
 import { count } from '../format'
-import { links, splitName, topThree } from '../model'
+import { aheadText, links, splitName, topThree } from '../model'
 import type { Standing, TestPageProps } from '../model'
 import { Bottle, Button, Dialog, ErrorNote, RankMedal, ScoreBadge, SodaTitle, cls, useRequest } from '../ui'
 import { LeftList, NextButton } from './CatchUp'
@@ -22,14 +22,15 @@ export function Finale({
   const { test } = p
   const entryOf = (row: Standing) => test.entries.find((e) => e.id === row.entryId)!
   const top = topThree(standings)
+  const first = top.filter((row) => row.rank === 1)
   // Places are shared, so anyone past the third step stands on the same place as the last one there.
   const shared = top.slice(3)
-  const leaders = new Set(top.filter((row) => row.rank === 1).map((row) => splitName(entryOf(row))[0]))
+  const leaders = new Set(first.map((row) => splitName(entryOf(row))[0]))
   const next = nextFor(p)
   return (
     <section className="card finale" aria-labelledby="finale-title">
       <h2 id="finale-title" tabIndex={-1}>
-        {left.length ? listed.format(leaders) + ' leder' : 'Vinneren er kåret'}
+        {left.length ? listed.format(leaders) + ' leder' : first.length > 1 ? 'Delt førsteplass' : 'Vinneren er kåret'}
       </h2>
       {left.length > 0 && (
         <p>
@@ -40,6 +41,7 @@ export function Finale({
       <ol className="podium">
         {top.slice(0, 3).map((row, place) => {
           const entry = entryOf(row)
+          const ahead = aheadText(row, standings)
           return (
             <li key={row.entryId} className={'podium-' + (place + 1)}>
               <span
@@ -54,6 +56,7 @@ export function Finale({
                 <SodaTitle soda={entry} stack />
               </a>
               <ScoreBadge value={row.average} color={entry.color} small={place > 0} />
+              {ahead && <small className="ahead">{ahead}</small>}
             </li>
           )
         })}
@@ -71,6 +74,7 @@ export function Finale({
           ))}
         </p>
       )}
+      {!left.length && p.canManage && <PickWinner p={p} first={first} />}
       {left.length ? (
         <div className="finale-left">
           {next && <NextButton v={p} entry={next} />}
@@ -87,6 +91,59 @@ export function Finale({
       </a>
       {left.length > 0 && p.canManage && <FinishCalendar p={p} left={left.length} />}
     </section>
+  )
+}
+
+// Nothing in the points tells the sodas on first place apart: the leader decides, and can undo it.
+function PickWinner({ p, first }: { p: TestPageProps; first: Standing[] }) {
+  const { test } = p
+  const [asking, setAsking] = useState(false)
+  const { busy, error, run } = useRequest()
+  const save = (entryId: string | null, message: string) =>
+    void run(async () => {
+      await post('tests/' + encodeURIComponent(test.id) + '/winner', { entryId })
+      await p.reload()
+      setAsking(false)
+      p.notify(message)
+      // The button that was pressed is gone.
+      document.getElementById('finale-title')?.focus({ preventScroll: true })
+    })
+  if (first[0].ahead === 'pick')
+    return (
+      <>
+        <ErrorNote>{error}</ErrorNote>
+        <Button
+          variant="quiet"
+          busy={busy && 'Angrer …'}
+          onClick={() => save(null, 'Valget er angret. Førsteplassen er delt igjen.')}
+        >
+          Angre valget av vinner
+        </Button>
+      </>
+    )
+  if (first.length < 2) return null
+  return (
+    <>
+      <Button onClick={() => setAsking(true)}>Velg vinneren</Button>
+      {asking && (
+        <Dialog title="Hvem vinner?" onClose={() => setAsking(false)}>
+          <div className="stack">
+            <p>Poengene skiller ikke disse brusene. Du kan angre valget etterpå.</p>
+            {first.map((row) => (
+              <Button
+                key={row.entryId}
+                variant="secondary"
+                disabled={busy}
+                onClick={() => save(row.entryId, row.name + ' er kåret til vinner.')}
+              >
+                {row.name}
+              </Button>
+            ))}
+            <ErrorNote>{error}</ErrorNote>
+          </div>
+        </Dialog>
+      )}
+    </>
   )
 }
 

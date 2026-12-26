@@ -271,7 +271,14 @@ function integration(
   }
   const calendar = test.entries.map(({ photoId, ...entry }) => entry)
   if (match[2] === 'calendar') return { calendar }
-  const leaderboard = standings(test)
+  // The documented fields only: what decides a tie stays inside the app.
+  const leaderboard = standings(test, today).map(({ entryId, name, average, count, rank }) => ({
+    entryId,
+    name,
+    average,
+    count,
+    rank,
+  }))
   const winners = leaderboard.filter((row) => row.rank === 1)
   if (match[2] === 'leaderboard') return { leaderboard, winners }
   if (match[2] === 'today') {
@@ -608,7 +615,7 @@ export function createApp(options: ServerOptions) {
           json(response, correctSoda(db, user, corrected[1], body))
           return
         }
-        const match = /^\/api\/tests\/([^/]+)(?:\/(entries|participants|scores|calendar|finish))?$/.exec(
+        const match = /^\/api\/tests\/([^/]+)(?:\/(entries|participants|scores|calendar|finish|winner))?$/.exec(
           path,
         )
         requireValue(match, 404, 'Ukjent API-endepunkt.')

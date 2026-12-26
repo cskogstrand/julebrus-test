@@ -60,7 +60,9 @@ function CalendarCard({
     : { ...statusChip[status], label: statusLabel[status] }
   const mine = myUnscored(test, viewerParticipant(test, p.state.user), p.today).length
   const { opened, total } = progress(test, p.today)
-  const top = ranking(test, canManage(test, p.state.user), p.today)[0]
+  const places = ranking(test, canManage(test, p.state.user), p.today)
+  const top = places[0]
+  const shared = places.filter((row) => row.rank === 1).length
   const lead = top && test.entries.find((entry) => entry.id === top.entryId)
   return (
     <li className="card calendar-card">
@@ -93,7 +95,11 @@ function CalendarCard({
           <>
             <p className="lead-label">
               <RankMedal rank={1} />
-              {finished(test, p.today) ? 'Vinner' : 'Leder nå'}
+              {shared > 1
+                ? `${finished(test, p.today) ? 'Delt førsteplass' : 'Delt ledelse'} · ${shared} bruser`
+                : finished(test, p.today)
+                  ? 'Vinner'
+                  : 'Leder nå'}
             </p>
             <Bottle entry={lead} testId={test.id} />
             <NamePlate name={lead} />

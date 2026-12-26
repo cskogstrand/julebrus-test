@@ -1,6 +1,8 @@
 import type { Entry, Score, TasteTest } from '../../shared/types.ts'
 import { sameText } from '../../shared/products.ts'
 import { mean } from '../format.ts'
+import { placed } from '../../shared/ranking.ts'
+import type { Ahead } from '../../shared/ranking.ts'
 import { scoreAverage, splitName, unsealed, visibleEntries } from '../model.ts'
 
 export type Level = 'produkt' | 'navn' | 'merke'
@@ -42,6 +44,7 @@ export interface SodaRow {
   average: number | null
   mine: number | null
   rank: number | null
+  ahead?: Ahead
 }
 
 const fold = (text: string) => text.replace(/\s+/g, ' ').trim().toLocaleLowerCase('nb')
@@ -121,18 +124,19 @@ export function group(list: Tasting[], level: Level): SodaRow[] {
   return ranked(rows)
 }
 
-// Shared ranks by points, as in the calendar standings. Floating-point noise does not split a tie.
+// The same rule as the calendar standings, over every rating behind the row.
 export function ranked(rows: SodaRow[]) {
-  const order = [...rows]
-    .filter((row) => row.average != null)
-    .sort((a, b) => b.average! - a.average! || label(a).localeCompare(label(b), 'nb'))
-  const result = new Map<SodaRow, number>()
-  order.forEach((row, i) => {
-    const prev = order[i - 1]
-    const same = prev && Number(prev.average!.toFixed(10)) === Number(row.average!.toFixed(10))
-    result.set(row, same ? result.get(prev)! : i + 1)
-  })
-  return rows.map((row) => ({ ...row, rank: result.get(row) ?? null }))
+  const order = placed(
+    rows
+      .flatMap((row) => (row.average == null ? [] : [{ ...row, average: row.average }]))
+      .sort((a, b) => label(a).localeCompare(label(b), 'nb')),
+  )
+  const places = new Map(order.map((row) => [row.key, row]))
+  return rows.map((row) => ({
+    ...row,
+    rank: places.get(row.key)?.rank ?? null,
+    ahead: places.get(row.key)?.ahead,
+  }))
 }
 
 export const label = (row: Pick<SodaRow, 'brand' | 'name'>) =>

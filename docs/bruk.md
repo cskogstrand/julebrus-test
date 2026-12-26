@@ -85,16 +85,16 @@ Ligger dere etter, viser **Luker** hvor mange bruser som er igjen, hvor mange av
 
 ## Resultater
 
-Snittet er gjennomsnittet av de fire poengene, og alle deltakere teller likt. Null teller som poeng. En brus får plass i stillingen når alle rundt bordet er ferdige med den, og de som står over, regnes som ferdige. Likt snitt gir delt plass. Lukt kom til i 2026. Eldre poeng uten lukt er snittet av de tre andre, og testlederen kan legge til lukt med **Endre poeng**.
+Snittet er gjennomsnittet av de fire poengene, og alle deltakere teller likt. Null teller som poeng. En brus får plass i stillingen når alle rundt bordet er ferdige med den, og de som står over, regnes som ferdige. Likt snitt avgjøres av hvem som har høyest snitt for smak, så julescore, så konsistens og til slutt lukt. Er brusene like på alt, deler de plassen. Har en av dem ingen poeng for lukt, teller ikke lukt. Under navnet står det hva som skilte dem, for eksempel **Foran på smak**. **Foran på desimalene** betyr at snittene bare ser like ut fordi de er avrundet. Lukt kom til i 2026. Eldre poeng uten lukt er snittet av de tre andre, og testlederen kan legge til lukt med **Endre poeng**.
 
 - **Stilling** viser bruser med plass. **Mangler poeng** under viser resten, og hvem dere venter på.
 - **Per deltaker** viser hva hver deltaker ga hver brus. Trykk på et navn for å se poengene til én deltaker.
 
-Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Fram til da står det hvem som leder. Blir noen bruser aldri smakt, kan testlederen velge **Avslutt kalenderen**. Da står alle som mangler, over brusene, og vinneren vises øverst på **Luker**. Under **Kalendere** er en kalender merket **Mangler poeng** når siste dag er passert og noen fortsatt mangler, og **Avsluttet** først når alle er ferdige.
+Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Fram til da står det hvem som leder. Er førsteplassen delt når alle er ferdige, kan testlederen eller en administrator trykke **Velg vinneren** øverst på **Luker**, og **Angre valget av vinner** etterpå. Valget gjelder så lenge brusen fortsatt deler førsteplassen. Det påvirker ikke en deltakers egne plasser eller **Alle bruser**. Blir noen bruser aldri smakt, kan testlederen velge **Avslutt kalenderen**. Da står alle som mangler, over brusene, og vinneren vises øverst på **Luker**. Under **Kalendere** er en kalender merket **Mangler poeng** når siste dag er passert og noen fortsatt mangler, og **Avsluttet** først når alle er ferdige.
 
 ## Alle bruser
 
-**Alle bruser** samler brusene fra alle kalenderne du er med i. En brus kommer hit når alle rundt bordet er ferdige med den. Vis **Bruser** eller **Merker**, søk, velg kalendere og sorter. Plassen er den samme når du søker. **Du** er ditt eget snitt. Trykk på en rad for å se hver kalender, med lenke til luken.
+**Alle bruser** samler brusene fra alle kalenderne du er med i. En brus kommer hit når alle rundt bordet er ferdige med den. Vis **Bruser** eller **Merker**, søk, velg kalendere og sorter. Plassen er den samme når du søker, og likt snitt avgjøres på samme måte som i en kalender. **Du** er ditt eget snitt. Trykk på en rad for å se hver kalender, med lenke til luken.
 
 Huk av under **Sammenlign** på to til seks rader for å se snittene deres side om side, kalender for kalender. Søk, valg og sortering ligger i adressen, så en delt lenke viser det samme. Eldre lenker med filter på merke, farge, sukker eller emballasje virker fortsatt.
 

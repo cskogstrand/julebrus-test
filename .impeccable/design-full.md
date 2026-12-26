@@ -532,9 +532,13 @@ Resultater har bare bruser med plass i tabellen. Resten står i kortet «Mangler
 På Alle bruser kan opptil seks rader velges. En lilla linje nederst viser antallet. Sammenligningen er en tabell med én kolonne per brus og én rad per kalender, uten diagram.
 
 ### Stillingen og finalen
+To bruser med samme viste snitt og ulik plass har alltid en grunn under navnet: «Foran på smak», «Foran på desimalene» eller «Valgt som vinner», i `ink-2`, 0.8125rem (`.ahead`).
+
 En brus får plass når alle rundt bordet er ferdige med den. Til da er snittet skjult, så det finnes ingen foreløpig plass.
 
 Når siste luke er åpnet, viser Luker finalen: et kort med podium. Mangler noen bruser poeng, er tittelen «Tindebrus leder», med hvor mange som mangler, «Neste» og listen over dem. Testlederen får også «Avslutt kalenderen», stille og sist. Først når ingen mangler, er tittelen «Vinneren er kåret», med «N bruser smakt · N deltakere» i `ink-2` under podiet.
+
+Er førsteplassen delt når alle er ferdige, er tittelen «Delt førsteplass». Testlederen får «Velg vinneren» som rød knapp under podiet, med en dialog der hver brus er en knapp. Etterpå står «Angre valget av vinner» der som stille knapp.
 
 Podiet står i rekkefølgen andre, første, tredje. Cellene har 18 px radius og fylles etter plassen: `butter` for første, `silver-soft` for andre, `bronze-soft` for tredje. Delt plass deler farge, og flere på siste trinn nevnes i en linje under. Vinnerens celle er 160 px høy (200 px fra 760 px) med figuren i 112 px (136 px), de andre 112 px (140 px) med figuren i 64 px (88 px). Vinnerens celle gjør sprettet.
 

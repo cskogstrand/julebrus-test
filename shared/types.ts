@@ -102,6 +102,8 @@ export interface TasteTest {
   scores: Score[]
   // Absent in tests saved before skips existed.
   skips?: Skip[]
+  // The soda picked as winner among those sharing first place. Counts only while it is one of them.
+  winnerId?: string
   activity: Activity[]
 }
 
