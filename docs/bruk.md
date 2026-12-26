@@ -38,7 +38,7 @@ Trykk på en brus for å endre den. Blyanten på dagens brus og i luken åpner d
 
 En brus som har fått poeng, kan ikke flyttes eller fjernes. Bytter du den til en annen, følger poengene med, og appen spør først. Står samme brus i to luker, er begge merket.
 
-Hver brus har merke, navn, farge, sukker og emballasje. Er alle fem like, uansett store og små bokstaver, er det samme brus i alle kalendere. En annen farge eller emballasje er en egen brus. Blir en brus lik en som finnes fra før, spør appen om de skal slås sammen. Mangler en brus farge, sukker eller emballasje, kan en administrator fylle det ut i luken.
+Hver brus har merke, navn, farge, sukker og emballasje. Er alle fem like, uansett store og små bokstaver, er det samme brus i alle kalendere. En annen farge eller emballasje er en egen brus. Blir en brus lik en som finnes fra før, spør appen om de skal slås sammen. Får den bare samme merke og navn, spør appen om det er samme brus, og viser hvilke verdier som blir stående. Velg **Behold begge** hvis det er to utgaver. Mangler en brus farge, sukker eller emballasje, kan en administrator fylle det ut i luken.
 
 En luke uten eget bilde viser det nyeste bildet av brusen. Trykk på bildet for å bla i alle.
 
@@ -48,7 +48,9 @@ En luke uten eget bilde viser det nyeste bildet av brusen. Trykk på bildet for 
 
 - Har personen konto, trykker du på navnet.
 - Ellers skriver du navnet og velger **Legg til**. Personen blir gjest, og testlederen gir poeng for gjesten.
-- En administrator kan samtidig lage en konto. Appen foreslår brukernavn og passord og viser innloggingen med **Kopier innloggingen**. Passordet vises bare den gangen.
+- En administrator kan samtidig lage en konto. Appen foreslår brukernavn og passord og viser adressen, brukernavnet og passordet med **Kopier innloggingen**. Passordet vises bare den gangen.
+
+Heter kontoen det samme som en gjest i kalenderen, spør appen om det er samme person. Svarer du ja, kobles gjesten til kontoen.
 
 En gjest kan få nytt navn eller kobles til en konto senere. Poengene følger med. En deltaker som ikke har gitt poeng, kan fjernes. En ny deltaker står over brusene de andre er ferdige med, så resultatene ikke endres. **Angre** i luken lar deltakeren gi poeng likevel.
 
@@ -56,7 +58,7 @@ En gjest kan få nytt navn eller kobles til en konto senere. Poengene følger me
 
 Her endrer testlederen navn, datoer og bilde av kalenderen. **Vis som deltaker** viser lukene slik deltakerne ser dem. **Aktivitet** viser hvem som har gjort hva. Bare testlederen og administratorer ser den.
 
-**La deltakerne tjuvtitte** bestemmer om deltakerne kan åpne en luke før dagen kommer. Valget heter `reveal` i API-et:
+**La deltakerne tjuvtitte** bestemmer om deltakerne kan åpne en luke før dagen kommer. Valget lagres med en gang og heter `reveal` i API-et:
 
 - `hidden` er standard, når det ikke er krysset av. Deltakerne ser at luken finnes, men ikke hva den inneholder.
 - `peek` er valgt når det er krysset av. Lukene er lukket til deltakeren selv velger å tjuvtitte.
@@ -92,7 +94,7 @@ Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Fram ti
 
 ## Alle bruser
 
-**Alle bruser** samler brusene fra alle kalenderne du er med i. En brus kommer hit når alle rundt bordet er ferdige med den. Vis **Bruser** eller **Merker**, søk, velg kalendere og sorter. **Du** er ditt eget snitt. Trykk på en rad for å se hver kalender, med lenke til luken.
+**Alle bruser** samler brusene fra alle kalenderne du er med i. En brus kommer hit når alle rundt bordet er ferdige med den. Vis **Bruser** eller **Merker**, søk, velg kalendere og sorter. Plassen er den samme når du søker. **Du** er ditt eget snitt. Trykk på en rad for å se hver kalender, med lenke til luken.
 
 Huk av under **Sammenlign** på to til seks rader for å se snittene deres side om side, kalender for kalender. Søk, valg og sortering ligger i adressen, så en delt lenke viser det samme. Eldre lenker med filter på merke, farge, sukker eller emballasje virker fortsatt.
 
@@ -110,7 +112,7 @@ Lag kontoer, og endre navn, brukernavn, rolle, bilde og passord. Et nytt passord
 
 Her er alle brusene, med hvor mange luker hver av dem er i.
 
-- **Endre** retter brusen i alle kalendere og viser alle bildene av den. Blir den lik en annen brus, spør appen om de skal slås sammen.
+- **Endre** retter brusen i alle kalendere og viser alle bildene av den. Blir den lik en annen brus, spør appen om de skal slås sammen. Finnes det flere bruser med samme merke og navn, kan du slå dem sammen her. Den du slår sammen med, beholder verdiene sine, og det som er ukjent, fylles ut fra den andre.
 - **Endre navn på et merke** endrer merket på alle brusene på én gang. Bruk det når samme merke er skrevet på flere måter.
 - **Slett** finnes bare for bruser som ikke er i noen luke.
 - **Farger, sukker og emballasje** er listene testlederen velger fra. Gir du en farge et nytt navn, følger brusene med. Det samme gjelder sukker og emballasje. Fjerner du et valg, beholder brusene det til noen endrer dem.

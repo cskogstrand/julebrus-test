@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Entry, TasteTest } from '../shared/types.ts'
+import { editable, shownSugar, storedSugar, toSave } from '../src/pages/register.ts'
 import { defaultSodaOptions } from '../shared/options.ts'
-import { parseList, randomPassword, rearranged, suggestUsername } from '../src/pages/setup-data.ts'
+import {
+  filled,
+  guestsNamed,
+  namesakes,
+  parseList,
+  randomPassword,
+  rearranged,
+  suggestUsername,
+} from '../src/pages/setup-data.ts'
 
 const soda = (id: string, brand: string, date: string, bonus = false): Entry => ({
   id,
@@ -114,4 +123,40 @@ test('a new login has a free username and a password the server takes', () => {
   assert.equal(suggestUsername('  ', []), '')
   assert.match(randomPassword(), /^[a-z2-9]{4}(-[a-z2-9]{4}){2}$/)
   assert.notEqual(randomPassword(), randomPassword())
+})
+
+test('an account with a guest\'s name is matched with the guest, never with another account', () => {
+  const people = [
+    { id: 'g', name: 'Tante Mia', userId: null },
+    { id: 'k', name: 'Kari', userId: null },
+    { id: 'o', name: 'Ola', userId: 'u2' },
+  ]
+  const ids = (name: string, firstName?: string) =>
+    guestsNamed(people, { name, firstName }).map((person) => person.id)
+  assert.deepEqual(ids('tante  mia', 'Tante'), ['g'])
+  assert.deepEqual(ids('Kari Nordmann', 'Kari'), ['k'])
+  assert.deepEqual(ids('Ola'), [])
+  assert.deepEqual(ids('Mia'), [])
+})
+
+test('sodas with the same brand and name are found, the closest first, and keep their values when merged', () => {
+  const mine = { ...values('Fjellbrus'), container: '' }
+  const list = [
+    { id: 'far', ...values('Fjellbrus'), color: 'Brun', sugar: 'Nei' },
+    { id: 'near', ...values('fjellbrus'), color: '' },
+    { id: 'same', ...mine },
+    { id: 'other', ...values('Solvik') },
+  ]
+  assert.deepEqual(namesakes(list, mine).map(({ id }) => id), ['near', 'far'])
+  assert.deepEqual(namesakes(list, mine, 'near').map(({ id }) => id), ['far'])
+  assert.deepEqual(filled(list[0], mine), { ...values('Fjellbrus'), color: 'Brun', sugar: 'Nei' })
+  assert.deepEqual(filled(list[1], mine), { ...values('fjellbrus') })
+})
+
+test('the default sugar values are shown in words and saved as they were', () => {
+  const draft = editable(defaultSodaOptions)
+  const shown = draft.sugars.map(shownSugar)
+  assert.deepEqual(shown.map(({ name }) => name), ['Med sukker', 'Sukkerfri'])
+  assert.deepEqual(toSave({ ...draft, sugars: shown.map(storedSugar) }), toSave(draft))
+  assert.equal(storedSugar({ ...shown[0], name: 'Lite sukker' }).name, 'Lite sukker')
 })

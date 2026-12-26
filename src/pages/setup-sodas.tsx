@@ -442,7 +442,7 @@ export function Sodas({ p }: { p: TestPageProps }) {
         <NewSoda
           start={adding}
           options={p.state.options}
-          brands={brandsOf(p.state.products)}
+          products={p.state.products}
           addColor={p.state.user?.role === 'admin' ? colorAdder(p) : undefined}
           busy={busy}
           error={error}

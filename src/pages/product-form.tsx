@@ -23,7 +23,7 @@ import {
   SugarIcon,
   useRequest,
 } from '../ui'
-import { rearranged, savedFields, valuesOf } from './setup-data'
+import { filled, namesakes, rearranged, savedFields, valuesOf } from './setup-data'
 import type { ProductValues } from './setup-data'
 import { PhotoCell, Webcam, webcam } from './setup-photo'
 import './product-form.css'
@@ -298,7 +298,7 @@ export function ProductFields({
 export function NewSoda({
   start,
   options,
-  brands,
+  products,
   addColor,
   busy,
   error,
@@ -308,7 +308,7 @@ export function NewSoda({
   // What was searched for, split into brand and name.
   start?: Pick<ProductValues, 'brand' | 'name'>
   options: SodaOptions
-  brands: string[]
+  products: Product[]
   addColor?: (color: Color) => Promise<void>
   busy?: boolean
   error?: string
@@ -327,19 +327,34 @@ export function NewSoda({
   // A JPEG to save with the soda, or null when the picked one was removed again.
   const [photo, setPhoto] = useState<string | null>()
   const unsaved = (touched || !!photo) && 'Brusen er ikke lagt til.'
+  const [asking, setAsking] = useState<Question>()
+  const typed = { ...draft, brand: tidy(draft.brand), name: tidy(draft.name) }
+  const add = (values: ProductValues) => {
+    setAsking(undefined)
+    onAdd(values, photo ?? undefined)
+  }
   return (
     <Dialog title="Ny brus" onClose={onClose} unsaved={unsaved}>
       <form
         className="stack"
         onSubmit={(event) => {
           event.preventDefault()
-          onAdd({ ...draft, brand: tidy(draft.brand), name: tidy(draft.name) }, photo ?? undefined)
+          const known = namesakes(products, typed)[0]
+          const exact = products.some((other) => productKey(other) === productKey(typed))
+          if (!known || exact) return add(typed)
+          setAsking({
+            title: 'Er det samme brus?',
+            text: `${productLabel(known)} finnes fra før: ${variantText(known)}. Du har fylt ut: ${variantText(typed)}. Bruker du den som finnes, gjelder verdiene den har fra før.`,
+            yes: 'Bruk den som finnes',
+            act: () => add(known),
+            no: { label: 'Behold begge', act: () => add(typed) },
+          })
         }}
       >
         <ProductFields
           value={draft}
           options={options}
-          brands={brands}
+          brands={brandsOf(products)}
           autoFocus
           addColor={addColor}
           onChange={(patch) => {
@@ -363,6 +378,7 @@ export function NewSoda({
           </Button>
         </div>
       </form>
+      {asking && <Ask question={asking} onClose={() => setAsking(undefined)} />}
     </Dialog>
   )
 }
@@ -516,18 +532,19 @@ interface Question {
   title: string
   text: string
   yes: string
-  // What a yes does, when it is not to save.
-  act?: () => void
+  act: () => void
+  // The other answer, when it is more than to cancel. The cross still cancels.
+  no?: { label: string; act: () => void }
 }
-function Ask({ question, onYes, onClose }: { question: Question; onYes: () => void; onClose: () => void }) {
+function Ask({ question, onClose }: { question: Question; onClose: () => void }) {
   return (
     <Dialog title={question.title} onClose={onClose}>
       <p>{question.text}</p>
       <div className="row end">
-        <Button variant="secondary" data-autofocus onClick={onClose}>
-          Avbryt
+        <Button variant="secondary" data-autofocus onClick={question.no?.act ?? onClose}>
+          {question.no?.label ?? 'Avbryt'}
         </Button>
-        <Button onClick={onYes}>{question.yes}</Button>
+        <Button onClick={question.act}>{question.yes}</Button>
       </div>
     </Dialog>
   )
@@ -535,16 +552,59 @@ function Ask({ question, onYes, onClose }: { question: Question; onYes: () => vo
 
 const list = (items: string[]) => new Intl.ListFormat('nb').format(items)
 
-// The question when corrected values equal another soda: the two become one.
-function mergeQuestion(p: PageProps, values: ProductValues, productId?: string): Question | undefined {
+// "Lilla, med sukker, glassflaske", with what is not filled in named too.
+const variantText = ({ color, sugar, container }: ProductValues) =>
+  [
+    color || 'ukjent farge',
+    sugar ? (isSugarFree(sugar) ? 'sukkerfri' : 'med sukker') : 'ukjent sukker',
+    container || 'ukjent emballasje',
+  ]
+    .join(', ')
+    .toLocaleLowerCase('nb')
+
+// Only an administrator can fill in what the kept soda lacks: it is changed in every calendar.
+const standing = (p: PageProps, kept: Product, values: ProductValues) =>
+  p.state.user?.role === 'admin' ? filled(kept, values) : valuesOfProduct(kept)
+const valuesOfProduct = (kept: Product) => filled(kept, kept)
+
+// Before a merge: gives the kept soda the values that will stand, so the other one equals it when saved.
+async function fillIn(p: PageProps, kept: Product, values: ProductValues) {
+  if (productKey(kept) !== productKey(values))
+    await post('admin/products/' + encodeURIComponent(kept.id), values)
+}
+
+const mergeInto = (p: PageProps, kept: Product, values: ProductValues) =>
+  `Slår du sammen, blir ${productLabel(kept)} stående som ${variantText(standing(p, kept, values))}. Poeng og bilder følger med. Det kan ikke angres.`
+
+// The question when corrected values equal another soda, or give it another soda's brand and name.
+// `save` gets the soda to merge into, or nothing to save the values as they are.
+function mergeQuestion(
+  p: PageProps,
+  before: ProductValues,
+  values: ProductValues,
+  productId: string | undefined,
+  save: (into?: Product) => void,
+): Question | undefined {
   const twin = p.state.products.find(
     (other) => other.id !== productId && productKey(other) === productKey(values),
   )
-  return (
-    twin && {
+  if (twin)
+    return {
       title: 'Slå sammen brusene?',
       text: `${productLabel(twin)} finnes fra før med samme farge, sukker og emballasje. De to blir én brus. Poeng og bilder følger med. Det kan ikke angres.`,
       yes: 'Slå sammen',
+      act: () => save(),
+    }
+  // Two that already had the same name are meant to be two, so they are not asked about again.
+  if (sameText(before.brand, values.brand) && sameText(before.name, values.name)) return
+  const known = namesakes(p.state.products, values, productId)[0]
+  return (
+    known && {
+      title: 'Er det samme brus?',
+      text: `${productLabel(known)} finnes fra før: ${variantText(known)}. Denne er: ${variantText(values)}. ${mergeInto(p, known, values)}`,
+      yes: 'Slå sammen',
+      act: () => save(known),
+      no: { label: 'Behold begge', act: () => save() },
     }
   )
 }
@@ -664,15 +724,19 @@ export function EditProduct({
   const unsaved = Object.keys(draft).length > 0
   const used = p.tests.filter((test) => test.entries.some((entry) => entry.productId === product.id))
 
-  function save() {
+  const alike = namesakes(p.state.products, product, product.id)
+
+  function save(into?: Product) {
     setAsking(undefined)
     void run(async () => {
+      const next = into ? standing(p, into, values) : values
+      if (into) await fillIn(p, into, next)
       const { merged, label }: { merged: boolean; label: string } = await post(
         'admin/products/' + encodeURIComponent(product.id),
-        values,
+        next,
       )
       await p.reload()
-      p.notify(merged ? `Slått sammen med ${label}.` : `${label} er lagret.`)
+      p.notify(merged || into ? `Slått sammen med ${label}.` : `${label} er lagret.`)
       onClose()
     })
   }
@@ -687,7 +751,7 @@ export function EditProduct({
         className="stack"
         onSubmit={(event: FormEvent) => {
           event.preventDefault()
-          const question = mergeQuestion(p, values, product.id)
+          const question = mergeQuestion(p, product, values, product.id, save)
           if (question) setAsking(question)
           else save()
         }}
@@ -702,6 +766,34 @@ export function EditProduct({
           addColor={colorAdder(p)}
           onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
         />
+        <div className="stack tight">
+          <p className="muted small">
+            Står brusen to ganger? Gi den samme merke og navn som den andre, så kan du slå dem sammen.
+          </p>
+          {alike.map((other) => (
+            <div className="row" key={other.id}>
+              <span className="small">
+                Finnes også: {variantText(other)}
+              </span>
+              <Button
+                variant="secondary"
+                compact
+                disabled={busy || unsaved}
+                aria-label={`Slå sammen med ${productLabel(other)}, ${variantText(other)}`}
+                onClick={() =>
+                  setAsking({
+                    title: 'Slå sammen brusene?',
+                    text: mergeInto(p, other, values),
+                    yes: 'Slå sammen',
+                    act: () => save(other),
+                  })
+                }
+              >
+                Slå sammen
+              </Button>
+            </div>
+          ))}
+        </div>
         <ProductPhotos p={p} product={product} />
         <ErrorNote>{error}</ErrorNote>
         <div className="row end dialog-actions">
@@ -713,7 +805,7 @@ export function EditProduct({
           </Button>
         </div>
       </form>
-      {asking && <Ask question={asking} onYes={save} onClose={() => setAsking(undefined)} />}
+      {asking && <Ask question={asking} onClose={() => setAsking(undefined)} />}
     </Dialog>
   )
 }
@@ -778,17 +870,20 @@ export function EditEntry({
             title: 'Bytte brus med poeng?',
             text: `${count(scores, 'person', 'personer')} har gitt poeng til ${label}. Poengene følger med til ${productLabel(swap.soda)}.`,
             yes: 'Bytt brus',
+            act: () => save(),
           }
         : !swap && corrected.length
-          ? mergeQuestion(p, values, entry.productId)
+          ? mergeQuestion(p, saved, values, entry.productId, save)
           : undefined
     if (question) setAsking(question)
     else save()
   }
 
-  function save() {
+  function save(into?: Product) {
     setAsking(undefined)
     void run(async () => {
+      const next = into ? standing(p, into, values) : values
+      if (into) await fillIn(p, into, next)
       const path = 'tests/' + encodeURIComponent(test.id)
       const placed = !!swap || date !== entry.date
       // The day goes first: it sends the soda's values as they are, and would undo a correction.
@@ -801,7 +896,7 @@ export function EditEntry({
       if ((!swap && corrected.length) || jpeg !== undefined) {
         const { name, ...rest } = swap
           ? ({} as Partial<ProductValues>)
-          : Object.fromEntries(corrected.map((key) => [key, tidy(values[key])]))
+          : Object.fromEntries((into ? productKeys : corrected).map((key) => [key, tidy(next[key])]))
         try {
           const { tests } = await post<{ tests: string[] }>(path + '/correct', {
             id: entry.id,
@@ -864,6 +959,12 @@ export function EditEntry({
           submit()
         }}
       >
+        <div className="row">
+          <Button variant="secondary" onClick={() => setChoosing(true)}>
+            <ArrowLeftRight size={18} aria-hidden="true" />
+            {swap ? 'Velg en annen brus' : 'Bytt til en annen brus'}
+          </Button>
+        </div>
         {swap ? (
           <div className="swap">
             {swap.photo ? (
@@ -944,18 +1045,14 @@ export function EditEntry({
             })}
           </select>
         </Field>
-        <div className="row">
-          <Button variant="secondary" onClick={() => setChoosing(true)}>
-            <ArrowLeftRight size={18} aria-hidden="true" />
-            {swap ? 'Velg en annen brus' : 'Bytt til en annen brus'}
-          </Button>
-          {!locked && (
+        {!locked && (
+          <div className="row">
             <Button variant="quiet" onClick={() => setAsking(removal)}>
               <Trash2 size={18} aria-hidden="true" />
               Fjern fra luken
             </Button>
-          )}
-        </div>
+          </div>
+        )}
         <ErrorNote>{error}</ErrorNote>
         <div className="row end dialog-actions">
           <Button variant="secondary" disabled={busy} onClick={() => confirmDiscard(unsaved, onClose)}>
@@ -988,13 +1085,13 @@ export function EditEntry({
         <NewSoda
           start={adding}
           options={p.state.options}
-          brands={brands}
+          products={p.state.products}
           addColor={p.state.user?.role === 'admin' ? colorAdder(p) : undefined}
           onAdd={choose}
           onClose={() => setAdding(undefined)}
         />
       )}
-      {asking && <Ask question={asking} onYes={asking.act ?? save} onClose={() => setAsking(undefined)} />}
+      {asking && <Ask question={asking} onClose={() => setAsking(undefined)} />}
     </Dialog>
   )
 }
