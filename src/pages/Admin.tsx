@@ -26,7 +26,7 @@ import { confirmDiscard, useUnsaved } from '../unsaved'
 import { PictureField } from './account-picture'
 import { HomeAssistant } from './home-assistant'
 import { EditProduct } from './product-form'
-import { editable, following, mergeText, toSave, withOptions } from './register'
+import { editable, following, mergeText, shownSugar, storedSugar, toSave, withOptions } from './register'
 import type { OptionDraft } from './register'
 import './account.css'
 
@@ -441,11 +441,11 @@ function SodaChoices({ p, send }: { p: PageProps; send: Send }) {
         title="Sukker"
         help="Bruser med et sukkerfritt valg får merket «Sukkerfri»."
         noun="sukkervalg"
-        rows={options.sugars}
-        uses={(row) => following(products, 'sugars', row)}
+        rows={options.sugars.map(shownSugar)}
+        uses={(row) => following(products, 'sugars', storedSugar(row))}
         blank={blank.sugars}
         marked={!!saving.error}
-        onChange={(sugars, text) => edit({ sugars }, text)}
+        onChange={(sugars, text) => edit({ sugars: sugars.map(storedSugar) }, text)}
       >
         {(row, set, label) => (
           <label className="option-check">
@@ -524,6 +524,7 @@ function SodaChoices({ p, send }: { p: PageProps; send: Send }) {
   )
 }
 
+const sugarLabel = (sugar: string) => sugar && (isSugarFree(sugar) ? 'Sukkerfri' : 'Med sukker')
 const fold = (text: string) => text.trim().toLocaleLowerCase('nb')
 
 function RenameBrand({
@@ -639,7 +640,7 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
   const shown = products
     .filter((product) =>
       fold(
-        [product.brand, product.name, product.color, product.sugar, product.container].join(' '),
+        [product.brand, product.name, product.color, sugarLabel(product.sugar), product.container].join(' '),
       ).includes(needle),
     )
     .sort((a, b) => {
@@ -731,8 +732,7 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
               {shown.map((product) => {
                 const used = uses.get(product.id) ?? 0
                 const label = productLabel(product)
-                const sugar =
-                  product.sugar && (isSugarFree(product.sugar) ? 'Sukkerfri' : 'Med sukker')
+                const sugar = sugarLabel(product.sugar)
                 const variant = [product.color, sugar, product.container].filter(Boolean)
                 return (
                   <tr key={product.id}>

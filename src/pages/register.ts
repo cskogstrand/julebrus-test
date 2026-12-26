@@ -12,6 +12,15 @@ export const editable = ({ colors, sugars, containers }: SodaOptions): OptionDra
   containers: tag(containers),
 })
 
+// The default sugar values are stored as "Ja" and "Nei", which the read API gives out, and shown as elsewhere.
+const sugarNames: Record<string, string> = { Ja: 'Med sukker', Nei: 'Sukkerfri' }
+export const shownSugar = <T extends { name: string }>(row: T): T => ({
+  ...row,
+  name: sugarNames[row.name] ?? row.name,
+})
+export const storedSugar = <T extends { name: string; from?: string }>(row: T): T =>
+  row.from && row.name === sugarNames[row.from] ? { ...row, name: row.from } : row
+
 const isRenamed = (row: { name: string; from?: string }) =>
   row.from !== undefined && row.name.trim() !== row.from
 
