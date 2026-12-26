@@ -58,9 +58,9 @@ Her endrer testlederen navn, datoer og bilde av kalenderen. **Vis som deltaker**
 
 **La deltakerne tjuvtitte** bestemmer om deltakerne kan åpne en luke før dagen kommer. Valget heter `reveal` i API-et:
 
-- `hidden` er standard, med bryteren av. Deltakerne ser at luken finnes, men ikke hva den inneholder.
-- `peek` er bryteren på. Lukene er lukket til deltakeren selv velger å tjuvtitte.
-- `open` viser hele kalenderen. Det kan ikke lenger velges for nye kalendere, men en kalender som har det, beholder det til bryteren slås av.
+- `hidden` er standard, når det ikke er krysset av. Deltakerne ser at luken finnes, men ikke hva den inneholder.
+- `peek` er valgt når det er krysset av. Lukene er lukket til deltakeren selv velger å tjuvtitte.
+- `open` viser hele kalenderen. Det kan ikke lenger velges for nye kalendere, men en kalender som har det, beholder det til krysset fjernes.
 
 Testlederen og administratorer ser alltid alt. Deltakerne kan først gi poeng på dagen.
 
