@@ -755,6 +755,16 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         const previous = test.scores.find(
           (s) => s.participantId === participant.id && s.entryId === entry.id,
         )
+        // Participants may change or clear their own points until the whole table is done and the others'
+        // points show. After that only the notes; the points are the test leader's or an administrator's.
+        const requireOpen = () => {
+          if (manager || !unsealed(test, entry.id)) return
+          const leader = db.prepare('SELECT firstName FROM users WHERE id=?').get(test.ownerId)
+          throw new HttpError(
+            403,
+            `Alle er ferdige med ${entry.name}, så poengene er låst. Du kan fortsatt endre notatet. Feil poeng? Be testlederen ${leader?.firstName ? leader.firstName + ' ' : ''}rette dem.`,
+          )
+        }
         // Optional: the score as the sender last saw it, null for none. Stops a sheet opened before
         // someone else saved from replacing what they saved.
         if (data.previous !== undefined) {
@@ -776,12 +786,13 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         // `skip` true or false marks the participant as sitting the soda out, or undoes it.
         if (data.skip !== undefined) {
           requireValue(typeof data.skip === 'boolean', 400, 'Ugyldig «står over».')
-          // Saved points block sitting out, except for the leader, who clears them when someone keyed in by mistake.
+          // Sitting out clears saved points.
           requireValue(
-            !previous || (manager && data.skip),
+            !previous || data.skip,
             409,
             `${participant.name} har allerede gitt poeng til ${entry.name}.`,
           )
+          if (previous) requireOpen()
           if (previous) test.scores.splice(test.scores.indexOf(previous), 1)
           else if (data.skip === (seat >= 0)) break
           if (!data.skip) skips.splice(seat, 1)
@@ -808,18 +819,12 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           positive: field(data.positive, 'notatet om hva du likte', 1500, true),
           negative: field(data.negative, 'notatet om hva som trakk ned', 1500, true),
         }
-        // Participants may change their own points until the whole table is done and the others' points
-        // show. After that only the notes; the points are the test leader's or an administrator's to change.
         const pointsChanged =
           !!previous &&
           (['taste', 'texture', 'christmas', 'smell'] as const).some(
             (key) => score[key] !== undefined && score[key] !== previous[key],
           )
-        requireValue(
-          manager || !pointsChanged || !unsealed(test, entry.id),
-          403,
-          `Alle er ferdige med ${entry.name}, så poengene er låst. Du kan fortsatt endre notatet. Feil poeng? Be testlederen rette dem.`,
-        )
+        if (pointsChanged) requireOpen()
         if (previous) Object.assign(previous, score)
         else test.scores.push(score)
         const did = !previous ? 'ga poeng til' : `endret ${pointsChanged ? 'poengene' : 'notatet'} for`

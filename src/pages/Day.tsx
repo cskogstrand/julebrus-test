@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   ChevronDown,
   ChevronRight,
   Droplets,
@@ -156,6 +157,7 @@ function Sheet({
   locked,
   last,
   next,
+  notice,
   draft,
   onDraft,
   onClose,
@@ -171,6 +173,8 @@ function Sheet({
   last: boolean
   // The guest to pass the phone on to, when the viewer may score for them.
   next?: Participant
+  // What was just done for the person before, when the phone was passed on.
+  notice?: string
   draft?: Draft
   // Called with every change, and with null when the changes are dropped.
   onDraft: (draft: Draft | null) => void
@@ -178,7 +182,7 @@ function Sheet({
   onSave: (
     score: Omit<Score, 'entryId' | 'participantId'> & { previous: Score | null },
   ) => Promise<void>
-  // Present while the person can sit this soda out: before saving, or for the leader, who clears saved points.
+  // Present while the person's points can change: they may sit the soda out, which clears saved points.
   onSkip?: (previous: Score | null) => Promise<void>
 }) {
   // Until something is changed the sheet follows what is saved, also when that comes from another phone.
@@ -188,6 +192,7 @@ function Sheet({
   // What the server said when someone else had saved this score in the meantime.
   const [conflict, setConflict] = useState('')
   const { busy, error, run } = useRequest()
+  const [shownAt] = useState(() => performance.now())
   const id = useId()
   const mine = person.id === p.me?.id
 
@@ -260,6 +265,7 @@ function Sheet({
   }
 
   const their = mine ? 'dine' : 'til ' + person.name
+  const leader = p.state.users.find((user) => user.id === p.test.ownerId)?.firstName
   return (
     <form
       className="card sheet"
@@ -270,7 +276,7 @@ function Sheet({
       }}
     >
       <div className="sheet-head">
-        <h2 className="sheet-title" tabIndex={-1}>
+        <h2 className="sheet-title" tabIndex={-1} aria-describedby={notice ? id + 'notice' : undefined}>
           <Avatar name={person.name} userId={person.userId} />
           {locked ? 'Notatet ditt' : mine ? 'Dine poeng' : `Poengene til ${person.name}`}
         </h2>
@@ -284,10 +290,16 @@ function Sheet({
           <X size={20} aria-hidden="true" />
         </button>
       </div>
+      {notice && (
+        <p className="sheet-notice" id={id + 'notice'}>
+          <Check size={16} strokeWidth={3} aria-hidden="true" />
+          {notice}
+        </p>
+      )}
       {locked ? (
         <div className="stack">
           <p className="muted small">
-            Alle er ferdige, så poengene er låst. Feil poeng? Be testlederen rette dem.
+            Alle er ferdige, så poengene er låst. Feil poeng? Be testlederen {leader && leader + ' '}rette dem.
           </p>
           <NoteFields draft={state} onChange={change} />
         </div>
@@ -439,22 +451,19 @@ function Sheet({
           </Fragment>
         )}
       </div>
-      {/* Someone who has started scoring is at the table, so a stray tap cannot seat them out. */}
-      {onSkip && !conflict && (existing || left === criteria.length) && (
+      {onSkip && !conflict && (
         <Button
           variant="quiet"
           disabled={busy}
-          onClick={() => {
-            if (existing && !confirm(`Slette poengene ${their}? ${mine ? 'Du' : person.name} står da over denne brusen.`))
-              return
+          onClick={(event) => {
+            // The next guest's sheet has this button in the same place: a double tap must not seat them out too.
+            if (event.timeStamp - shownAt < 500) return
+            const lost = existing ? `Slette poengene ${their}?` : edited && 'Forkaste det du har ført?'
+            if (lost && !confirm(`${lost} ${mine ? 'Du' : person.name} står da over denne brusen.`)) return
             request(() => onSkip(state.previous))
           }}
         >
-          {existing
-            ? 'Slett poengene og stå over'
-            : mine
-              ? 'Jeg smaker ikke denne'
-              : `${person.name} står over denne brusen`}
+          {mine ? 'Jeg smaker ikke denne' : `${person.name} står over denne brusen`}
         </Button>
       )}
     </form>
@@ -535,6 +544,7 @@ function Scoring({
   door,
   entry,
   person,
+  notice,
   draftOf,
   onDraft,
   onShow,
@@ -545,6 +555,7 @@ function Scoring({
   door: Door
   entry: Entry
   person: Participant
+  notice: string
   draftOf: (personId: string) => Draft | undefined
   onDraft: (personId: string, draft: Draft | null) => void
   onShow: (person: Participant) => void
@@ -603,18 +614,19 @@ function Scoring({
           locked={locked}
           last={waiting.every((other) => other.id === person.id)}
           next={next}
+          notice={notice}
           draft={draftOf(person.id)}
           onDraft={(draft) => onDraft(person.id, draft)}
           onClose={onClose}
           onSave={async (score) => {
             await p.saveScore({ ...score, entryId: entry.id, participantId: person.id })
             onDraft(person.id, null)
-            // New points of the viewer's own show at the top of the door; a message would cover the next sheet.
+            // New points of the viewer's own show at the top of the door.
             const what = locked ? 'Notatet ditt' : `Poengene ${mine ? 'dine' : 'til ' + person.name}`
-            onDone(mine && !existing ? '' : what + ' er lagret.', next)
+            onDone(mine && !existing && !next ? '' : what + ' er lagret.', next)
           }}
           onSkip={
-            table[at]?.skipped || (existing && !p.canManage)
+            table[at]?.skipped || locked
               ? undefined
               : async (previous) => {
                   await post('tests/' + encodeURIComponent(test.id) + '/scores', {
@@ -625,7 +637,10 @@ function Scoring({
                   })
                   await p.reload()
                   onDraft(person.id, null)
-                  onDone(mine ? '' : `${person.name} står over denne brusen.`, next)
+                  onDone(
+                    mine && !existing && !next ? '' : `${mine ? 'Du' : person.name} står over denne brusen.`,
+                    next,
+                  )
                 }
           }
         />
@@ -778,7 +793,7 @@ function Soda({
                     : 'Poengene vises når alle er ferdige'
                   : carrier && !left
                     ? allTasted
-                    : [standing && 'Alle har gitt poeng', carrier && left + ' igjen']
+                    : [standing && 'Alle har gitt poeng', carrier && (me && !next ? 'Du er ferdig' : left + ' igjen')]
                       .filter(Boolean)
                       .join(' · ')}
               </span>
@@ -920,6 +935,8 @@ export default function Day(p: TestPageProps) {
   const standings = ranking(test, p.canManage, today)
   // The soda whose sheet was just saved: the page returns to its result, not to the row.
   const [saved, setSaved] = useState<string | null>(null)
+  // What was done on the sheet before this one, when the phone was passed on.
+  const [notice, setNotice] = useState('')
   const page = useRef<HTMLDivElement>(null)
   // Unsaved sheets, by "entry/participant".
   const drafts = useRef(new Map<string, Draft>())
@@ -969,8 +986,9 @@ export default function Day(p: TestPageProps) {
     lastKey.current = openKey
   }, [openKey, saved])
 
-  function show(entry?: Entry, person?: Participant, savedId: string | null = null) {
+  function show(entry?: Entry, person?: Participant, savedId: string | null = null, done = '') {
     setSaved(savedId)
+    setNotice(done)
     p.go(
       links.day(test.id, date, entry && person && { entryId: entry.id, participantId: person.id }),
       true,
@@ -1007,6 +1025,7 @@ export default function Day(p: TestPageProps) {
           door={door}
           entry={entry}
           person={person}
+          notice={notice}
           draftOf={(personId) => drafts.current.get(prefix + personId)}
           onDraft={(personId, draft) => {
             if (draft) drafts.current.set(prefix + personId, draft)
@@ -1022,9 +1041,9 @@ export default function Day(p: TestPageProps) {
             })
           }
           onDone={(message, next) => {
-            // The next sheet says whose it is; a message would only cover its buttons.
+            // The next sheet says it at the top; a floating message would cover its buttons.
             if (message && !next) p.notify(message)
-            show(entry, next, entry.id)
+            show(entry, next, entry.id, next && message)
           }}
         />
       </div>
