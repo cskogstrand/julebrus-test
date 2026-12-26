@@ -1,13 +1,16 @@
 import { Fragment, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Camera, ImagePlus, Pencil, Plus } from 'lucide-react'
-import type { Entry, Product, SodaOptions } from '../../shared/types'
-import { brandsOf, productLabel, similarBrands, tidy } from '../../shared/products'
+import { ArrowLeftRight, Camera, ImagePlus, Pencil, Plus, Undo2 } from 'lucide-react'
+import type { Entry, Product, SodaOptions, TasteTest } from '../../shared/types'
+import { brandsOf, productKey, productLabel, sameText, similarBrands, splitSodaName, tidy } from '../../shared/products'
 import { post } from '../api'
-import { isSugarFree, links, listed, productPhotos, ribbon } from '../model'
+import { count, dateLabel } from '../format'
+import { canManage, days, doorNumber, isSugarFree, listed, productPhotos, ribbon } from '../model'
 import type { PageProps } from '../model'
 import { readPhoto } from '../photo'
+import { confirmDiscard } from '../unsaved'
 import {
+  Bottle,
   Button,
   ContainerShape,
   containerKind,
@@ -15,10 +18,15 @@ import {
   Drop,
   ErrorNote,
   Field,
+  SodaMeta,
+  SodaTitle,
   SugarIcon,
   useRequest,
 } from '../ui'
+import { rearranged, savedFields, valuesOf } from './setup-data'
+import type { ProductValues } from './setup-data'
 import { PhotoCell, Webcam, webcam } from './setup-photo'
+import './product-form.css'
 
 // One of the admin's lists as icon radios, the same icons as the soda's facts. The picked one's name follows
 // the heading, so the buttons keep their places; the names show on hover and to screen readers. A soda whose
@@ -177,14 +185,12 @@ function NewColor({ onAdd, onClose }: { onAdd: (color: Color) => Promise<void>; 
   )
 }
 
-export type ProductValues = Omit<Product, 'id'>
-
 // Brand, name, colour, sugar and container of a product: the admin's edit and a new soda in the calendar.
 export function ProductFields({
   value,
   options,
   brands,
-  brandFixed,
+  autoFocus,
   addColor,
   onChange,
 }: {
@@ -192,13 +198,14 @@ export function ProductFields({
   options: SodaOptions
   // Known brands, offered under the input when the typed brand looks like one of them.
   brands: string[]
-  // The brand was chosen before the form opened, and shows as text.
-  brandFixed?: boolean
+  // Starts in the brand, or in the name when the brand is filled in.
+  autoFocus?: boolean
   // Offers a plus among the colours, for admins.
   addColor?: (color: Color) => Promise<void>
   onChange: (patch: Partial<ProductValues>) => void
 }) {
-  const similar = brandFixed ? [] : similarBrands(value.brand, brands)
+  const similar = similarBrands(value.brand, brands)
+  const [focusName] = useState(!!value.brand)
   const [addingColor, setAddingColor] = useState(false)
   return (
     <>
@@ -220,22 +227,18 @@ export function ProductFields({
           )
         }
       >
-        {brandFixed ? (
-          <output className="field-text">{value.brand}</output>
-        ) : (
-          <input
-            data-autofocus
-            required
-            maxLength={80}
-            autoComplete="off"
-            value={value.brand}
-            onChange={(event) => onChange({ brand: event.currentTarget.value })}
-          />
-        )}
+        <input
+          data-autofocus={(autoFocus && !focusName) || undefined}
+          required
+          maxLength={80}
+          autoComplete="off"
+          value={value.brand}
+          onChange={(event) => onChange({ brand: event.currentTarget.value })}
+        />
       </Field>
       <Field label="Navn">
         <input
-          data-autofocus={brandFixed || undefined}
+          data-autofocus={(autoFocus && focusName) || undefined}
           required
           maxLength={80}
           autoComplete="off"
@@ -290,17 +293,18 @@ export function ProductFields({
   )
 }
 
-// A soda that is not in the lists yet. It becomes a product when the calendar is saved; one that
-// matches an existing product uses that product.
+// A soda that is not in the lists yet. It is saved with the calendar; one that matches an existing soda
+// uses that one.
 export function NewSoda({
-  brand,
+  start,
   options,
   brands,
   addColor,
   onAdd,
   onClose,
 }: {
-  brand: string
+  // What was searched for, split into brand and name.
+  start?: Pick<ProductValues, 'brand' | 'name'>
   options: SodaOptions
   brands: string[]
   addColor?: (color: Color) => Promise<void>
@@ -308,19 +312,19 @@ export function NewSoda({
   onClose: () => void
 }) {
   const [draft, setDraft] = useState<ProductValues>({
-    brand,
+    brand: '',
     name: '',
     color: '',
     sugar: '',
     container: '',
+    ...start,
   })
+  const [touched, setTouched] = useState(false)
   // A JPEG to save with the soda, or null when the picked one was removed again.
   const [photo, setPhoto] = useState<string | null>()
-  const [camera, setCamera] = useState(false)
-  const [error, setError] = useState('')
-  const about = tidy(draft.brand + ' ' + draft.name) || 'den nye brusen'
+  const unsaved = (touched || !!photo) && 'Brusen er ikke lagt til.'
   return (
-    <Dialog title="Ny brus" onClose={onClose}>
+    <Dialog title="Ny brus" onClose={onClose} unsaved={unsaved}>
       <form
         className="stack"
         onSubmit={(event) => {
@@ -332,38 +336,21 @@ export function NewSoda({
           value={draft}
           options={options}
           brands={brands}
-          brandFixed={!!brand}
+          autoFocus
           addColor={addColor}
-          onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+          onChange={(patch) => {
+            setTouched(true)
+            setDraft((current) => ({ ...current, ...patch }))
+          }}
         />
-        <fieldset className="stack tight product-photos">
-          <legend>Bilde</legend>
-          <PhotoCell
-            color={draft.color}
-            container={draft.container}
-            photo={photo}
-            about={about}
-            onPhoto={(picked) => {
-              setPhoto(picked)
-              setError('')
-            }}
-            onCamera={() => setCamera(true)}
-            onError={setError}
-          />
-          {camera && (
-            <Webcam
-              about={about}
-              onPhoto={(picked) => {
-                setPhoto(picked)
-                setCamera(false)
-              }}
-              onClose={() => setCamera(false)}
-            />
-          )}
-          <ErrorNote>{error}</ErrorNote>
-        </fieldset>
+        <PhotoField
+          soda={draft}
+          photo={photo}
+          about={tidy(draft.brand + ' ' + draft.name) || 'den nye brusen'}
+          onPhoto={setPhoto}
+        />
         <div className="row end dialog-actions">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={() => confirmDiscard(unsaved, onClose)}>
             Avbryt
           </Button>
           <Button type="submit">Legg til</Button>
@@ -373,9 +360,181 @@ export function NewSoda({
   )
 }
 
-// The product's photos, the product photo first. A photo added here is dated today, so it becomes the product
-// photo; a door's photo is dated by its door. Deleting is for good, and doors that showed it fall back on the
-// product photo.
+// One photo of a soda, with the file picker and the webcam. `photo` is the unsaved choice.
+function PhotoField({
+  soda,
+  photo,
+  about,
+  onPhoto,
+}: {
+  soda: Pick<Entry, 'color' | 'container' | 'photoId' | 'productId'>
+  photo?: string | null
+  about: string
+  onPhoto: (photo: string | null) => void
+}) {
+  const [camera, setCamera] = useState(false)
+  const [error, setError] = useState('')
+  const pick = (picked: string | null) => {
+    onPhoto(picked)
+    setCamera(false)
+    setError('')
+  }
+  return (
+    <fieldset className="stack tight product-photos">
+      <legend>Bilde</legend>
+      <PhotoCell
+        color={soda.color}
+        container={soda.container}
+        photoId={soda.photoId}
+        productId={soda.productId}
+        photo={photo}
+        about={about}
+        onPhoto={pick}
+        onCamera={() => setCamera(true)}
+        onError={setError}
+      />
+      {camera && <Webcam about={about} onPhoto={pick} onClose={() => setCamera(false)} />}
+      <ErrorNote>{error}</ErrorNote>
+    </fieldset>
+  )
+}
+
+// Every known soda in one list, grouped by brand, with search. "Ny brus" takes the search along.
+export function SodaPicker({
+  title,
+  sodas,
+  note,
+  status,
+  onPick,
+  onNew,
+  onClose,
+}: {
+  title: string
+  sodas: (ProductValues & { id?: string })[]
+  // What to say about a soda that is in the calendar already, and whether it can still be picked.
+  note?: (soda: ProductValues) => { text: string; blocked?: boolean } | undefined
+  // What the last pick did, when the list stays open for the next door.
+  status?: string
+  onPick: (soda: ProductValues) => void
+  onNew: (start: Pick<ProductValues, 'brand' | 'name'>) => void
+  onClose: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const words = tidy(query).toLocaleLowerCase('nb').split(' ')
+  const brands = brandsOf(sodas)
+  const found = sodas.filter((soda) => {
+    const text = [soda.brand, soda.name, soda.color].join(' ').toLocaleLowerCase('nb')
+    return words.every((word) => text.includes(word))
+  })
+  return (
+    <Dialog title={title} onClose={onClose} className="soda-picker">
+      <div className="soda-picker-head">
+        <input
+          ref={input}
+          type="search"
+          // On a phone the keyboard would cover the list.
+          data-autofocus={matchMedia('(pointer: fine)').matches || undefined}
+          aria-label="Søk etter brus"
+          placeholder="Søk etter brus"
+          autoComplete="off"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+        <Button
+          variant="secondary"
+          onClick={() => onNew(query ? splitSodaName(query, brands) : { brand: '', name: '' })}
+        >
+          <Plus size={18} aria-hidden="true" />
+          Ny brus
+        </Button>
+      </div>
+      <p className={status ? 'muted small' : 'sr-only'} role="status">
+        {status}
+      </p>
+      {brands
+        .map((brand) => ({ brand, list: found.filter((soda) => sameText(soda.brand, brand)) }))
+        .filter(({ list }) => list.length)
+        .map(({ brand, list }) => (
+          <section key={brand} className="soda-picker-brand">
+            <h3>{brand}</h3>
+            <ul>
+              {list.map((soda) => {
+                const said = note?.(soda)
+                return (
+                  <li key={productKey(soda)}>
+                    <button
+                      type="button"
+                      disabled={said?.blocked}
+                      onClick={() => {
+                        onPick(soda)
+                        setQuery('')
+                      }}
+                    >
+                      <Bottle
+                        entry={{ color: soda.color, container: soda.container, productId: soda.id }}
+                        size="s"
+                      />
+                      <span>
+                        <b>{soda.name}</b>
+                        {said && <small>{said.text}</small>}
+                      </span>
+                      <SodaMeta entry={soda} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+      {!found.length && (
+        <p className="muted">
+          {sodas.length ? 'Ingen bruser passer søket.' : 'Ingen bruser er lagt inn ennå.'} Legg den til med «Ny
+          brus».
+        </p>
+      )}
+    </Dialog>
+  )
+}
+
+// One question before a save that has a consequence the form does not show.
+interface Question {
+  title: string
+  text: string
+  yes: string
+}
+function Ask({ question, onYes, onClose }: { question: Question; onYes: () => void; onClose: () => void }) {
+  return (
+    <Dialog title={question.title} onClose={onClose}>
+      <p>{question.text}</p>
+      <div className="row end">
+        <Button variant="secondary" data-autofocus onClick={onClose}>
+          Avbryt
+        </Button>
+        <Button onClick={onYes}>{question.yes}</Button>
+      </div>
+    </Dialog>
+  )
+}
+
+const list = (items: string[]) => new Intl.ListFormat('nb').format(items)
+
+// The question when corrected values equal another soda: the two become one.
+function mergeQuestion(p: PageProps, values: ProductValues, productId?: string): Question | undefined {
+  const twin = p.state.products.find(
+    (other) => other.id !== productId && productKey(other) === productKey(values),
+  )
+  return (
+    twin && {
+      title: 'Slå sammen brusene?',
+      text: `${productLabel(twin)} finnes fra før med samme farge, sukker og emballasje. De to blir én brus, og det kan ikke angres.`,
+      yes: 'Slå sammen',
+    }
+  )
+}
+
+// The soda's photos, the newest first. A photo added here is dated today; a door's photo is dated by its door.
+// Deleting is for good, and doors that showed it fall back on the newest.
 function ProductPhotos({ p, product }: { p: PageProps; product: Product }) {
   const photos = productPhotos(product.id)
   const { busy, error, setError, run } = useRequest()
@@ -396,8 +555,7 @@ function ProductPhotos({ p, product }: { p: PageProps; product: Product }) {
     <fieldset className="stack tight product-photos">
       <legend>Bilder</legend>
       <p className="muted small">
-        Det nyeste bildet er produktbildet. Bilder fra lukene har lukens dato, og et bilde lagt til
-        her får dagens dato.
+        Det nyeste bildet vises i alle luker som ikke har sitt eget.
       </p>
       {photos.length > 0 && (
         <ul className="product-photo-list">
@@ -405,7 +563,7 @@ function ProductPhotos({ p, product }: { p: PageProps; product: Product }) {
             <li key={photo.id}>
               <img className="bottle" src={photo.src} alt="" loading="lazy" />
               <span>
-                <b>{i === 0 ? 'Produktbilde' : photo.caption}</b>
+                <b>{i === 0 ? 'Nyeste bilde' : photo.caption}</b>
                 {i === 0 && <small>{photo.caption}</small>}
               </span>
               <Button
@@ -472,59 +630,66 @@ function ProductPhotos({ p, product }: { p: PageProps; product: Product }) {
   )
 }
 
+// The soda itself, in every calendar, with all its photos: for the administrator's register.
 export function EditProduct({
   p,
   product,
-  onSaved,
   onClose,
 }: {
   p: PageProps
   product: Product
-  // The values as saved, for a soda that is not saved yet and should keep up.
-  onSaved?: (values: ProductValues) => void
   onClose: () => void
 }) {
-  const [draft, setDraft] = useState(product)
+  const [draft, setDraft] = useState<Partial<ProductValues>>({})
+  const [asking, setAsking] = useState<Question>()
   const { busy, error, run } = useRequest()
-  const set = (patch: Partial<Product>) => setDraft((current) => ({ ...current, ...patch }))
+  const { brand, name, color, sugar, container } = product
+  const values: ProductValues = { brand, name, color, sugar, container, ...draft }
+  const unsaved = Object.keys(draft).length > 0
+  const used = p.tests.filter((test) => test.entries.some((entry) => entry.productId === product.id))
 
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function save() {
+    setAsking(undefined)
     void run(async () => {
-      const { id, ...values } = draft
-      const result: { merged: boolean; label: string } = await post(
-        'admin/products/' + encodeURIComponent(id),
+      const { merged, label }: { merged: boolean; label: string } = await post(
+        'admin/products/' + encodeURIComponent(product.id),
         values,
       )
       await p.reload()
-      onSaved?.(values)
-      p.notify(
-        result.merged
-          ? `Slått sammen med ${result.label}, som fantes fra før. Brusene bruker nå det produktet.`
-          : `${result.label} er lagret.`,
-      )
+      p.notify(merged ? `Slått sammen med ${label}.` : `${label} er lagret.`)
       onClose()
     })
   }
 
   return (
-    <Dialog title={'Rediger ' + productLabel(product)} onClose={() => !busy && onClose()}>
-      <form className="stack" onSubmit={save}>
-        <p className="muted">
-          Endringen gjelder alle bruser med produktet. Blir verdiene like som et annet produkt, slås
-          de to sammen.
-        </p>
+    <Dialog
+      title="Endre brus"
+      unsaved={unsaved && 'Endringene i brusen er ikke lagret.'}
+      onClose={() => !busy && onClose()}
+    >
+      <form
+        className="stack"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault()
+          const question = mergeQuestion(p, values, product.id)
+          if (question) setAsking(question)
+          else save()
+        }}
+      >
+        {used.length > 0 && (
+          <p className="muted">Endringen gjelder i {list(used.map((test) => test.name))}.</p>
+        )}
         <ProductFields
-          value={draft}
+          value={values}
           options={p.state.options}
           brands={brandsOf(p.state.products)}
           addColor={colorAdder(p)}
-          onChange={set}
+          onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
         />
         <ProductPhotos p={p} product={product} />
         <ErrorNote>{error}</ErrorNote>
         <div className="row end dialog-actions">
-          <Button variant="secondary" disabled={busy} onClick={onClose}>
+          <Button variant="secondary" disabled={busy} onClick={() => confirmDiscard(unsaved, onClose)}>
             Avbryt
           </Button>
           <Button type="submit" busy={busy && 'Lagrer …'}>
@@ -532,40 +697,283 @@ export function EditProduct({
           </Button>
         </div>
       </form>
+      {asking && <Ask question={asking} onYes={save} onClose={() => setAsking(undefined)} />}
     </Dialog>
   )
 }
 
-// A quiet pencil in the top corner of a soda's title block. For an admin it opens this soda's product in
-// the edit dialog, right here; a test leader, or a soda without a product, goes to its row in the setup.
+const productKeys = ['brand', 'name', 'color', 'sugar', 'container'] as const
+
+// The soda behind one door, for the test leader and the administrator: correct it, give it another day, or
+// swap it for another soda.
+export function EditEntry({
+  p,
+  test,
+  entry,
+  onClose,
+}: {
+  p: PageProps
+  test: TasteTest
+  entry: Entry
+  onClose: () => void
+}) {
+  // Only what is changed, so the rest keeps following the saved soda.
+  const [draft, setDraft] = useState<Partial<ProductValues>>({})
+  const [photo, setPhoto] = useState<string | null>()
+  const [picked, setPicked] = useState<string>()
+  const [swap, setSwap] = useState<{ soda: ProductValues; photo?: string }>()
+  const [choosing, setChoosing] = useState(false)
+  const [adding, setAdding] = useState<Pick<ProductValues, 'brand' | 'name'>>()
+  const [asking, setAsking] = useState<Question>()
+  const { busy, error, run } = useRequest()
+
+  const brands = brandsOf(p.state.products)
+  const saved = valuesOf(savedFields(entry, brands))
+  const values = { ...saved, ...draft }
+  const corrected = productKeys.filter((key) => values[key] !== saved[key])
+  const date = picked ?? entry.date
+  const label = productLabel(saved)
+  const door = (day: string) => 'luke ' + doorNumber(test, day)
+  const given = (id: string) => test.scores.filter((score) => score.entryId === id).length
+  const locked = given(entry.id) > 0
+  const others = test.entries.filter((other) => other.id !== entry.id)
+  const on = (day: string) => (entry.bonus ? undefined : others.find((x) => !x.bonus && x.date === day))
+  const holder = (soda: ProductValues) =>
+    others.find((other) => productKey(valuesOf(savedFields(other, brands))) === productKey(soda))
+  const there = date !== entry.date ? on(date) : undefined
+  const partner = swap && holder(swap.soda)
+
+  const using = p.tests.filter(
+    (other) => other.id !== test.id && other.entries.some((x) => x.productId === entry.productId),
+  )
+  const mine = using.filter((other) => canManage(other, p.state.user))
+
+  // Taking the door's photo away only shows the newest one instead, so that is offered when they differ.
+  const own = entry.productId && productPhotos(entry.productId)[0]?.id === entry.photoId ? undefined : entry.photoId
+  const unsaved =
+    (!!swap || corrected.length > 0 || photo !== undefined || date !== entry.date) &&
+    'Endringene i brusen er ikke lagret.'
+
+  function submit() {
+    const scores = given(entry.id)
+    const question =
+      swap && scores
+        ? {
+            title: 'Bytte brus med poeng?',
+            text: `${count(scores, 'person', 'personer')} har gitt poeng til ${label}. Poengene følger med til ${productLabel(swap.soda)}.`,
+            yes: 'Bytt brus',
+          }
+        : !swap && corrected.length
+          ? mergeQuestion(p, values, entry.productId)
+          : undefined
+    if (question) setAsking(question)
+    else save()
+  }
+
+  function save() {
+    setAsking(undefined)
+    void run(async () => {
+      const path = 'tests/' + encodeURIComponent(test.id)
+      const placed = !!swap || date !== entry.date
+      // The day goes first: it sends the soda's values as they are, and would undo a correction.
+      if (placed)
+        await post(path + '/calendar', {
+          entries: rearranged(test, entry.id, brands, { date, soda: swap?.soda }),
+        })
+      const jpeg = swap ? swap.photo : photo
+      let also: string[] = []
+      if ((!swap && corrected.length) || jpeg !== undefined) {
+        const { name, ...rest } = swap
+          ? ({} as Partial<ProductValues>)
+          : Object.fromEntries(corrected.map((key) => [key, tidy(values[key])]))
+        try {
+          const { tests } = await post<{ tests: string[] }>(path + '/correct', {
+            id: entry.id,
+            ...rest,
+            productName: name,
+            photo: jpeg,
+          })
+          also = using.filter((other) => tests.includes(other.id)).map((other) => other.name)
+        } catch (cause) {
+          if (!placed) throw cause
+          await p.reload()
+          throw new Error(
+            `${swap ? 'Byttet' : 'Den nye dagen'} er lagret, men ikke resten. ${cause instanceof Error ? cause.message : ''}`,
+          )
+        }
+      }
+      await p.reload()
+      p.notify(
+        swap
+          ? `${productLabel(swap.soda)} ligger nå i ${door(date)}.`
+          : date !== entry.date
+            ? `${productLabel(values)} er flyttet til ${door(date)}.${there ? ` ${there.name} er flyttet til ${door(entry.date)}.` : ''}`
+            : `${productLabel(values)} er lagret${also.length ? ', også i ' + list(also) : ''}.`,
+      )
+      onClose()
+    })
+  }
+
+  function choose(soda: ProductValues, jpeg?: string) {
+    setSwap({ soda, photo: jpeg })
+    setChoosing(false)
+    setAdding(undefined)
+  }
+
+  return (
+    <Dialog title="Endre brus" unsaved={unsaved} onClose={() => !busy && onClose()}>
+      <form
+        className="stack"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault()
+          submit()
+        }}
+      >
+        {swap ? (
+          <div className="swap">
+            {swap.photo ? (
+              <img className="bottle" src={swap.photo} alt="" />
+            ) : (
+              <Bottle
+                entry={{
+                  ...swap.soda,
+                  productId: p.state.products.find((x) => productKey(x) === productKey(swap.soda))?.id,
+                }}
+              />
+            )}
+            <div>
+              <SodaTitle
+                soda={{ name: productLabel(swap.soda), brand: swap.soda.brand, productName: swap.soda.name }}
+                stack
+              />
+              <SodaMeta entry={swap.soda} />
+              <p className="muted small">
+                {partner
+                  ? `Bytter plass med ${label}, som flyttes til ${door(partner.date)}.`
+                  : `Erstatter ${label}.`}
+              </p>
+            </div>
+            <Button variant="quiet" onClick={() => setSwap(undefined)}>
+              <Undo2 size={18} aria-hidden="true" />
+              Behold {label}
+            </Button>
+          </div>
+        ) : (
+          <>
+            {using.length > 0 && (
+              <p className="muted small">
+                {mine.length > 0 &&
+                  `Navn, farge, sukker og emballasje endres også i ${list(mine.map((other) => other.name))}.`}
+                {mine.length < using.length && ' Kalendere du ikke styrer, endres ikke.'}
+              </p>
+            )}
+            <PhotoField
+              soda={{
+                color: values.color,
+                container: values.container,
+                productId: entry.productId,
+                photoId: own,
+              }}
+              photo={photo}
+              about={label}
+              // Removing a picture that is not saved yet leaves the saved one.
+              onPhoto={(next) => setPhoto(next === null && photo ? undefined : next)}
+            />
+            <ProductFields
+              value={values}
+              options={p.state.options}
+              brands={brands}
+              addColor={p.state.user?.role === 'admin' ? colorAdder(p) : undefined}
+              onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+            />
+          </>
+        )}
+        <Field
+          label="Dag"
+          hint={
+            locked
+              ? 'Brusen har fått poeng og kan ikke flyttes.'
+              : there && `Bytter plass med ${there.name}, som flyttes til ${door(entry.date)}.`
+          }
+        >
+          <select value={date} disabled={locked} onChange={(event) => setPicked(event.currentTarget.value)}>
+            {days(test).map((day) => {
+              const taken = on(day.date)
+              const fixed = !!taken && given(taken.id) > 0
+              return (
+                <option key={day.date} value={day.date} disabled={fixed}>
+                  {`Luke ${day.door} · ${dateLabel(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}`}
+                  {taken && ` · ${taken.name}${fixed ? ' (har poeng)' : ''}`}
+                </option>
+              )
+            })}
+          </select>
+        </Field>
+        <div className="row">
+          <Button variant="secondary" onClick={() => setChoosing(true)}>
+            <ArrowLeftRight size={18} aria-hidden="true" />
+            {swap ? 'Velg en annen brus' : 'Bytt til en annen brus'}
+          </Button>
+        </div>
+        <ErrorNote>{error}</ErrorNote>
+        <div className="row end dialog-actions">
+          <Button variant="secondary" disabled={busy} onClick={() => confirmDiscard(unsaved, onClose)}>
+            Avbryt
+          </Button>
+          <Button type="submit" disabled={!unsaved} busy={busy && 'Lagrer …'}>
+            Lagre
+          </Button>
+        </div>
+      </form>
+      {choosing && (
+        <SodaPicker
+          title={'Bytt brus i ' + door(entry.date)}
+          sodas={p.state.products.filter((soda) => soda.id !== entry.productId)}
+          note={(soda) => {
+            const other = holder(soda)
+            if (!other) return
+            const blocked = given(other.id) > 0
+            return {
+              blocked,
+              text: blocked ? `Har poeng i ${door(other.date)}` : `Bytter plass med ${door(other.date)}`,
+            }
+          }}
+          onPick={choose}
+          onNew={setAdding}
+          onClose={() => setChoosing(false)}
+        />
+      )}
+      {adding && (
+        <NewSoda
+          start={adding}
+          options={p.state.options}
+          brands={brands}
+          addColor={p.state.user?.role === 'admin' ? colorAdder(p) : undefined}
+          onAdd={choose}
+          onClose={() => setAdding(undefined)}
+        />
+      )}
+      {asking && <Ask question={asking} onYes={save} onClose={() => setAsking(undefined)} />}
+    </Dialog>
+  )
+}
+
+// A quiet pencil in the top corner of a soda's title block, for the test leader and the administrator.
 export function EditSoda({ p, entry, testId }: { p: PageProps; entry: Entry; testId: string }) {
   const [open, setOpen] = useState(false)
-  const product =
-    p.state.user?.role === 'admin' ? p.state.products.find((x) => x.id === entry.productId) : undefined
-  const pencil = <Pencil size={18} aria-hidden="true" />
-  if (!product)
-    return (
-      <a
-        className="icon-button soda-edit"
-        href={links.setup(testId, 'bruser', entry.date)}
-        aria-label="Rediger brus"
-        title="Rediger brus"
-      >
-        {pencil}
-      </a>
-    )
+  const test = p.tests.find((other) => other.id === testId)
   return (
     <>
       <button
         type="button"
         className="icon-button soda-edit"
-        aria-label="Rediger brus"
-        title="Rediger brus"
+        aria-label="Endre brus"
+        title="Endre brus"
         onClick={() => setOpen(true)}
       >
-        {pencil}
+        <Pencil size={18} aria-hidden="true" />
       </button>
-      {open && <EditProduct p={p} product={product} onClose={() => setOpen(false)} />}
+      {open && test && <EditEntry p={p} test={test} entry={entry} onClose={() => setOpen(false)} />}
     </>
   )
 }

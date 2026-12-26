@@ -14,7 +14,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import type { Entry, Product, TasteTest } from '../../shared/types'
+import type { Product, TasteTest } from '../../shared/types'
 import { brandsOf, byProduct, productKey, sameText, splitSodaName, tidy } from '../../shared/products'
 import { post } from '../api'
 import { count, dateLabel, longDate } from '../format'
@@ -36,13 +36,9 @@ import {
   useRequest,
 } from '../ui'
 import { colorAdder, EditProduct, NewSoda } from './product-form'
-import type { ProductValues } from './product-form'
+import { fieldKeys, fieldsOf, savedFields } from './setup-data'
+import type { Fields, ProductValues } from './setup-data'
 
-const fieldKeys = ['brand', 'productName', 'date', 'bonus', 'color', 'sugar', 'container'] as const
-type Fields = Pick<Entry, 'date' | 'bonus' | 'color' | 'sugar' | 'container'> & {
-  brand: string
-  productName: string
-}
 type Photo = string | null
 
 interface Row extends Fields {
@@ -70,33 +66,6 @@ interface Slot {
   door: number
   main?: Row
   bonus: Row[]
-}
-
-const fieldsOf = ({
-  brand,
-  productName,
-  date,
-  bonus,
-  color,
-  sugar,
-  container,
-}: Fields): Fields => ({
-  brand,
-  productName,
-  date,
-  bonus,
-  color,
-  sugar,
-  container,
-})
-
-// A saved soda as table fields. One that is not linked to a product yet gets its name split.
-function savedFields(entry: Entry, brands: string[]): Fields {
-  const split =
-    entry.brand && entry.productName
-      ? { brand: entry.brand, name: entry.productName }
-      : splitSodaName(entry.name, brands)
-  return fieldsOf({ ...entry, brand: split.brand, productName: split.name })
 }
 
 // Without repeats, whatever their case, in nb order.
@@ -1196,7 +1165,7 @@ export function Sodas({ p }: { p: TestPageProps }) {
       </div>
       {adding && (
         <NewSoda
-          brand={adding.brand}
+          start={{ brand: adding.brand, name: '' }}
           options={p.state.options}
           brands={brandOptions}
           addColor={isAdmin ? colorAdder(p) : undefined}
@@ -1208,9 +1177,6 @@ export function Sodas({ p }: { p: TestPageProps }) {
         <EditProduct
           p={p}
           product={editing.product}
-          onSaved={({ name, ...values }) =>
-            editing.key && update(editing.key, { ...values, productName: name })
-          }
           onClose={() => setEditing(null)}
         />
       )}
