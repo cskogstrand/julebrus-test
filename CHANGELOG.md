@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.28
+
+<!-- release-source: 9c681640258c95fee238166b0bcd2681fb250590 -->
+
+- chore: point release notes at the rewritten history
+- feat: drop the built-in 2025 calendar
+
 ## 0.2.27
 
 <!-- release-source: 67bd3280f173b486b77d261584d2770199bd0929 -->
