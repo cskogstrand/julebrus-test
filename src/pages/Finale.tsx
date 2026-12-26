@@ -105,8 +105,8 @@ export function FinishCalendar({ p, left }: { p: TestPageProps; left: number }) 
               som er gitt, avgjør hvem som vinner.
             </p>
             <p className="muted small">
-              En brus ingen har gitt poeng, får ingen plass. Ombestemmer dere dere, må du åpne luken og trykke
-              «Angre» for hver person.
+              En brus ingen har gitt poeng, får ingen plass. Vil noen likevel smake, trykker du «Angre» for dem
+              i luken.
             </p>
             <ErrorNote>{error}</ErrorNote>
             <Button

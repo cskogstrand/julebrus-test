@@ -44,3 +44,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The question sits inside the centred podium. */
+.finale .dialog {
+  text-align: left;
+}
