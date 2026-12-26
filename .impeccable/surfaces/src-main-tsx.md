@@ -36,7 +36,7 @@ the phone to the next person without leaving the sheet. Everyone trusts that fut
 read who is winning without hunting for it.
 
 FIRST VIEWPORT: Neutral global bar (brand, Kalendere, search, account). Below it the pink test band with the test name in
-44px display weight, period and progress, and the tabs Kalender, Resultater, Deltakere, Oppsett. Main: six-column door grid
+44px display weight, period and progress, and the tabs Luker, Resultater, Oppsett. Main: six-column door grid
 on the left (opened doors as portrait cells, closed doors as quiet numerals, today's door in full ribbon colour); on the right
 today's soda with the primary action "Gi poeng" and who has scored, then the top three. On phones: today's panel first with
 "Gi poeng", then a three-column door grid (four from 480px), tabs as a bottom bar.
