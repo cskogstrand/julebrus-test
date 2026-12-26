@@ -24,7 +24,7 @@ import type { PageProps } from '../model'
 import { Avatar, Bottle, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useRequest } from '../ui'
 import { useUnsaved } from '../unsaved'
 import { PictureField } from './account-picture'
-import { ApiKeys, HomeAssistant } from './home-assistant'
+import { HomeAssistant } from './home-assistant'
 import { EditProduct } from './product-form'
 import './account.css'
 
@@ -1039,12 +1039,7 @@ export default function Admin(p: PageProps) {
         </>
       )}
 
-      {tab === 'home-assistant' && (
-        <>
-          <ApiKeys p={p} />
-          <HomeAssistant tests={p.tests} today={p.today} />
-        </>
-      )}
+      {tab === 'home-assistant' && <HomeAssistant p={p} />}
 
       {tab === 'database' && (
         <section className="stack" aria-labelledby="admin-database">

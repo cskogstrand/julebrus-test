@@ -87,9 +87,8 @@
   gap: 8px 12px;
 }
 .inline-form {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: end;
-  max-width: 760px;
+  max-width: 560px;
 }
 .copy-row .button {
   min-width: 118px;
@@ -109,6 +108,14 @@
 }
 .key-list .error-note {
   flex-basis: 100%;
+}
+
+.code {
+  font-size: var(--t-14);
+}
+.copy-row:has(.code) {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
 }
 
 /* Admin */
