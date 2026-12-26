@@ -6,7 +6,8 @@
 .day > * {
   min-width: 0;
 }
-.day .banner {
+.day .banner,
+.sheet .banner {
   margin: 0;
 }
 .cap {

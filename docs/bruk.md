@@ -70,7 +70,7 @@ Testlederen og administratorer ser alltid alt. Deltakerne kan først gi poeng p�
 
 Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** legger til et halvt poeng. **Legg til notat** er for det du likte, og det som trakk ned.
 
-- **Dine egne poeng** kan du endre til alle rundt bordet er ferdige. Da låses de, og du kan bare endre notatet. Testlederen og administratorer kan alltid rette poeng.
+- **Dine egne poeng** kan du endre til alle rundt bordet er ferdige. Da låses de, og du kan bare endre notatet. Testlederen og administratorer kan alltid rette poeng. Øverst på arket står det når du endrer poeng som er lagret.
 - **Andres poeng** er skjult til alle er ferdige. Imens ser du hvem dere venter på.
 - **Jeg smaker ikke denne** gjør at du står over brusen. Du kan velge det så lenge du kan endre poengene dine. Har du lagret poeng, spør appen først, for de blir slettet. **Angre** tar deg med igjen, helt til alle er ferdige med brusen. Etterpå må testlederen eller en administrator gjøre det. Er du den siste som mangler, spør appen først.
 - **Neste** går rett til neste brus du mangler. Knappen blir rød når alle er ferdige med brusen dere smaker.

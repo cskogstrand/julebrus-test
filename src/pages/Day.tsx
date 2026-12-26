@@ -196,6 +196,8 @@ function Sheet({
   const { busy, error, run } = useRequest()
   const id = useId()
   const mine = person.id === p.me?.id
+  // Not for points saved elsewhere after this draft was begun: those are the conflict's to explain.
+  const changing = !!existing && !!state.previous && !locked && !conflict
 
   function change(patch: Partial<Draft>) {
     const draft = { ...state, ...patch }
@@ -277,7 +279,11 @@ function Sheet({
       }}
     >
       <div className="sheet-head">
-        <h2 className="sheet-title" tabIndex={-1}>
+        <h2
+          className="sheet-title"
+          tabIndex={-1}
+          aria-describedby={changing ? id + 'changing' : undefined}
+        >
           <Avatar name={person.name} userId={person.userId} />
           {locked ? 'Notatet ditt' : mine ? 'Dine poeng' : `Poengene til ${person.name}`}
         </h2>
@@ -291,6 +297,15 @@ function Sheet({
           <X size={20} aria-hidden="true" />
         </button>
       </div>
+      {changing && (
+        <p className="banner" id={id + 'changing'}>
+          <Pencil size={18} aria-hidden="true" />
+          <span>
+            Du endrer poeng som er lagret{!mine && ' for ' + person.name}.
+            {done && ' Snittet og stillingen kan endre seg.'}
+          </span>
+        </p>
+      )}
       {locked ? (
         <div className="stack">
           <p className="muted small">
