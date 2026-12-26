@@ -1,1200 +1,454 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { ClipboardEvent, KeyboardEvent } from 'react'
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  CircleAlert,
-  ClipboardList,
-  CornerDownRight,
-  Rows3,
-  GripVertical,
-  Lock,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-react'
-import type { Product, TasteTest } from '../../shared/types'
-import { brandsOf, byProduct, productKey, sameText, splitSodaName, tidy } from '../../shared/products'
+import { useEffect, useRef, useState } from 'react'
+import { CircleAlert, ClipboardList, CornerDownRight, GripVertical, Pencil, Plus } from 'lucide-react'
+import type { Entry } from '../../shared/types'
+import { brandsOf, byProduct, productKey } from '../../shared/products'
 import { post } from '../api'
-import { count, dateLabel, longDate } from '../format'
-import { addDays, doorNumber, isSugarFree, links, listed, ribbon } from '../model'
+import { count, dateLabel } from '../format'
+import { days, doorNumber, links } from '../model'
+import type { Day, TestPageProps } from '../model'
 import { useUnsaved } from '../unsaved'
-import type { TestPageProps } from '../model'
-import {
-  Bottle,
-  Button,
-  ContainerShape,
-  Dialog,
-  DoorTab,
-  Drop,
-  SodaMeta,
-  SugarIcon,
-  Field,
-  cls,
-  containerKind,
-  useRequest,
-} from '../ui'
-import { colorAdder, EditProduct, NewSoda } from './product-form'
-import { fieldKeys, fieldsOf, savedFields } from './setup-data'
-import type { Fields, ProductValues } from './setup-data'
+import { Bottle, Button, DoorTab, ErrorNote, Field, SodaMeta, cls, useRequest } from '../ui'
+import { colorAdder, EditEntry, NewSoda, SodaPicker } from './product-form'
+import { parseList, rearranged, savedFields, valuesOf } from './setup-data'
+import type { ProductValues } from './setup-data'
 
-type Photo = string | null
+const saved = (entry: Entry) => valuesOf(savedFields(entry, []))
 
-interface Row extends Fields {
-  // The entry id, or a temporary key for a soda that is not saved yet.
-  key: string
-  id?: string
-  photoId?: string
-  // The saved soda's product, which keeps its photos.
-  productId?: string
-  // Unsaved photo choice: a new JPEG, or null to remove the saved one.
-  photo?: Photo
-}
-
-// Unsaved edits, kept apart from the server's entries so a refresh of the state never wipes them.
-interface Draft {
-  changed: Record<string, Partial<Fields>>
-  added: (Fields & { key: string })[]
-  removed: string[]
-  photos: Record<string, Photo>
-}
-const noDraft: Draft = { changed: {}, added: [], removed: [], photos: {} }
-
-interface Slot {
-  date: string
-  door: number
-  main?: Row
-  bonus: Row[]
-}
-
-// Without repeats, whatever their case, in nb order.
-const label = (row: Fields) => tidy(row.brand + ' ' + row.productName)
-const named = (row: Fields) => !!(row.brand.trim() || row.productName.trim())
-const complete = (row: Fields) => !!(row.brand.trim() && row.productName.trim())
-
-function rowsOf(test: TasteTest, draft: Draft, brands: string[]): Row[] {
-  const rows: Row[] = [
-    ...test.entries
-      .filter((entry) => !draft.removed.includes(entry.id))
-      .map((entry) => ({
-        ...savedFields(entry, brands),
-        ...draft.changed[entry.id],
-        key: entry.id,
-        id: entry.id,
-        photoId: entry.photoId,
-        productId: entry.productId,
-      })),
-    ...draft.added,
-  ]
-  return rows.map((row) =>
-    row.key in draft.photos ? { ...row, photo: draft.photos[row.key] } : row,
-  )
-}
-
-// The smallest draft that turns the server's entries into these rows.
-function draftOf(test: TasteTest, rows: Row[], brands: string[]): Draft {
-  const draft: Draft = { changed: {}, added: [], removed: [], photos: {} }
-  const kept = new Set<string>()
-  for (const row of rows) {
-    const entry = test.entries.find((e) => e.id === row.id)
-    if (!entry) {
-      draft.added.push({ ...fieldsOf(row), key: row.key })
-      if (row.photo) draft.photos[row.key] = row.photo
-      continue
-    }
-    kept.add(entry.id)
-    const saved = savedFields(entry, brands)
-    const differs = fieldKeys.filter((key) => row[key] !== saved[key])
-    if (differs.length)
-      draft.changed[entry.id] = Object.fromEntries(differs.map((key) => [key, row[key]]))
-    if (row.photo !== undefined && (row.photo || entry.photoId)) draft.photos[entry.id] = row.photo
-  }
-  draft.removed = test.entries.filter((entry) => !kept.has(entry.id)).map((entry) => entry.id)
-  return draft
-}
-
-// How many sodas have something unsaved. A new row counts once it has a brand or a name.
-function unsavedCount(draft: Draft) {
-  const keys = new Set([...Object.keys(draft.changed), ...draft.removed])
-  for (const row of draft.added) if (named(row)) keys.add(row.key)
-  for (const key of Object.keys(draft.photos))
-    if (!draft.added.some((row) => row.key === key)) keys.add(key)
-  return keys.size
-}
-
-const changes = (n: number) => (n === 1 ? '1 ulagret endring' : n + ' ulagrede endringer')
-
-const addChoice = '\u0000add'
-
-// A product variant as one select value: name, colour, sugar and container.
-const sep = '\u0001'
-type Variant = Pick<Fields, 'productName' | 'color' | 'sugar' | 'container'>
-const variantKey = (v: Variant) => [v.productName, v.color, v.sugar, v.container].join(sep)
-function variantOf(key: string): Variant {
-  const [productName = '', color = '', sugar = '', container = ''] = key.split(sep)
-  return { productName, color, sugar, container }
-}
-// "Julebrus – Rød, med sukker, Glassflaske": sodas with the same name differ only in these.
-function variantLabel(key: string) {
-  const v = variantOf(key)
-  const sugar = v.sugar && (isSugarFree(v.sugar) ? 'sukkerfri' : 'med sukker')
-  return [v.productName, [v.color || 'ukjent farge', sugar, v.container].filter(Boolean).join(', ')].join(' – ')
-}
-
-// A list to choose from. Its last choice, "Ny brus …", opens the form for a soda the lists do not have.
-function Pick({
-  id,
-  current,
-  options,
-  empty,
-  first,
-  disabled,
-  invalid,
-  note,
-  label,
-  labelOf,
-  taken,
-  onChange,
-  onAdd,
-  onKeyDown,
-  onPaste,
-}: {
-  id: string
-  // The chosen option.
-  current: string
-  labelOf?: (option: string) => string
-  // Where another soda of the calendar already has the option, which greys it out.
-  taken?: (option: string) => string
-  options: string[]
-  // The list's first choice, for no value.
-  empty: string
-  // The row's first control, where Enter and ?dato= land.
-  first?: boolean
-  disabled?: boolean
-  invalid?: boolean
-  // The id of the row's message about a missing value.
-  note?: string
-  label: string
-  onChange: (value: string) => void
-  onAdd: () => void
-  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
-  onPaste: (event: ClipboardEvent<HTMLElement>) => void
-}) {
-  const known = options.find((option) => sameText(option, current))
-  return (
-    <div className="pick">
-      <select
-        id={id}
-        disabled={disabled}
-        aria-label={label}
-        aria-invalid={invalid || undefined}
-        aria-describedby={(invalid && note) || undefined}
-        data-name={first || undefined}
-        data-product={first ? undefined : true}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        value={known ?? ''}
-        onChange={(event) => {
-          const choice = event.currentTarget.value
-          if (choice === addChoice) onAdd()
-          else onChange(choice)
-        }}
-      >
-        <option value="">{empty}</option>
-        {options.map((option) => {
-          const used = option !== known && taken?.(option)
-          return (
-            <option key={option} value={option} disabled={!!used}>
-              {(labelOf ? labelOf(option) : option) + (used ? ` (allerede i ${used})` : '')}
-            </option>
-          )
-        })}
-        {!disabled && <option value={addChoice}>Ny brus …</option>}
-      </select>
-    </div>
-  )
-}
-
-// One soda per line. Tab-separated columns are Merke, Navn, Farge, Sukker and Emballasje, as copied
-// from a spreadsheet; other lines are split into brand and name.
-function parseLine(
-  line: string,
-  brands: string[],
-  options: TestPageProps['state']['options'],
-): Partial<Fields> {
-  const cells = line.split('\t').map(tidy)
-  if (cells.length < 2) {
-    const { brand, name } = splitSodaName(line, brands)
-    return { brand, productName: name }
-  }
-  const [brand, productName, color = '', sugar = '', container = ''] = cells
-  const pick = (list: { name: string }[], value: string) => listed(list, value)?.name ?? ''
-  return {
-    brand: brand.slice(0, 80),
-    productName: productName.slice(0, 80),
-    color: pick(options.colors, color),
-    sugar: pick(options.sugars, sugar),
-    container: pick(options.containers, container),
-  }
-}
-
+// Sodas by the line, shown as they will be saved before they are.
 function PasteList({
+  p,
   free,
-  onAdd,
+  text,
+  onText,
   onClose,
 }: {
-  free: number
-  onAdd: (text: string) => void
-  onClose: () => void
+  p: TestPageProps
+  free: Day[]
+  text: string
+  onText: (text: string) => void
+  // Absent in an empty calendar, where the list is the way in.
+  onClose?: () => void
 }) {
-  const [text, setText] = useState('')
+  const { test } = p
+  const { busy, error, run } = useRequest()
+  useUnsaved(!!text.trim() && 'Listen er ikke lagt inn i kalenderen.')
+  const { products, options } = p.state
+  const sodas = parseList(text, { products, options, tests: p.tests })
+  const placed = sodas.slice(0, free.length)
+  const left = sodas.slice(free.length)
+  const lines = text.split(/\r\n|\r|\n/)
+  const twin = (soda: ProductValues, index: number) => {
+    const key = productKey(soda)
+    const entry = test.entries.find((other) => productKey(saved(other)) === key)
+    if (entry) return doorNumber(test, entry.date)
+    const first = placed.findIndex((other) => productKey(other.soda) === key)
+    return first >= 0 && first < index ? free[first].door : undefined
+  }
+  const useBrand = (line: number, soda: ProductValues, brand: string) =>
+    onText(
+      lines
+        .map((old, i) =>
+          i !== line
+            ? old
+            : old.includes('\t')
+              ? [brand, soda.name, soda.color, soda.sugar, soda.container].join('\t')
+              : brand + ' - ' + soda.name,
+        )
+        .join('\n'),
+    )
+
+  const save = () =>
+    run(async () => {
+      await post('tests/' + encodeURIComponent(test.id) + '/calendar', {
+        entries: [
+          ...rearranged(test, '', brandsOf(products), {}),
+          ...placed.map(({ soda: { name, ...rest } }, i) => ({
+            ...rest,
+            productName: name,
+            name: rest.brand + ' ' + name,
+            date: free[i].date,
+            bonus: false,
+          })),
+        ],
+      })
+      await p.reload()
+      p.notify(count(placed.length, 'brus', 'bruser') + ' lagt inn.')
+      // What found no door stays in the field.
+      onText(left.map(({ line }) => lines[line]).join('\n'))
+      if (!left.length) onClose?.()
+    })
+
   return (
     <form
-      className="card stack"
+      className="card stack paste"
       onSubmit={(event) => {
         event.preventDefault()
-        onAdd(text)
+        void save()
       }}
     >
       <Field
-        label="Én brus per linje"
-        hint={
-          free
-            ? `Brusene legges på de ledige lukene i rekkefølge, fra den første. ${count(free, 'luke er ledig', 'luker er ledige')}. Fra et regneark kan du lime inn kolonnene Merke, Navn, Farge, Sukker og Emballasje direkte.`
-            : 'Alle lukene har en brus. Fjern en brus for å få plass til flere.'
-        }
+        label="Lim inn en liste"
+        hint="Én brus per linje, eller kolonnene Merke, Navn, Farge, Sukker og Emballasje fra et regneark."
       >
         <textarea
-          autoFocus
-          rows={6}
+          autoFocus={!!onClose}
+          rows={onClose || text ? 6 : 3}
           value={text}
-          placeholder={'Ringnes Julebrus\nHansa Julebrus\nAass Julebrus'}
-          onChange={(event) => setText(event.currentTarget.value)}
+          placeholder={'Ringnes Julebrus\nHansa Julebrus'}
+          onChange={(event) => onText(event.currentTarget.value)}
         />
       </Field>
-      <div className="row">
-        <Button type="submit" disabled={!text.trim() || !free}>
-          Legg inn i kalenderen
-        </Button>
-        <Button variant="quiet" onClick={onClose}>
-          Avbryt
-        </Button>
-      </div>
+      {placed.length > 0 && (
+        <ol className="paste-list" aria-label="Slik blir det">
+          {placed.map(({ line, soda, isNew, similar, unknown }, i) => {
+            const door = twin(soda, i)
+            return (
+              <li key={line}>
+                <DoorTab n={free[i].door} />
+                <div>
+                  <span className="paste-name">
+                    <b>{soda.brand}</b> {soda.name}
+                  </span>
+                  <SodaMeta entry={soda} />
+                  {isNew && <span className="chip info">Ny</span>}
+                  {similar.map((brand) => (
+                    <button
+                      key={brand}
+                      type="button"
+                      className="link"
+                      onClick={() => useBrand(line, soda, brand)}
+                    >
+                      Mente du {brand}?
+                    </button>
+                  ))}
+                  {unknown.length > 0 && (
+                    <small>
+                      {unknown.map((value) => `«${value}»`).join(' og ')} finnes ikke i valgene og tas ikke med.
+                    </small>
+                  )}
+                  {door !== undefined && <small>Samme brus er også i luke {door}.</small>}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      {placed.some(({ isNew }) => isNew) && (
+        <p className="muted small">
+          «Ny» finnes ikke fra før. Er merket delt feil, skriv « - » mellom merke og navn.
+        </p>
+      )}
+      {left.length > 0 && (
+        <p className="error-note">
+          <CircleAlert size={16} aria-hidden="true" />
+          {free.length
+            ? `Det er ${count(free.length, 'ledig luke', 'ledige luker')}. ${count(left.length, 'brus', 'bruser')} får ikke plass og blir stående i feltet.`
+            : 'Alle lukene har en brus. Fjern en brus for å få plass til flere.'}
+        </p>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+      {(onClose || placed.length > 0) && (
+        <div className="row">
+          <Button type="submit" disabled={!placed.length} busy={busy && 'Legger inn …'}>
+            {placed.length ? 'Legg inn ' + count(placed.length, 'brus', 'bruser') : 'Legg inn'}
+          </Button>
+          {onClose && (
+            <Button
+              variant="quiet"
+              disabled={busy}
+              onClick={() => {
+                onText('')
+                onClose()
+              }}
+            >
+              Avbryt
+            </Button>
+          )}
+        </div>
+      )}
     </form>
   )
 }
 
+// Every door with its soda. A soda opens the edit dialog, an empty door the list of sodas; both save at once.
 export function Sodas({ p }: { p: TestPageProps }) {
   const { test } = p
-  const products = p.state.products
-  const brands = brandsOf(products)
-  // How many sodas in the calendars use each product.
-  const uses = new Map<string, number>()
-  for (const entry of p.tests.flatMap((t) => t.entries))
-    if (entry.productId) uses.set(entry.productId, (uses.get(entry.productId) ?? 0) + 1)
-  const uid = useId()
-  const root = useRef<HTMLElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const alert = useRef<HTMLDivElement>(null)
-  const [draft, setDraft] = useState(noDraft)
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
-  const [message, setMessage] = useState('')
+  const path = 'tests/' + encodeURIComponent(test.id)
+  const slots = days(test)
+  const main = (day: Day) => day.entries.find((entry) => !entry.bonus)
+  const free = slots.filter((day) => !main(day))
+  const bonuses = test.entries.filter((entry) => entry.bonus).length
+  const { busy, error, run } = useRequest()
+  const [editing, setEditing] = useState<string>()
+  // The door that gets the next picked soda. `on` goes on to the next empty door after each.
+  const [picking, setPicking] = useState<{ date: string; bonus?: boolean; on?: boolean; status?: string }>()
+  const [adding, setAdding] = useState<Pick<ProductValues, 'brand' | 'name'>>()
   const [pasting, setPasting] = useState(false)
-  const [discarding, setDiscarding] = useState(false)
-  // An admin's edit of a soda's product, for every calendar.
-  // `key` is an unsaved row that follows the product's new values.
-  const [editing, setEditing] = useState<{ product: Product; key?: string } | null>(null)
-  const isAdmin = p.state.user?.role === 'admin'
-  const [drag, setDrag] = useState<{ from: string; over?: string } | null>(null)
-  // The new soda's form, for a row or an empty date.
-  const [adding, setAdding] = useState<{
-    date: string
-    key?: string
-    brand: string
-  } | null>(null)
-  // Set by a save that was stopped by rows with only a brand or only a name.
-  const [checked, setChecked] = useState(false)
-  const request = useRequest()
-  const serial = useRef(0)
-  // Selectors to try, in order, for where focus goes after the next render.
-  const focusNext = useRef<string[] | null>(null)
-  const dragFrom = useRef<string | null>(null)
-  const blockedDoor = useRef<number | null>(null)
+  const [text, setText] = useState('')
+  const [drag, setDrag] = useState<{ from: string; over?: string }>()
 
-  const rows = rowsOf(test, draft, brands)
-  const unsaved = unsavedCount(draft)
-  // Sodas by product, saved and unsaved, so a soda that is in the calendar twice is flagged.
-  const groups = byProduct(rows.filter(complete).map((row) => ({ ...row, name: row.productName })))
-  const repeated = [...groups.values()].filter((list) => list.length > 1)
-  const twins = (row: Row) =>
-    (groups.get(productKey({ ...row, name: row.productName })) ?? []).filter((other) => other.key !== row.key)
-  const doorsOf = (list: Row[]) =>
-    new Intl.ListFormat('nb').format(
-      list.map((row) => `luke ${doorNumber(test, row.date)}${row.bonus ? ' (bonus)' : ''}`),
-    )
-  const scoreCount = new Map<string, number>()
-  for (const score of test.scores)
-    scoreCount.set(score.entryId, (scoreCount.get(score.entryId) ?? 0) + 1)
-  // A soda that has scores stays on its date.
-  const locked = (row?: Row) => !!row?.id && scoreCount.has(row.id)
-
-  const slots: Slot[] = []
-  for (let date = test.startDate; date <= test.endDate; date = addDays(date, 1))
-    slots.push({
-      date,
-      door: doorNumber(test, date),
-      main: rows.find((row) => row.date === date && !row.bonus),
-      bonus: rows.filter((row) => row.date === date && row.bonus),
-    })
-  const isFree = (slot: Slot) => !slot.main || (!named(slot.main) && !locked(slot.main))
-  const free = slots.filter(isFree)
-  const filled = slots.length - free.length
-  const bonusCount = rows.filter((row) => row.bonus && named(row)).length
-  const index = (date: string) => slots.findIndex((slot) => slot.date === date)
-  const when = (date: string) =>
-    date === p.today
-      ? 'i dag ' + dateLabel(date)
-      : dateLabel(date, { weekday: 'short', day: 'numeric', month: 'short' })
-
-  useUnsaved(
-    unsaved > 0 &&
-      `Du har ${changes(unsaved)} i brustabellen. ${unsaved === 1 ? 'Den' : 'De'} går tapt hvis du forlater siden uten å lagre.`,
-  )
-
-  useLayoutEffect(() => {
-    const selectors = focusNext.current
-    if (!selectors) return
-    focusNext.current = null
-    for (const selector of selectors) {
-      const element = root.current?.querySelector<HTMLElement>(selector)
-      element?.focus()
-      if (element && document.activeElement === element) break
-    }
-  })
-
-  // ?dato= edits that date's sodas alone, with their details open, until "Rediger alle" drops it.
+  // ?dato= opens that door's soda, or the list of sodas when it is empty.
   const wanted = p.route.query.dato
-  const only = slots.find((slot) => slot.date === wanted)
-  const shown = only ? [only] : slots
-  const follow = (date: string) => only && p.go(links.setup(test.id, 'bruser', date), true)
   useEffect(() => {
-    if (!wanted) return
-    expand(wanted, ...rows.filter((row) => row.date === wanted && row.bonus).map((row) => row.key))
-    focusNext.current = [`tr[data-date="${CSS.escape(wanted)}"] [data-name]`]
+    const day = slots.find(({ date }) => date === wanted)
+    if (!day) return
+    const entry = day.entries[0]
+    if (entry) setEditing(entry.id)
+    else setPicking({ date: day.date })
   }, [wanted])
+  const close = () => {
+    setEditing(undefined)
+    setPicking(undefined)
+    setAdding(undefined)
+    if (wanted) p.go(links.setup(test.id), true)
+  }
 
+  // A list copied from anywhere can be pasted straight onto the page.
+  const paste = useRef<(event: ClipboardEvent) => void>(undefined)
+  paste.current = (event) => {
+    const target = event.target as HTMLElement
+    const list = event.clipboardData?.getData('text') ?? ''
+    if (!/[\n\t]/.test(list.trim()) || target.closest?.('input, textarea, dialog')) return
+    if (document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    setPasting(true)
+    setText(list)
+  }
   useEffect(() => {
-    if (!request.error) return
-    alert.current?.scrollIntoView({ block: 'center' })
-    alert.current?.focus({ preventScroll: true })
-  }, [request.error])
+    const listen = (event: ClipboardEvent) => paste.current?.(event)
+    document.addEventListener('paste', listen)
+    return () => document.removeEventListener('paste', listen)
+  }, [])
 
-  // Rows are opened by date, bonus sodas by their key, so a date stays open while its soda is created.
-  const openKey = (slot: Slot, row: Row | undefined, bonus: boolean) => (bonus && row ? row.key : slot.date)
-  const expand = (...keys: string[]) => setOpen((current) => new Set([...current, ...keys]))
+  // A soda that is in the calendar twice is flagged on both rows.
+  const groups = byProduct(test.entries.map((entry) => ({ ...saved(entry), entry })))
+  const twins = (entry: Entry) =>
+    (groups.get(productKey(saved(entry))) ?? []).flatMap((x) => (x.entry.id === entry.id ? [] : [x.entry]))
+  const scores = (id: string) => test.scores.filter((score) => score.entryId === id).length
 
-  function edit(change: (rows: Row[]) => Row[]) {
-    if (request.busy) return
-    setDraft((current) => draftOf(test, change(rowsOf(test, current, brands)), brands))
-  }
-  const update = (key: string, patch: Partial<Row>) =>
-    edit((list) => list.map((row) => (row.key === key ? { ...row, ...patch } : row)))
-  const newRow = (date: string, bonus = false): Row => ({
-    key: 'ny-' + ++serial.current,
-    brand: '',
-    productName: '',
-    date,
-    bonus,
-    color: '',
-    sugar: '',
-    container: '',
-  })
-
-  // The brands of the catalog and the table, so a select can always show its row's brand.
-  const brandOptions = brandsOf([...products, ...rows.filter((row) => row.brand.trim())])
-
-  // Every variant of the brand's names in the catalog and the table.
-  function variantOptions(row: Row) {
-    const items = [...products.map((item) => ({ ...item, productName: item.name })), ...rows]
-    const seen = new Map<string, string>()
-    for (const item of items) {
-      if (!item.productName.trim() || !sameText(item.brand, row.brand)) continue
-      const key = variantKey(item)
-      seen.set(key.toLocaleLowerCase('nb'), seen.get(key.toLocaleLowerCase('nb')) ?? key)
-    }
-    return [...seen.values()].sort((a, b) => variantLabel(a).localeCompare(variantLabel(b), 'nb'))
-  }
-
-  // A new brand and name start from the variant most sodas of that product have.
-  function prefill<T extends Fields>(row: T): T {
-    if (!complete(row) || row.color || row.sugar || row.container) return row
-    const best = products
-      .filter((item) => sameText(item.brand, row.brand) && sameText(item.name, row.productName))
-      .sort((a, b) => (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0))[0]
-    return best ? { ...row, color: best.color, sugar: best.sugar, container: best.container } : row
-  }
-
-  function rename(date: string, row: Row | undefined, patch: Partial<Fields>) {
-    if (!row) {
-      if (!patch.brand && !patch.productName) return
-      const created = prefill({ ...newRow(date), ...patch })
-      edit((list) => [...list, created])
-      return
-    }
-    // Name, colour, sugar and container belong to the brand's product, so a new brand starts without them.
-    const next =
-      patch.brand !== undefined && !sameText(patch.brand, row.brand)
-        ? {
-            ...row,
-            productName: '',
-            color: '',
-            sugar: '',
-            container: '',
-            ...patch,
-          }
-        : { ...row, ...patch }
-    // An unsaved soda with nothing left in it is an empty date again.
-    const blank = !named(next) && !row.id && !row.bonus && !row.photo
-    if (blank) edit((list) => list.filter((other) => other.key !== row.key))
-    else update(row.key, prefill(next))
-  }
-
-  function add({ name, ...values }: ProductValues, photo?: string) {
-    if (!adding) return
-    const fields = { ...values, productName: name, ...(photo && { photo }) }
-    if (adding.key) update(adding.key, fields)
-    else edit((list) => [...list, { ...newRow(adding.date), ...fields }])
-    setAdding(null)
-  }
-
-  // Puts one soda per line on `at` (when given) and then on the free dates that follow.
-  function fill(text: string, at?: { date: string; key?: string }) {
-    const lines = text
-      .split(/\r\n|\r|\n/)
-      .filter((line) => line.trim())
-      .map((line) => parseLine(line, brands, p.state.options))
-    const targets = [
-      ...(at ? [at] : []),
-      ...free.filter((slot) => !at || slot.date > at.date).map((slot) => ({ date: slot.date })),
-    ].slice(0, lines.length)
-    if (!targets.length) return
-    const created = targets.map((target, i) => prefill({ ...newRow(target.date), ...lines[i] }))
-    const keep = (row: Row, line: Partial<Fields>) =>
-      prefill({
-        ...row,
-        ...Object.fromEntries(Object.entries(line).filter(([, value]) => value)),
-        brand: line.brand ?? '',
-        productName: line.productName ?? '',
+  function put({ brand, name, color, sugar, container }: ProductValues, photo?: string) {
+    if (!picking) return
+    const { date, bonus = false, on } = picking
+    void run(async () => {
+      await post(path + '/entries', {
+        brand,
+        productName: name,
+        name: brand + ' ' + name,
+        color,
+        sugar,
+        container,
+        date,
+        bonus,
+        photo,
       })
-    edit((list) => {
-      let next = list
-      targets.forEach((target: { date: string; key?: string }, i) => {
-        if (target.key) {
-          next = next.map((row) => (row.key === target.key ? keep(row, lines[i]) : row))
-        } else {
-          next = next.filter((row) => row.bonus || row.date !== target.date)
-          next.push(created[i])
-        }
-      })
-      return next
-    })
-    const left = lines.length - targets.length
-    setMessage(
-      `${count(targets.length, 'brus', 'bruser')} lagt inn.` +
-        (left ? ` ${left} fikk ikke plass: kalenderen har ikke flere ledige datoer.` : ''),
-    )
-    return targets[0].date
-  }
-
-  function paste(event: ClipboardEvent<HTMLElement>, date: string, row?: Row) {
-    const text = event.clipboardData.getData('text')
-    if (!/[\r\n\t]/.test(text.trim())) return
-    event.preventDefault()
-    fill(text, { date, key: row?.key })
-  }
-
-  function nextName(event: KeyboardEvent<HTMLElement>, date: string) {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-    event.preventDefault()
-    const next = shown.find((slot) => slot.date > date)
-    if (!next) return
-    expand(next.date)
-    focusNext.current = [`tr[data-date="${next.date}"] [data-name]`]
-  }
-
-  // The nearest date in that direction whose soda is not locked.
-  function reach(date: string, step: 1 | -1) {
-    for (let i = index(date) + step; slots[i]; i += step)
-      if (!locked(slots[i].main)) return slots[i]
-  }
-
-  function swap(from: Slot, to: Slot) {
-    setOpen((current) => {
-      const next = new Set(current)
-      const [a, b] = [current.has(from.date), current.has(to.date)]
-      for (const [date, on] of [[to.date, a], [from.date, b]] as const)
-        if (on) next.add(date)
-        else next.delete(date)
-      return next
-    })
-    edit((list) =>
-      list.map((row) =>
-        row.bonus
-          ? row
-          : row.date === from.date
-            ? { ...row, date: to.date }
-            : row.date === to.date
-              ? { ...row, date: from.date }
-              : row,
-      ),
-    )
-    const other = to.main && label(to.main)
-    return (
-      `${(from.main && label(from.main)) || 'Brusen'} flyttet til luke ${to.door}, ${longDate(to.date)}.` +
-      (other ? ` ${other} flyttet til luke ${from.door}.` : '')
-    )
-  }
-
-  function move(from: Slot, step: 1 | -1) {
-    const to = reach(from.date, step)
-    if (!from.main || !to) return
-    const skipped = Math.abs(index(to.date) - index(from.date)) - 1
-    setMessage(
-      swap(from, to) +
-        (skipped
-          ? ` Hoppet over ${skipped === 1 ? 'én luke som er låst' : skipped + ' luker som er låst'}.`
-          : ''),
-    )
-    follow(to.date)
-    const target = `tr[data-date="${to.date}"] `
-    focusNext.current = [
-      `${target}[data-move="${step}"]:enabled`,
-      `${target}[data-move]:enabled`,
-      `${target}[data-name]`,
-      `${target}.sum`,
-    ]
-  }
-
-  function drop(to: Slot) {
-    const from = slots[index(dragFrom.current ?? '')]
-    if (from?.main && from !== to && !locked(to.main)) setMessage(swap(from, to))
-    // The handle may be gone after the swap, and then no dragend arrives.
-    blockedDoor.current = null
-    endDrag()
-  }
-
-  function endDrag() {
-    if (blockedDoor.current != null)
-      setMessage(
-        `Luke ${blockedDoor.current} har poeng og er låst til datoen. Brusen ble ikke flyttet.`,
-      )
-    dragFrom.current = blockedDoor.current = null
-    setDrag(null)
-  }
-
-  function addBonus(date: string) {
-    const row = newRow(date, true)
-    edit((list) => [...list, row])
-    expand(row.key)
-    focusNext.current = [`tr[data-row="${row.key}"] [data-name]`]
-  }
-
-  function remove(row: Row, door: number) {
-    edit((list) => list.filter((other) => other.key !== row.key))
-    setMessage(`${label(row) || (row.bonus ? 'Bonusbrusen' : 'Brusen')} fjernet fra luke ${door}.`)
-    focusNext.current = [`tr[data-date="${row.date}"] [data-name]`, `tr[data-date="${row.date}"] .sum`]
-  }
-
-  function discard() {
-    setDraft(noDraft)
-    setMessage('')
-    setChecked(false)
-    setDiscarding(false)
-    request.setError('')
-    p.notify('Endringene er forkastet.')
-    focusNext.current = ['h2']
-  }
-
-  function save() {
-    const half = rows.find((row) => named(row) && !complete(row))
-    const nameless = rows.find((row) => locked(row) && !named(row))
-    setChecked(!!half)
-    const bad = half ?? nameless
-    if (bad) expand(bad.bonus ? bad.key : bad.date)
-    if (half) {
-      request.setError(
-        `Brusen i luke ${doorNumber(test, half.date)} mangler ${half.brand.trim() ? 'navn' : 'merke'}. Velg begge, eller tøm raden.`,
-      )
-      return
-    }
-    if (nameless) {
-      request.setError(
-        `Brusen i luke ${doorNumber(test, nameless.date)} har poeng og kan ikke stå uten merke og navn. Velg dem igjen.`,
-      )
-      return
-    }
-    const path = 'tests/' + encodeURIComponent(test.id)
-    void request.run(async () => {
-      const list = rows.filter(complete)
-      const entries = list.map((row) => {
-        const brand = tidy(row.brand)
-        const productName = tidy(row.productName)
-        return { ...fieldsOf(row), brand, productName, id: row.id, name: brand + ' ' + productName }
-      })
-      const { ids } = await post<{ ids: string[] }>(path + '/calendar', { entries }).catch(
-        (cause: Error) => {
-          throw new Error(
-            cause.message + ' Ingenting ble lagret, og endringene dine står fortsatt i tabellen.',
-          )
-        },
-      )
-      // The calendar is saved. Photos go one by one; the ones that fail stay unsaved for a new try.
-      const photos: Draft['photos'] = {}
-      const failed: string[] = []
-      let reason = ''
-      for (const [i, row] of list.entries()) {
-        if (row.photo === undefined) continue
-        try {
-          await post(path + '/entries', { ...entries[i], id: ids[i], photo: row.photo })
-        } catch (cause) {
-          photos[ids[i]] = row.photo
-          failed.push(`«${entries[i].name}»`)
-          reason = cause instanceof Error ? cause.message : ''
-        }
-      }
       await p.reload()
-      setDraft({ ...noDraft, photos })
-      setMessage('')
-      if (failed.length)
-        throw new Error(
-          `Kalenderen er lagret, men bildet av ${failed.join(', ')} ble ikke lastet opp. ${reason} Trykk «Lagre endringer» for å prøve igjen.`,
-        )
-      p.notify(unsaved === 1 ? 'Endringen er lagret.' : unsaved + ' endringer er lagret.')
-      heading.current?.focus({ preventScroll: true })
+      const done = `${brand} ${name} er lagt i luke ${doorNumber(test, date)}.`
+      setAdding(undefined)
+      const next = on && free.find((day) => day.date > date)
+      if (next) return setPicking({ date: next.date, on, status: done })
+      close()
+      p.notify(done)
     })
   }
 
-  // The selector of a row, ready for a control inside it.
-  const place = (slot: Slot, row: Row | undefined, bonus: boolean) =>
-    bonus && row ? `tr[data-row="${row.key}"] ` : `tr[data-date="${slot.date}"] `
+  function drop(to: Day) {
+    const from = slots.find(({ date }) => date === drag?.from)
+    const entry = from && main(from)
+    setDrag(undefined)
+    if (!entry || from === to) return
+    void run(async () => {
+      await post(path + '/calendar', {
+        entries: rearranged(test, entry.id, brandsOf(p.state.products), { date: to.date }),
+      })
+      await p.reload()
+      const other = main(to)
+      p.notify(
+        `${entry.name} er flyttet til luke ${to.door}.` +
+          (other ? ` ${other.name} er flyttet til luke ${from.door}.` : ''),
+      )
+    })
+  }
 
-  function line(slot: Slot, row: Row | undefined, bonus: boolean) {
-    const fixed = locked(row)
-    const name = row && label(row)
-    // A save was stopped because this row has only a brand or only a name.
-    const half = checked && !!row && named(row) && !complete(row)
-    const repeats = row && complete(row) ? twins(row) : []
-    const where = `luke ${slot.door}, ${when(slot.date)}`
-    const about = name ? `${name}, ${where}` : where
-    const chosen = !!row?.productName.trim()
-    // The catalog product with the row's values, also for a variant that is picked but not saved yet.
-    const product =
-      row && chosen
-        ? products.find(
-            (item) => productKey(item) === productKey({ ...row, name: row.productName }),
-          )
-        : undefined
-    const id = uid + (row && bonus ? row.key : slot.date)
-    const key = openKey(slot, row, bonus)
-    const isOpen = open.has(key)
-    const n = test.participants.length
-    const scores = (row?.id && scoreCount.get(row.id)) || 0
-    const today = slot.date === p.today
+  function row(day: Day, entry?: Entry) {
+    const given = entry ? scores(entry.id) : 0
+    const movable = !!entry && !entry.bonus && !given
+    const lacks = entry
+      ? [!entry.color && 'farge', !entry.sugar && 'sukker', !entry.container && 'emballasje'].filter(
+          (fact) => fact !== false,
+        )
+      : []
+    const doubles = entry ? twins(entry) : []
     return (
-      <Fragment key={row && bonus ? row.key : slot.date}>
-        <tr
-          className={cls(
-            'soda-row',
-            !row && 'vacant',
-            bonus && 'bonus',
-            isOpen && 'open',
-            !bonus && drag?.over === slot.date && 'drop',
-            !bonus && drag?.from === slot.date && 'dragging',
-          )}
-          {...(bonus ? { 'data-row': row!.key } : { 'data-date': slot.date })}
-          onDragOver={(event) => {
-            const from = dragFrom.current
-            if (!from) return
-            // A soda can be dropped on another date's row, unless the soda there is locked.
-            const target = !bonus && !fixed && from !== slot.date
-            blockedDoor.current = !bonus && fixed ? slot.door : null
-            const over = target ? slot.date : undefined
-            if (drag?.over !== over) setDrag({ from, over })
-            if (!target) return
-            event.preventDefault()
-            event.dataTransfer.dropEffect = 'move'
-          }}
-          onDrop={(event) => {
-            if (!dragFrom.current || bonus) return
-            event.preventDefault()
-            drop(slot)
-          }}
+      <li
+        key={entry?.id ?? day.date}
+        className={cls(
+          entry?.bonus && 'bonus',
+          !entry && 'vacant',
+          drag?.over === day.date && !entry?.bonus && 'drop',
+        )}
+        onDragOver={(event) => {
+          if (!drag || entry?.bonus || given || drag.from === day.date) return
+          event.preventDefault()
+          if (drag.over !== day.date) setDrag({ ...drag, over: day.date })
+        }}
+        onDrop={(event) => {
+          event.preventDefault()
+          drop(day)
+        }}
+      >
+        {movable && (
+          <span
+            className="grip"
+            draggable
+            title="Dra for å bytte dag"
+            aria-hidden="true"
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', entry.name)
+              const line = event.currentTarget.closest('li')
+              if (line) event.dataTransfer.setDragImage(line, 24, 24)
+              // Chrome ends a drag when its source re-renders inside dragstart.
+              setTimeout(() => setDrag({ from: day.date }))
+            }}
+            onDragEnd={() => setDrag(undefined)}
+          >
+            <GripVertical size={16} />
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => (entry ? setEditing(entry.id) : setPicking({ date: day.date, on: true }))}
         >
-          <td className="c-sum">
-            <button
-              type="button"
-              className="sum"
-              aria-expanded={isOpen}
-              onClick={() =>
-                setOpen((current) => {
-                  const next = new Set(current)
-                  if (!next.delete(key)) next.add(key)
-                  return next
-                })
-              }
-            >
-              {bonus ? (
-                <CornerDownRight className="bonus-mark" size={16} aria-hidden="true" />
-              ) : (
-                <DoorTab n={slot.door} />
-              )}
-              {row?.photo ? (
-                <img className="bottle bottle-s" src={row.photo} alt="" />
-              ) : (
-                <Bottle
-                  entry={{
-                    color: row?.color ?? '',
-                    container: row?.container,
-                    photoId: row?.photo === null ? undefined : row?.photoId,
-                    productId: row?.productId,
-                  }}
-                  testId={test.id}
-                  size="s"
-                />
-              )}
-              <span className="sum-text">
-                <b>{name || (bonus ? 'Ny bonusbrus' : row?.id ? 'Uten navn' : 'Ledig luke')}</b>
-                <span className="sum-line">
-                  {(bonus ? 'Bonus ' : '') + when(slot.date)}
-                  {row && <SodaMeta entry={row} />}
-                  {scores > 0 && <span>{`${scores}/${n} poeng`}</span>}
-                  {repeats.length > 0 && <span className="chip warn">Duplikat</span>}
-                </span>
-              </span>
-              {fixed && <Lock size={14} aria-label="Låst" />}
-              <ChevronDown className="sum-chevron" size={20} aria-hidden="true" />
-            </button>
-          </td>
-          <td className="c-door">
-            <div className="slot-door">
-              {bonus ? (
-                <>
-                  <CornerDownRight className="bonus-mark" size={16} aria-hidden="true" />
-                  <select
-                    className="bonus-date"
-                    aria-label={`Dato for bonusbrusen ${about}`}
-                    value={slot.date}
-                    disabled={fixed}
-                    onChange={(event) => {
-                      const date = event.currentTarget.value
-                      update(row!.key, { date })
-                      follow(date)
-                      setMessage(
-                        `${name || 'Bonusbrusen'} flyttet til luke ${doorNumber(test, date)}, ${longDate(date)}.`,
-                      )
-                      focusNext.current = [`tr[data-row="${row!.key}"] select`]
-                    }}
-                  >
-                    {slots.map((other) => (
-                      <option key={other.date} value={other.date}>
-                        Bonus {dateLabel(other.date)}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              ) : (
-                <>
-                  {row && !fixed && (
-                    <span
-                      className="grip"
-                      draggable
-                      title="Dra for å bytte dato"
-                      aria-hidden="true"
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = 'move'
-                        event.dataTransfer.setData('text/plain', label(row))
-                        const tr = event.currentTarget.closest('tr')
-                        if (tr) event.dataTransfer.setDragImage(tr, 24, 24)
-                        dragFrom.current = slot.date
-                        // Chrome ends a drag when its source re-renders inside dragstart.
-                        setTimeout(() => dragFrom.current && setDrag({ from: slot.date }))
-                      }}
-                      onDragEnd={endDrag}
-                    >
-                      <GripVertical size={16} />
-                    </span>
-                  )}
-                  <DoorTab n={slot.door} />
-                  <label className={cls('slot-date', today && 'today')} htmlFor={id}>
-                    {today ? 'I dag ' + dateLabel(slot.date) : when(slot.date)}
-                  </label>
-                </>
-              )}
-              {fixed && (
-                <span className="lock-mark" role="img" aria-label="Har poeng – låst til datoen">
-                  <Lock size={14} aria-hidden="true" />
-                  <span aria-hidden="true">Låst</span>
-                </span>
-              )}
-            </div>
-          </td>
-          <td className="c-name">
-            <div className="name">
-              <Pick
-                id={id}
-                first
-                current={row?.brand ?? ''}
-                options={brandOptions}
-                empty={
-                  row?.id && !named(row)
-                    ? fixed
-                      ? 'Må ha merke'
-                      : 'Fjernes når du lagrer'
-                    : 'Velg merke'
-                }
-                invalid={(fixed && !!row && !named(row)) || (half && !row.brand.trim())}
-                note={half ? id + 'e' : undefined}
-                label={`Merke for ${bonus ? 'bonusbrus' : 'brus'} i ${where}`}
-                onChange={(brand) => rename(slot.date, row, { brand })}
-                onAdd={() => setAdding({ date: slot.date, key: row?.key, brand: '' })}
-                onKeyDown={(event) => nextName(event, slot.date)}
-                onPaste={(event) => paste(event, slot.date, row)}
-              />
-              <Pick
-                id={id + 'n'}
-                current={row ? variantKey(row) : ''}
-                labelOf={variantLabel}
-                taken={(choice) => (row ? doorsOf(twins({ ...row, ...variantOf(choice) })) : '')}
-                options={row ? variantOptions(row) : []}
-                disabled={!row?.brand.trim()}
-                empty={row?.brand.trim() ? 'Velg navn' : 'Velg merke først'}
-                invalid={half && !row.productName.trim()}
-                note={half ? id + 'e' : undefined}
-                label={`Navn på ${bonus ? 'bonusbrus' : 'brus'} i ${where}`}
-                onChange={(choice) => rename(slot.date, row, variantOf(choice))}
-                onAdd={() =>
-                  setAdding({
-                    date: slot.date,
-                    key: row?.key,
-                    brand: row?.brand ?? '',
-                  })
-                }
-                onKeyDown={(event) => nextName(event, slot.date)}
-                onPaste={(event) => paste(event, slot.date, row)}
-              />
-              {half && (
-                <p className="field-error" id={id + 'e'}>
-                  <CircleAlert size={14} aria-hidden="true" />
-                  {row.brand.trim() ? 'Velg navnet.' : 'Velg merket.'}
-                </p>
-              )}
-              {repeats.length > 0 && (
-                <p className="field-error warn">
-                  <CircleAlert size={14} aria-hidden="true" />
-                  Samme brus står også i {doorsOf(repeats)}.
-                </p>
-              )}
-            </div>
-          </td>
-          {row ? (
-            <>
-              {/* Colour, sugar and container come with the product, so they show once a name is chosen. An
-                  admin changes them with Rediger. */}
-              <td className="c-color detail">
-                {chosen && (
-                  <>
-                    <span className="cell-label">Farge</span>
-                    <span className="soda-fact" data-ribbon={ribbon(row.color)}>
-                      <Drop />
-                      {row.color || 'Ukjent'}
-                    </span>
-                  </>
-                )}
-              </td>
-              <td className="c-sugar detail">
-                {chosen && (
-                  <>
-                    <span className="cell-label">Sukker</span>
-                    <span className="soda-fact">
-                      {row.sugar && <SugarIcon free={isSugarFree(row.sugar)} />}
-                      {row.sugar ? (isSugarFree(row.sugar) ? 'Sukkerfri' : 'Med sukker') : 'Ukjent'}
-                    </span>
-                  </>
-                )}
-              </td>
-              <td className="c-container detail">
-                {chosen && (
-                  <>
-                    <span className="cell-label">Emballasje</span>
-                    <span className="soda-fact">
-                      {row.container && (
-                        <svg viewBox="0 0 30 56" fill="currentColor" aria-hidden="true">
-                          <ContainerShape kind={containerKind(row.container)} />
-                        </svg>
-                      )}
-                      {row.container || 'Ukjent'}
-                    </span>
-                  </>
-                )}
-              </td>
-              <td className="c-photo detail">
-                <span className="cell-label">Bilde</span>
-                {row.photo ? (
-                  <img className="bottle bottle-s" src={row.photo} alt="" />
-                ) : (
-                  <Bottle
-                    entry={{
-                      color: row.color,
-                      container: row.container,
-                      // The picked product's photos before the row is saved. The door's own photo
-                      // belongs to the product it was saved with.
-                      productId: product?.id ?? row.productId,
-                      photoId: (product?.id ?? row.productId) === row.productId ? row.photoId : undefined,
-                    }}
-                    testId={test.id}
-                    size="s"
-                    zoom
-                  />
-                )}
-              </td>
-              <td className="c-scores detail">
-                <span className="cell-label">Vurderinger</span>
-                {scores ? (
-                  `${scores} av ${n}`
-                ) : (
-                  <span className="muted">Ingen</span>
-                )}
-              </td>
-              <td className="c-actions detail">
-                <div className="actions">
-                  {fixed && (
-                    <p className="lock-note" title="Har poeng – låst til datoen">
-                      <Lock size={14} aria-hidden="true" />
-                      <span className="lock-reason">Har poeng – låst til datoen</span>
-                      <span className="lock-word" aria-hidden="true">
-                        Låst
-                      </span>
-                    </p>
-                  )}
-                  {!fixed &&
-                    !bonus &&
-                    ([-1, 1] as const).map((step) => (
-                      <button
-                        key={step}
-                        type="button"
-                        className="row-action"
-                        data-move={step}
-                        aria-label={`Flytt ${step < 0 ? 'opp' : 'ned'}: ${about}`}
-                        title={step < 0 ? 'Flytt opp' : 'Flytt ned'}
-                        disabled={!reach(slot.date, step)}
-                        onClick={() => move(slot, step)}
-                      >
-                        {step < 0 ? (
-                          <ArrowUp size={16} aria-hidden="true" />
-                        ) : (
-                          <ArrowDown size={16} aria-hidden="true" />
-                        )}
-                        <span>{step < 0 ? 'Flytt opp' : 'Flytt ned'}</span>
-                      </button>
-                    ))}
-                  {!bonus && (
-                    <button
-                      type="button"
-                      className={cls('row-action', fixed && 'lone')}
-                      aria-label={`Bonusbrus: legg til i ${where}`}
-                      title="Legg til bonusbrus på denne datoen"
-                      onClick={() => addBonus(slot.date)}
-                    >
-                      <Plus size={16} aria-hidden="true" />
-                      <span>
-                        Bonus<span>brus</span>
-                      </span>
-                    </button>
-                  )}
-                  {isAdmin && product && (
-                    <button
-                      type="button"
-                      className="row-action edit"
-                      aria-label={`Rediger brus: ${about}`}
-                      title="Rediger brusen i alle kalendere"
-                      onClick={() => setEditing({ product, key: row.id ? undefined : row.key })}
-                    >
-                      <Pencil size={16} aria-hidden="true" />
-                      <span>Rediger</span>
-                    </button>
-                  )}
-                  {!fixed && (
-                    <button
-                      type="button"
-                      className="row-action danger"
-                      aria-label={`Fjern: ${about}`}
-                      title={bonus ? 'Fjern bonusbrusen' : 'Fjern brusen fra datoen'}
-                      onClick={() => remove(row, slot.door)}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                      <span>Fjern</span>
-                    </button>
-                  )}
-                </div>
-              </td>
-            </>
+          {entry?.bonus ? (
+            <CornerDownRight className="bonus-mark" size={16} aria-hidden="true" />
           ) : (
-            <td className="c-rest" colSpan={6} />
+            <DoorTab n={day.door} />
           )}
-        </tr>
-      </Fragment>
+          <Bottle entry={entry ?? { color: '', container: '' }} testId={test.id} size="s" />
+          <span className="soda-line">
+            {entry ? <b>{entry.name}</b> : <span>Velg brus</span>}
+            <span>
+              {entry?.bonus && 'Bonusbrus '}
+              {day.date === p.today ? 'I dag' : dateLabel(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}
+              {entry && <SodaMeta entry={entry} />}
+              {given > 0 && <span>{`${given} av ${test.participants.length} har gitt poeng`}</span>}
+              {lacks.length > 0 && (
+                <span>{'Mangler ' + new Intl.ListFormat('nb').format(lacks)}</span>
+              )}
+              {doubles.length > 0 && (
+                <span className="chip warn">
+                  Også i luke {doubles.map((other) => doorNumber(test, other.date)).join(' og ')}
+                </span>
+              )}
+            </span>
+          </span>
+          {entry ? (
+            <Pencil size={18} aria-hidden="true" />
+          ) : (
+            <Plus size={18} aria-hidden="true" />
+          )}
+        </button>
+      </li>
     )
   }
 
+  const edited = test.entries.find((entry) => entry.id === editing)
+  const empty = !test.entries.length
+  const door = picking && doorNumber(test, picking.date)
   return (
-    <section className="setup-panel" ref={root} aria-labelledby={uid + 'h'}>
+    <section className="setup-panel setup-sodas" aria-labelledby="setup-sodas">
       <div className="setup-head">
         <div>
-          <h2 id={uid + 'h'} ref={heading} tabIndex={-1}>
-            {only ? `Luke ${only.door}` : 'Bruser'}
-          </h2>
-          {only ? (
+          <h2 id="setup-sodas">Bruser</h2>
+          {!empty && (
             <p className="muted">
-              {longDate(only.date)}.{' '}
-              <a className="link" href={links.day(test.id, only.date)}>
-                Tilbake til luken
-              </a>
+              {slots.length - free.length} av {count(slots.length, 'luke', 'luker')} har brus
+              {bonuses > 0 && ', pluss ' + count(bonuses, 'bonusbrus', 'bonusbruser')}.
             </p>
-          ) : (
-          <p className="muted">
-            {filled || bonusCount
-              ? `${filled} av ${count(slots.length, 'luke', 'luker')} har brus${bonusCount ? ', pluss ' + count(bonusCount, 'bonusbrus', 'bonusbruser') : ''}. Ingenting lagres før du trykker «Lagre endringer».`
-              : 'Velg merke og navn nedover, eller lim inn en liste, også rett fra et regneark med kolonnene Merke, Navn, Farge, Sukker og Emballasje. En brus som ikke står i listene, legger du til med «Ny brus …», også med bilde.'}
-          </p>
           )}
         </div>
-        {only ? (
-          <a className="button secondary" href={links.setup(test.id)}>
-            <Rows3 size={18} aria-hidden="true" />
-            Rediger alle
-          </a>
-        ) : (
-          <Button variant="secondary" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
+        {!empty && !pasting && !text.trim() && free.length > 0 && (
+          <Button variant="secondary" onClick={() => setPasting(true)}>
             <ClipboardList size={18} aria-hidden="true" />
             Lim inn liste
           </Button>
         )}
       </div>
-      {pasting && (
+      {(empty || pasting || text.trim()) && (
         <PasteList
-          free={free.length}
-          onClose={() => setPasting(false)}
-          onAdd={(text) => {
-            const first = fill(text)
-            setPasting(false)
-            if (first) focusNext.current = [`tr[data-date="${first}"] [data-name]`]
-          }}
+          p={p}
+          free={free}
+          text={text}
+          onText={setText}
+          onClose={empty && !pasting ? undefined : () => setPasting(false)}
         />
       )}
-      {request.error && (
-        <div className="banner error" role="alert" tabIndex={-1} ref={alert}>
-          <CircleAlert size={18} aria-hidden="true" />
-          <span>{request.error}</span>
-        </div>
-      )}
-      {repeated.length > 0 && (
-        <div className="banner warn">
-          <CircleAlert size={18} aria-hidden="true" />
-          <span>
-            Samme brus står flere ganger i kalenderen:{' '}
-            {repeated.map((list) => `${label(list[0])} i ${doorsOf(list)}`).join(', ')}.
-          </span>
-        </div>
-      )}
-      {rows.some(locked) && (
-        <p className="lock-legend">
-          <Lock size={14} aria-hidden="true" />
-          Bruser som har fått poeng, er låst til datoen. Merke og navn kan fortsatt
-          endres.
-        </p>
-      )}
-      <p className="sr-only" role="status">
-        {message}
-      </p>
-      <div className="sodas-wrap" aria-busy={request.busy || undefined}>
-        <table className="sodas">
-          <colgroup>
-            <col className="w-door" />
-            <col />
-            <col className="w-color" />
-            <col className="w-sugar" />
-            <col className="w-container" />
-            <col className="w-photo" />
-            <col className="w-scores" />
-            <col className="w-actions" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">Luke</th>
-              <th scope="col">Merke og navn</th>
-              <th scope="col">Farge</th>
-              <th scope="col">Sukker</th>
-              <th scope="col">Emballasje</th>
-              <th scope="col">Bilde</th>
-              <th scope="col">Vurderinger</th>
-              <th scope="col">Flytt og fjern</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((slot) => [
-              line(slot, slot.main, false),
-              ...slot.bonus.map((row) => line(slot, row, true)),
-            ])}
-          </tbody>
-        </table>
-      </div>
-      <div className="save-bar" hidden={!unsaved}>
-        <p>
-          <b>{changes(unsaved)}</b>
-          {message && <span aria-hidden="true">{message}</span>}
-        </p>
-        <div className="save-actions">
-          <Button variant="secondary" disabled={request.busy} onClick={() => setDiscarding(true)}>
-            Forkast
-          </Button>
-          <Button busy={request.busy && 'Lagrer …'} onClick={save}>
-            Lagre endringer
+      {!picking && <ErrorNote>{error}</ErrorNote>}
+      <ul className="card soda-rows" aria-busy={busy || undefined}>
+        {slots.map((day) => [
+          row(day, main(day)),
+          ...day.entries.filter((entry) => entry.bonus).map((entry) => row(day, entry)),
+        ])}
+      </ul>
+      {!empty && (
+        <div className="row">
+          <Button
+            variant="secondary"
+            onClick={() =>
+              setPicking({
+                bonus: true,
+                date: slots.some(({ date }) => date === p.today) ? p.today : test.startDate,
+              })
+            }
+          >
+            <Plus size={18} aria-hidden="true" />
+            Legg til bonusbrus
           </Button>
         </div>
-      </div>
+      )}
+      {edited && <EditEntry key={edited.id} p={p} test={test} entry={edited} onClose={close} />}
+      {picking && (
+        <SodaPicker
+          title={picking.bonus ? 'Velg bonusbrus' : `Velg brus til luke ${door}`}
+          sodas={p.state.products}
+          status={picking.status}
+          busy={busy}
+          error={adding ? '' : error}
+          note={(soda) => {
+            const other = test.entries.find((entry) => productKey(saved(entry)) === productKey(soda))
+            return other && { text: 'I luke ' + doorNumber(test, other.date), blocked: true }
+          }}
+          onPick={put}
+          onNew={setAdding}
+          onClose={close}
+        >
+          {picking.bonus && (
+            <Field label="Dag">
+              <select
+                value={picking.date}
+                onChange={(event) => setPicking({ ...picking, date: event.currentTarget.value })}
+              >
+                {slots.map((day) => (
+                  <option key={day.date} value={day.date}>
+                    {`Luke ${day.door} · ${dateLabel(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}`}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </SodaPicker>
+      )}
       {adding && (
         <NewSoda
-          start={{ brand: adding.brand, name: '' }}
+          start={adding}
           options={p.state.options}
-          brands={brandOptions}
-          addColor={isAdmin ? colorAdder(p) : undefined}
-          onAdd={add}
-          onClose={() => setAdding(null)}
+          brands={brandsOf(p.state.products)}
+          addColor={p.state.user?.role === 'admin' ? colorAdder(p) : undefined}
+          busy={busy}
+          error={error}
+          onAdd={put}
+          onClose={() => setAdding(undefined)}
         />
-      )}
-      {editing && (
-        <EditProduct
-          p={p}
-          product={editing.product}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {discarding && (
-        <Dialog title="Forkaste endringene?" onClose={() => setDiscarding(false)}>
-          <p>
-            {changes(unsaved)} i brustabellen blir borte, og tabellen går tilbake til det som er
-            lagret.
-          </p>
-          <div className="row end">
-            <Button variant="secondary" data-autofocus onClick={() => setDiscarding(false)}>
-              Behold endringene
-            </Button>
-            <Button variant="danger" onClick={discard}>
-              Forkast endringene
-            </Button>
-          </div>
-        </Dialog>
       )}
     </section>
   )

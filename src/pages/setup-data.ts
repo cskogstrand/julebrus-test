@@ -1,14 +1,20 @@
-import type { Entry, Product, TasteTest } from '../../shared/types.ts'
-import { productKey, splitSodaName } from '../../shared/products.ts'
+import type { Entry, Product, SodaOptions, TasteTest } from '../../shared/types.ts'
+import {
+  brandsOf,
+  productKey,
+  sameText,
+  similarBrands,
+  splitSodaName,
+  tidy,
+} from '../../shared/products.ts'
 
-export const fieldKeys = ['brand', 'productName', 'date', 'bonus', 'color', 'sugar', 'container'] as const
 // A soda in the calendar, as the server takes it.
 export type Fields = Pick<Entry, 'date' | 'bonus' | 'color' | 'sugar' | 'container'> & {
   brand: string
   productName: string
 }
 
-export const fieldsOf = ({
+const fieldsOf = ({
   brand,
   productName,
   date,
@@ -60,4 +66,107 @@ export function rearranged(
     mine.date = date
   }
   return rows.map((row) => ({ ...row, name: row.brand + ' ' + row.productName }))
+}
+
+// ---- A pasted list ----
+
+export interface PastedSoda {
+  // The line's place in the text.
+  line: number
+  soda: ProductValues
+  // Not among the known sodas.
+  isNew: boolean
+  // Known brands a new brand looks like.
+  similar: string[]
+  // Values the lists do not have, left out of the soda.
+  unknown: string[]
+}
+
+const bullet = /^\s*[-–*•]\s+/
+const month = '(?:jan|feb|mar|apr|mai|jun|jul|aug|sep|okt|nov|des)[a-zæøå]*\\.?'
+// "1. ", "1) ", "1: ", "1 - ", a first column of numbers, "Luke 1", "1. des". A digit right after the dot is
+// part of the name.
+const numbered = new RegExp(
+  `^\\s*(?:(?:luke|nr\\.?)\\s*\\d{1,3}\\b[.):]?|\\d{1,3}(?:\\.\\s*${month}(?=[\\s:–-])|[.):](?!\\d)|(?=\\s+[-–]\\s|\\t)))\\s*(?:[-–:]\\s*)?`,
+  'i',
+)
+const bareNumber = /^\s*\d{1,3}\s+/
+
+// One value of a list, as the app shows it or as people write it: "Sukkerfri", "Boks", "Glass".
+function choice(list: { name: string; sugarFree?: boolean }[], text: string) {
+  const typed = tidy(text).toLocaleLowerCase('nb')
+  if (!typed) return ''
+  const exact = list.find(({ name }) => sameText(name, typed))
+  if (exact) return exact.name
+  const free = /^(sukkerfri|uten sukker|uten|light|zero)$/.test(typed)
+  if (free || /^(med sukker|med|sukker)$/.test(typed))
+    return list.find(({ sugarFree }) => sugarFree === free)?.name
+  const near = typed.length > 2 ? list.filter(({ name }) => name.toLocaleLowerCase('nb').includes(typed)) : []
+  return near.length === 1 ? near[0].name : undefined
+}
+
+// The variant most sodas with this brand and name have, for a soda given by name alone.
+function usual(soda: ProductValues, products: Product[], tests: TasteTest[]) {
+  const uses = (id: string) =>
+    tests.reduce((n, test) => n + test.entries.filter((entry) => entry.productId === id).length, 0)
+  const best = products
+    .filter((item) => sameText(item.brand, soda.brand) && sameText(item.name, soda.name))
+    .sort((a, b) => uses(b.id) - uses(a.id))[0]
+  return best
+    ? { ...soda, color: best.color, sugar: best.sugar, container: best.container }
+    : soda
+}
+
+// One soda per line. Tab-separated columns are Merke, Navn, Farge, Sukker and Emballasje, as copied from a
+// spreadsheet; other lines are split into brand and name.
+export function parseList(
+  text: string,
+  { products, tests, options }: { products: Product[]; tests: TasteTest[]; options: SodaOptions },
+): PastedSoda[] {
+  const brands = brandsOf(products)
+  const known = new Set(products.map(productKey))
+  const lines = text.split(/\r\n|\r|\n/)
+  const filled = lines.filter((line) => line.trim())
+  // Bare numbers are only numbering when every line has one: "7 Up" is a brand.
+  const counted = filled.length > 1 && filled.every((line) => bareNumber.test(line))
+  return lines.flatMap((raw, line): PastedSoda[] => {
+    const clean = raw.replace(bullet, '').replace(numbered, '')
+    const content = counted ? clean.replace(bareNumber, '') : clean
+    if (!content.trim()) return []
+    const cells = content.split('\t').map(tidy)
+    if (cells.length > 1 && sameText(cells[0], 'merke')) return []
+    let soda: ProductValues
+    const unknown: string[] = []
+    if (cells.length > 1 && cells[0] && cells[1]) {
+      const pick = (list: { name: string }[], value = '') => {
+        const found = choice(list, value)
+        if (found === undefined) unknown.push(value)
+        return found ?? ''
+      }
+      soda = {
+        brand: cells[0].slice(0, 80),
+        name: cells[1].slice(0, 80),
+        color: pick(options.colors, cells[2]),
+        sugar: pick(options.sugars, cells[3]),
+        container: pick(options.containers, cells[4]),
+      }
+    } else {
+      const split = splitSodaName(content, brands)
+      if (!split.brand) return []
+      soda = { ...split, color: '', sugar: '', container: '' }
+    }
+    if (!soda.color && !soda.sugar && !soda.container && !unknown.length)
+      soda = usual(soda, products, tests)
+    return [
+      {
+        line,
+        soda,
+        isNew: !known.has(productKey(soda)),
+        similar: brands.some((brand) => sameText(brand, soda.brand))
+          ? []
+          : similarBrands(soda.brand, brands, 2),
+        unknown,
+      },
+    ]
+  })
 }
