@@ -1,6 +1,6 @@
 # Forenkling av Brusklubben
 
-Status: **godkjent 26. desember 2026**, med anbefalingen på alle ti spørsmålene.
+Status: **gjennomført 26. desember 2026**. Eieren godkjente planen samme dag, med anbefalingen på alle ti spørsmålene.
 
 Planen bygger på tolv analyser: én per hovedoppgave, én for struktur og én for språk. Appen er prøvd med fiktive data, mest på mobilbredde i et nettleservindu. Ekte mobil, Safari, kamera og Home Assistant er ikke prøvd. Tall for «etter» er regnet ut, ikke målt. Faktisk bruk er ukjent, og det usikre er merket **(usikker)**.
 
