@@ -83,6 +83,9 @@
 .ppl-scores .ppl-minus svg {
   background: var(--pink);
 }
+.ppl-scores .sealed {
+  font-size: var(--t-14);
+}
 .ppl-scores .link {
   position: relative;
   z-index: 1;
@@ -112,6 +115,9 @@
   }
   .ppl-scores.table tbody tr:first-child {
     border-top: 0;
+  }
+  .ppl-scores.table .ppl-empty .res-crit {
+    display: none;
   }
   .ppl-scores.table .col-notes {
     flex-basis: 100%;

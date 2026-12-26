@@ -254,7 +254,7 @@ function Sheet({
             <tbody role="rowgroup">
               {sorted(rows, sort).map(({ entry, score, rank }) => {
                 return (
-                  <tr role="row" key={entry.id}>
+                  <tr role="row" key={entry.id} className={score ? undefined : 'ppl-empty'}>
                     <td role="cell" className="col-rank">
                       <RankMedal rank={rank ?? undefined} />
                     </td>
