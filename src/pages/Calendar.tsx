@@ -304,9 +304,9 @@ export default function Calendar(p: TestPageProps) {
           {date}
           {table.length > 0 &&
             (done === table.length ? (
-              <span className="door-state all" title="Alle har gitt poeng">
+              <span className="door-state all" title="Alle er ferdige">
                 <Check size={14} strokeWidth={3} aria-hidden="true" />
-                <span className="sr-only">Alle har gitt poeng</span>
+                <span className="sr-only">Alle er ferdige</span>
               </span>
             ) : (
               <span className="door-state" title={`${done} av ${table.length} har gitt poeng`}>

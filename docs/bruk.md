@@ -56,7 +56,7 @@ En gjest kan få nytt navn eller kobles til en konto senere. Poengene følger me
 
 ### Innstillinger
 
-Her endrer testlederen navn, datoer og bilde av kalenderen. **Vis som deltaker** viser lukene slik deltakerne ser dem. **Aktivitet** viser hvem som har gjort hva. Bare testlederen og administratorer ser den.
+Her endrer testlederen navn, datoer og bilde av kalenderen. **Vis som deltaker** viser lukene slik deltakerne ser dem. **Aktivitet** viser hvem som har gjort hva, men aldri poengene til en brus noen fortsatt mangler. Bare testlederen og administratorer ser den.
 
 **La deltakerne tjuvtitte** bestemmer om deltakerne kan åpne en luke før dagen kommer. Valget lagres med en gang og heter `reveal` i API-et:
 
@@ -74,7 +74,7 @@ Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** leg
 
 - **Dine egne poeng** kan du endre til alle rundt bordet er ferdige. Da låses de, og du kan bare endre notatet. Testlederen og administratorer kan alltid rette poeng. Øverst på arket står det når du endrer poeng som er lagret.
 - **Andres poeng** er skjult til alle er ferdige. Imens ser du hvem dere venter på.
-- **Bare én tier per kategori:** har du alt gitt tieren din for smak til en annen brus, spør appen når du velger 10. **Flytt tieren hit** gir den andre brusen 9,5, eller et lavere tall du velger. **Velg et annet tall** lar alt være som før. Ingenting endres før du trykker **Lagre**, og begge brusene lagres samtidig. Du kan flytte tieren selv om alle er ferdige med den andre brusen, men da kan du ikke sette poengene opp igjen selv. Flyttingen står i **Aktivitet**. Sletter du poengene eller står over, er tieren ledig igjen.
+- **Bare én tier per kategori:** har du alt gitt tieren din for smak til en annen brus, spør appen når du velger 10. **Flytt tieren hit** gir den andre brusen 9,5, eller et lavere tall du velger. **Endre** under kategorien lar deg velge et nytt tall før du lagrer. **Velg et annet tall** lar alt være som før. Ingenting endres før du trykker **Lagre**, og begge brusene lagres samtidig. Spør appen først når du lagrer, heter knappen **Flytt tieren og lagre**. Du kan flytte tieren selv om alle er ferdige med den andre brusen, men da kan du ikke sette poengene opp igjen selv. Er alle ferdige med den andre brusen, står det gamle og det nye tallet i **Aktivitet**. Ellers står det bare at poengene er endret. Sletter du poengene eller står over, er tieren ledig igjen.
 - **Jeg smaker ikke denne** gjør at du står over brusen. Du kan velge det så lenge du kan endre poengene dine. Har du lagret poeng, spør appen først, for de blir slettet. **Angre** tar deg med igjen, helt til alle er ferdige med brusen. Etterpå må testlederen eller en administrator gjøre det. Er du den siste som mangler, spør appen først.
 - **Neste** går rett til neste brus du mangler. Knappen blir rød når alle er ferdige med brusen dere smaker.
 

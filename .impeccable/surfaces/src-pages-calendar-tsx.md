@@ -70,7 +70,7 @@ with the soda, not only right after a save, so a phone that slept shows the same
 
     While someone is missing                 When everyone is done
     [lock]  Venter på Ola og Bestemor        [6,5]  2. plass av 10 bruser
-            Poengene vises når alle er ferdige      Alle har gitt poeng · 4 igjen
+            Poengene vises når alle er ferdige      Alle er ferdige · 4 igjen
     [ Neste: 10 Nordlys ]  secondary         [ Neste: 10 Nordlys ]  primary
 
 - "Neste" is a link to my sheet for that soda: `links.day(test.id, next.date, { entryId: next.id, participantId: me.id })`.
@@ -78,7 +78,7 @@ with the soda, not only right after a save, so a phone that slept shows the same
 - Label: door number and name. A long name is cut with an ellipsis, never the number; the full name stays in the
   accessible name. A bonus soda behind the same door: "Neste: bonusbrus Nordlys".
 - The turn arrives through the live update, without a reload. Use the existing `settle` once, no other motion. Announce
-  it politely ("Alle har gitt poeng. Snittet er 6,5.") and leave the focus where it is.
+  it politely ("Alle er ferdige. Snittet er 6,5.") and leave the focus where it is.
 - Waiting names: up to three, then "Ola, Bestemor og 2 til". Sitting out counts as done.
 - While someone is missing I may change my points, and the field never shows an average or anyone else's points.
 - If I am still missing this soda, "Gi poeng" is the red button and "Neste" is not shown.

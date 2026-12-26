@@ -165,29 +165,43 @@ function MoveTen({
   person,
   label,
   held,
+  saves,
   onMove,
   onClose,
 }: {
   p: TestPageProps
   person: Participant
   label: string
-  held: { other: Entry; saved: Score }[]
+  held: { other: Entry; saved: Score; to?: number }[]
+  // Moving the ten also saves the sheet.
+  saves: boolean
   onMove: (to: number[]) => void
   onClose: () => void
 }) {
-  const [to, setTo] = useState(() => held.map(() => 9.5))
-  const opened = useRef(performance.now())
-  // The dialog opens under the finger that just tapped 10: a double tap must neither close it nor answer it.
-  const early = () => performance.now() - opened.current < 250
+  const [to, setTo] = useState(() => held.map((row) => row.to ?? 9.5))
+  // The dialog opens under the finger that just tapped: a slow double tap must neither close it nor answer it.
+  // A click from the keyboard has no detail and always counts.
+  useEffect(() => {
+    const opened = performance.now()
+    const stop = (event: MouseEvent) => {
+      if (!event.detail || event.timeStamp - opened > 500) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    window.addEventListener('click', stop, true)
+    return () => window.removeEventListener('click', stop, true)
+  }, [])
   const done = held.filter(({ other }) => !missing(p.test, other.id).length).map(({ other }) => other.name)
   const criterion = label.toLowerCase()
-  const whose = person.id === p.me?.id ? 'din' : 'til ' + person.name
+  const mine = person.id === p.me?.id
+  const ten =
+    held.length > 1 ? 'en tier fra ' + (mine ? 'deg' : person.name) : 'tieren ' + (mine ? 'din' : 'til ' + person.name)
   return (
-    <Dialog title="Flytte tieren?" onClose={() => !early() && onClose()}>
+    <Dialog title="Flytte tieren?" onClose={onClose}>
       <div className="stack">
         <p>
-          {listed.format(held.map(({ other }) => other.name))} har alt tieren {whose} for {criterion}.{' '}
-          {person.id === p.me?.id ? 'Du' : person.name} kan bare gi én.
+          {listed.format(held.map(({ other }) => other.name))} har alt {ten} for {criterion}.{' '}
+          {mine ? 'Du' : person.name} kan bare gi én.
         </p>
         {held.map(({ other }, i) => (
           <Field key={other.id} label={other.name + ' får i stedet'}>
@@ -209,10 +223,10 @@ function MoveTen({
             {!p.canManage && ' Du kan ikke sette poengene opp igjen selv.'}
           </p>
         )}
-        <Button data-autofocus onClick={() => !early() && onMove(to)}>
-          Flytt tieren hit
+        <Button data-autofocus onClick={() => onMove(to)}>
+          {saves ? 'Flytt tieren og lagre' : 'Flytt tieren hit'}
         </Button>
-        <Button variant="secondary" onClick={() => !early() && onClose()}>
+        <Button variant="secondary" onClick={onClose}>
           Velg et annet tall
         </Button>
       </div>
@@ -291,18 +305,27 @@ function Sheet({
 
   // The other sodas that must give up their ten for this one, each with what it gets, once that is chosen and
   // its points are still the ones it was chosen for. Read from what is saved now, so another phone's changes count.
-  const held = (key: Criterion) =>
+  const held = (key: Criterion, lower = state.lower) =>
     existing?.[key] === 10
       ? []
       : tenHolders(p.test, person.id, entry.id, key, p.canManage, p.today).map((other) => {
           const saved = p.test.scores.find(
             (s) => s.entryId === other.id && s.participantId === person.id,
           )!
-          const chosen = state.lower.find((item) => item.key === key && item.entryId === other.id)
+          const chosen = lower.find((item) => item.key === key && item.entryId === other.id)
           return { other, saved, to: chosen && samePoints(chosen.previous, saved) ? chosen.to : undefined }
         })
   const taking = locked ? [] : criteria.filter(([key]) => state.values[key] === 10)
-  const [moving, setMoving] = useState<{ key: Criterion; advance: boolean } | null>(null)
+  const unsettled = (lower?: Draft['lower']) =>
+    taking.flatMap(([key]) => (held(key, lower).some((row) => row.to === undefined) ? [key] : []))
+  // `saving` when asked on the way to saving, which then goes on by itself.
+  const [moving, setMoving] = useState<{
+    key: Criterion
+    advance?: boolean
+    saving?: { previous: Score | null }
+  } | null>(null)
+  // With no ten left to move the question is gone, also if one turns up again.
+  if (moving && !held(moving.key).length) setMoving(null)
   // Back on the number that counts: the dialog returns the focus to the 10 that was tried.
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
@@ -344,7 +367,7 @@ function Sheet({
       }
     })
 
-  function save(previous = state.previous) {
+  function save(previous = state.previous, chosen = state.lower) {
     const { smell, taste, texture, christmas } = state.values
     // The table may have finished while the sheet was open: then only the notes are still ours to change.
     const values =
@@ -359,11 +382,11 @@ function Sheet({
           ? null
           : { smell, taste, texture, christmas }
     if (!values) return
-    const unsettled = taking.find(([key]) => held(key).some((row) => row.to === undefined))
-    if (unsettled) return setMoving({ key: unsettled[0], advance: false })
+    const [ask] = unsettled(chosen)
+    if (ask) return setMoving({ key: ask, saving: { previous } })
     const lower = new Map<string, Lowered>()
     for (const [key] of taking)
-      for (const { other, saved, to } of held(key)) {
+      for (const { other, saved, to } of held(key, chosen)) {
         const item = lower.get(other.id) ?? { entryId: other.id, values: {}, previous: saved }
         lower.set(other.id, { ...item, values: { ...item.values, [key]: to } })
       }
@@ -501,11 +524,22 @@ function Sheet({
                 )}
                 {value === 10 &&
                   held(key).map(({ other, to }) => (
-                    <p className="criterion-moved" key={other.id}>
-                      {to === undefined
-                        ? `${other.name} har alt tieren. Når du lagrer, velger du hva den får i stedet.`
-                        : `${other.name} får ${decimal(to)} for ${label.toLowerCase()} når du lagrer.`}
-                    </p>
+                    <div className="criterion-moved" key={other.id}>
+                      <p>
+                        {to === undefined
+                          ? `${other.name} har alt tieren. Når du lagrer, velger du hva den får i stedet.`
+                          : `${other.name} får ${decimal(to)} for ${label.toLowerCase()} når du lagrer.`}
+                      </p>
+                      {to !== undefined && (
+                        <button type="button" className="link" onClick={() => setMoving({ key })}>
+                          Endre
+                          <span className="sr-only">
+                            {' '}
+                            hva {other.name} får for {label.toLowerCase()}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   ))}
               </div>
             )
@@ -518,8 +552,9 @@ function Sheet({
               person={person}
               label={criteria.find(([key]) => key === moving.key)![1]}
               held={held(moving.key)}
+              saves={!!moving.saving && unsettled().every((key) => key === moving.key)}
               onMove={(to) => {
-                const { key, advance } = moving
+                const { key, advance, saving } = moving
                 const lower = held(key).map(({ other, saved }, i) => ({
                   entryId: other.id,
                   key,
@@ -529,6 +564,7 @@ function Sheet({
                 setMoving(null)
                 if (advance) pick(key, 10, lower)
                 else set(key, 10, lower)
+                if (saving) save(saving.previous, [...state.lower.filter((item) => item.key !== key), ...lower])
               }}
               onClose={() => {
                 // Asked on the way to saving: the number to change is ten itself.
@@ -986,7 +1022,7 @@ function Soda({
                     : 'Poengene vises når alle er ferdige'
                   : carrier && !left
                     ? allTasted
-                    : [standing && 'Alle har gitt poeng', carrier && (me && !next ? 'Du er ferdig' : left + ' igjen')]
+                    : [standing && 'Alle er ferdige', carrier && (me && !next ? 'Du er ferdig' : left + ' igjen')]
                       .filter(Boolean)
                       .join(' · ')}
               </span>
@@ -1004,7 +1040,7 @@ function Soda({
         )}
         <p className="sr-only" role="status">
           {turned &&
-            'Alle har gitt poeng.' + (standing ? ` Snittet er ${points(standing.average)}.` : '')}
+            'Alle er ferdige.' + (standing ? ` Snittet er ${points(standing.average)}.` : '')}
         </p>
         <QuickFacts p={p} entry={entry} />
       </div>

@@ -583,7 +583,7 @@ export const topThree = <T extends { rank: number }>(rows: T[]) => rows.filter((
 
 // Why a row is ahead of the next place when their points look the same: "Foran på smak". `rows` hold them all.
 export function aheadText(row: Place, rows: Place[]) {
-  if (row.ahead === "pick") return "Valgt som vinner";
+  if (row.ahead === "pick") return "Valgt av testlederen";
   if (row.ahead !== "average")
     return criteria.flatMap(([key, label]) =>
       key === row.ahead ? ["Foran på " + label.toLowerCase()] : [],

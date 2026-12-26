@@ -108,6 +108,8 @@ function PickWinner({ p, first }: { p: TestPageProps; first: Standing[] }) {
       // The button that was pressed is gone.
       document.getElementById('finale-title')?.focus({ preventScroll: true })
     })
+  // A tie that goes away takes the dialog with it, so it does not come back by itself with the next tie.
+  if (asking && first.length < 2) setAsking(false)
   if (first[0].ahead === 'pick')
     return (
       <>

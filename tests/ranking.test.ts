@@ -107,7 +107,7 @@ test('valgt vinner teller bare i en ferdig kalender og sÃ¥ lenge brusen deler fÃ
   const tied = { a: same, b: same, c: same, d: [[5, 5, 5, 5]] as Given[] }
   const picked = calendar(tied, { winnerId: 'b' })
   assert.deepEqual(places(picked), [
-    ['b', 1, 'Valgt som vinner'],
+    ['b', 1, 'Valgt av testlederen'],
     ['a', 2, undefined],
     ['c', 2, undefined],
     ['d', 4, undefined],

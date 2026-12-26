@@ -357,9 +357,19 @@
   cursor: pointer;
 }
 .criterion-moved {
-  padding: 2px 12px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 4px 12px;
   color: var(--ink-2);
   font-size: var(--t-14);
+}
+.criterion-moved .link {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 12px;
+  color: var(--ink);
 }
 /* Notes show as tags on the sheet; the button opens the note dialog. */
 .sheet-notes {
