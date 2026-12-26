@@ -175,8 +175,9 @@ export interface PageProps {
   go: (hash: string, replace?: boolean) => void;
   reload: () => Promise<void>;
   notify: (message: string, error?: boolean) => void;
-  // Saves in the current test and resolves when the new state is loaded.
-  saveScore: (score: Score) => Promise<void>;
+  // Saves in the current test and resolves when the new state is loaded. `previous` is the score the sheet
+  // was opened with, null for none: the server refuses to save over one that changed since.
+  saveScore: (score: Score & { previous?: Score | null }) => Promise<void>;
   // Reveals a closed door on this device (peek rule) and re-renders.
   peek: (entryId: string) => void;
   // While a message is set, leaving the page (or closing the tab) asks for confirmation first.

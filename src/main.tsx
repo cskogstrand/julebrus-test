@@ -578,7 +578,7 @@ function App() {
   }, [])
 
   const saveScore = useCallback(
-    async (score: Score) => {
+    async (score: Score & { previous?: Score | null }) => {
       const { route } = live.current
       if (!route.testId) throw new Error('Åpne en kalender for å gi poeng.')
       await post('tests/' + encodeURIComponent(route.testId) + '/scores', score)

@@ -1053,6 +1053,44 @@ test('egne poeng kan endres til hele bordet er ferdig, og deretter bare notatet'
   }
 })
 
+test('poeng lagret i mellomtiden blir ikke overskrevet når avsenderen oppgir hva den så', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Samtidig', startDate: day(0), endDate: day(1) })
+    const path = '/tests/' + id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: entryId } = await owner.ok(path + '/entries', { name: 'Brus', date: day(0) })
+    const seat = { entryId, participantId: pid }
+    const nine = { ...seat, taste: 9, texture: 9, christmas: 9, positive: 'Min egen' }
+    const three = { ...seat, taste: 3, texture: 3, christmas: 3 }
+    const saved = async () => (await owner.state()).tests[0].scores[0]
+
+    await member.ok(path + '/scores', { ...nine, previous: null })
+    const own = await saved()
+    // The leader's sheet was opened empty: neither points nor sitting out may replace the member's score.
+    for (const body of [three, { ...seat, skip: true }]) {
+      const refused = await owner.send(path + '/scores', { ...body, previous: null })
+      assert.equal(refused.status, 409)
+      assert.match(refused.value.error, /^Deltaker har fått poeng for Brus Julebrus i mellomtiden/)
+    }
+    assert.deepEqual(await saved(), own)
+    assert.equal((await owner.send(path + '/scores', { ...three, previous: 'nei' })).status, 400)
+
+    // Opened with the score that is still there it saves; with an outdated one it does not.
+    await owner.ok(path + '/scores', { ...three, previous: own })
+    const stale = await member.send(path + '/scores', { ...nine, previous: own })
+    assert.equal(stale.status, 409)
+    assert.match(stale.value.error, /er endret i mellomtiden/)
+    assert.equal((await saved()).taste, 3)
+    // Clients from before the field save as they did.
+    await owner.ok(path + '/scores', nine)
+    assert.equal((await saved()).taste, 9)
+  } finally {
+    await stop(server)
+  }
+})
+
 test('en ny deltaker midt i kalenderen står over brusene de andre er ferdige med', async () => {
   const { server, base } = await start(':memory:')
   try {

@@ -8,6 +8,7 @@ import type {
   Product,
   ProductPhoto,
   Reveal,
+  Score,
   SodaOptions,
   TasteTest,
   User,
@@ -752,6 +753,19 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         const previous = test.scores.find(
           (s) => s.participantId === participant.id && s.entryId === entry.id,
         )
+        // Optional: the score as the sender last saw it, null for none. Stops a sheet opened before
+        // someone else saved from replacing what they saved.
+        if (data.previous !== undefined) {
+          requireValue(typeof data.previous === 'object', 400, 'Ugyldige tidligere poeng.')
+          const seen = data.previous as Partial<Score> | null
+          requireValue(
+            !previous === !seen && scoreFields.every((key) => previous?.[key] == seen?.[key]),
+            409,
+            seen
+              ? `Poengene til ${participant.name} for ${entry.name} er endret i mellomtiden. Se over dem før du lagrer.`
+              : `${participant.name} har fått poeng for ${entry.name} i mellomtiden. Se over dem før du lagrer.`,
+          )
+        }
         const skips = (test.skips ??= [])
         const skipped = skips.findIndex(
           (s) => s.participantId === participant.id && s.entryId === entry.id,
@@ -826,6 +840,8 @@ function dropPhoto(db: DatabaseSync, test: TasteTest, photoId: string) {
   if (test.photoId === photoId) return
   db.prepare('DELETE FROM photos WHERE testId=? AND id=?').run(test.id, photoId)
 }
+
+const scoreFields = ['taste', 'texture', 'christmas', 'smell', 'positive', 'negative'] as const
 
 const byDate = (a: Entry, b: Entry) =>
   a.date.localeCompare(b.date) || Number(a.bonus) - Number(b.bonus)
