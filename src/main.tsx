@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
   CalendarDays,
@@ -530,9 +531,13 @@ function App() {
       applySodaOptions(json.options)
       setAvatars(json.users)
       setPhotoState(json)
-      setState(json)
-      setReady(true)
-      setError('')
+      // On screen before the caller goes on: a route change right after would otherwise render first,
+      // without the calendar it leads to.
+      flushSync(() => {
+        setState(json)
+        setReady(true)
+        setError('')
+      })
     } catch {
       if (isNewest())
         setError('Fikk ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.')
