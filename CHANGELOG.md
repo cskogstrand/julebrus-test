@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.2.27
+
+<!-- release-source: 36b494dff75a5d57306450ac8b518002d94d74e3 -->
+
+- feat: say when you are changing saved points
+- fix: keep the save message off the next guest's row
+- feat: return to the door after every saved score
+- fix: ask before the last person sits a soda out
+- fix: keep points closed to those who sat a soda out
+- docs: mark the simplification plan as done
+- docs: show the simpler app in the screenshots
+- fix: keep door counts and points aligned
+- fix: ask in the app before deleting your points
+- docs: describe sitting out and unfinished calendars
+- fix: show the winner after ending the calendar
+- feat: show sodas you are missing in the calendar list
+- fix: tell my missing sodas from the others'
+- fix: let people sit a soda out until its points lock
+- fix: show full names around the table on phones
+- fix: ask before the same person or soda is added twice
+- fix: call sugar the same everywhere in the soda register
+- fix: keep a soda's place when searching all sodas
+- docs: say how peeking is turned on and off
+- docs: bring the design system up to date with the app
+- docs: describe the simpler app in the guides
+- fix: say how to set up the first account in the log
+- refactor: remove unused code and tighten closed cards
+- fix: explain accounts, keys and data in plain words
+- fix: shorten the help texts in setup
+- fix: use the same plain words for doors and results
+- fix: say what to do next in error messages
+- feat: go straight to the next soda after saving points
+- fix: keep the score inside narrow doors on desktop
+- feat: add participants with one form and one peeking switch
+- feat: fill the calendar from one list of sodas
+- feat: suggest a name and next December for a new calendar
+- style: remove unused chart colours
+- feat: rename colours everywhere and ask before merging sodas
+- feat: show your own points across all sodas
+- feat: show sodas left first and name a winner only when done
+- feat: let test leaders correct, move and swap a soda in one dialog
+- feat: make participant sheets easier to read
+- feat: put the standings first in results
+- feat: say what the download holds and what deleting removes
+- feat: set up Home Assistant with one key and one address
+- feat: simplify the accounts list and new account form
+- feat: simplify account page and protect unsaved changes
+- feat: say who to ask about a forgotten password
+- docs: shape catching up on several sodas
+- fix: say where the calendar picture is shown
+- feat: simplify menus, tabs and where things live
+- fix: show a new calendar before moving to it
+- feat: share rules for remaining and finished sodas
+- feat: carry a renamed colour, sugar or container to all sodas
+- feat: let test leaders correct a soda in their calendars
+- feat: let the test leader finish a calendar
+- fix: leave the old photo behind when a door gets a new soda
+- fix: stop saving over points given in the meantime
+- feat: let participants change points until all are done
+- fix: open a new calendar instead of reporting it missing
+- fix: keep standings when a participant joins late
+- test: make photo test independent of the date
+- docs: mark simplification plan as approved
+- docs: add simplification plan for approval
+
 ## 0.2.26
 
 <!-- release-source: e062ca897a778a0fe6a11cc1a3cb86995067357b -->
