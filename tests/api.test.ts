@@ -181,6 +181,8 @@ test('åpne skjermer hører straks når noen lagrer', async () => {
 
 test('brusbilder hører til produktet, med luken som peker på et av dem', async () => {
   const { server, base } = await start(':memory:')
+  // The first day has opened and the last has not, whatever today's date is.
+  const testData = { name: 'Advent', startDate: day(-1), endDate: day(5) }
   try {
     const owner = client(base),
       member = client(base),
@@ -237,7 +239,7 @@ test('brusbilder hører til produktet, med luken som peker på et av dem', async
     )
     assert.equal((await member.productPhoto(product.id, replacementId)).status, 200)
     assert.equal((await member.productPhoto(product.id, photoId)).status, 404)
-    await owner.ok(path, { brand: 'Hemmelig', productName: 'Brus', date: '2026-12-20', photo })
+    await owner.ok(path, { brand: 'Hemmelig', productName: 'Brus', date: testData.endDate, photo })
     const secret = (await owner.state()).products.find((p) => p.brand === 'Hemmelig')!
     assert.ok(!(await member.state()).products.some((p) => p.id === secret.id))
     assert.equal((await member.productPhoto(secret.id, photoId)).status, 404)
