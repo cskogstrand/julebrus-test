@@ -11,7 +11,7 @@ import { doorCount, links } from '../model'
 import type { TestPageProps } from '../model'
 import { Avatar, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useRequest } from '../ui'
 import { useUnsaved } from '../unsaved'
-import { randomPassword, suggestUsername } from './setup-data'
+import { guestsNamed, randomPassword, suggestUsername } from './setup-data'
 import { Sodas } from './setup-sodas'
 import './setup.css'
 
@@ -30,6 +30,18 @@ function People({ p }: { p: TestPageProps }) {
   )
   const given = (person: Participant) =>
     test.scores.filter((score) => score.participantId === person.id).length
+  // Tells two with the same name apart.
+  const about = (person: Participant) => {
+    const username = accounts.find((user) => user.id === person.userId)?.username
+    const scores = given(person)
+    return [
+      person.userId === test.ownerId && 'Testleder',
+      person.userId ? 'Konto' + (username ? ' @' + username : '') : 'Gjest',
+      scores ? 'Har gitt poeng til ' + count(scores, 'brus', 'bruser') : 'Ingen poeng ennå',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
 
   function change(person: Participant, event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -61,10 +73,9 @@ function People({ p }: { p: TestPageProps }) {
           Med konto gir personen poeng fra egen mobil. En gjest har ingen konto, og du gir poeng for gjesten.
         </p>
       </div>
-      <AddPerson p={p} path={path} available={available} />
+      <AddPerson p={p} path={path} available={available} about={about} />
       <ul className="card people-list">
         {test.participants.map((person) => {
-          const user = accounts.find((other) => other.id === person.userId)
           const mode = editing?.id === person.id ? editing.mode : null
           const scores = given(person)
           return (
@@ -72,12 +83,7 @@ function People({ p }: { p: TestPageProps }) {
               <Avatar name={person.name} userId={person.userId} />
               <div className="people-who">
                 <b>{person.name}</b>
-                <span className="muted small">
-                  {person.userId === test.ownerId && 'Testleder · '}
-                  {person.userId ? 'Konto' + (user?.username ? ' @' + user.username : '') : 'Gjest'}
-                  {' · '}
-                  {scores ? 'Har gitt poeng til ' + count(scores, 'brus', 'bruser') : 'Ingen poeng ennå'}
-                </span>
+                <span className="muted small">{about(person)}</span>
               </div>
               {!mode && (
                 <div className="people-actions">
@@ -168,6 +174,7 @@ function People({ p }: { p: TestPageProps }) {
           <p>
             {removing.name} tas ut av {test.name}.
           </p>
+          <p className="muted small">{about(removing)}</p>
           <ErrorNote>{removal.error}</ErrorNote>
           <div className="row end">
             <Button variant="secondary" data-autofocus onClick={() => setRemoving(null)}>
@@ -200,10 +207,12 @@ function AddPerson({
   p,
   path,
   available,
+  about,
 }: {
   p: TestPageProps
   path: string
   available: TestPageProps['state']['users']
+  about: (person: Participant) => string
 }) {
   const admin = p.state.user?.role === 'admin'
   const [name, setName] = useState('')
@@ -211,6 +220,8 @@ function AddPerson({
   const [username, setUsername] = useState<string>()
   const [password, setPassword] = useState(randomPassword)
   const [login, setLogin] = useState<{ name: string; username: string; password: string }>()
+  // An account with a guest's name waits for the answer: the same person, or two?
+  const [twin, setTwin] = useState<{ name: string; guests: Participant[]; add: (guest?: Participant) => void }>()
   const input = useRef<HTMLInputElement>(null)
   const { busy, error, run } = useRequest()
   useUnsaved(!!name.trim() && 'Deltakeren er ikke lagt til.')
@@ -225,14 +236,35 @@ function AddPerson({
     setUsername(undefined)
     setPassword(randomPassword())
   }
+  // Puts an account in the calendar, in the guest's place when the two are the same person.
+  const place = (userId: string, guest?: Participant) =>
+    post(path, guest ? { id: guest.id, name: guest.name, userId } : { userId })
+  function askFirst(user: { name: string; firstName?: string }, add: (guest?: Participant) => void) {
+    const guests = guestsNamed(p.test.participants, user)
+    if (guests.length) setTwin({ name: user.name, guests, add })
+    else add()
+  }
   const addAccount = (user: (typeof available)[number]) =>
-    run(async () => {
-      await post(path, { userId: user.id })
-      await p.reload()
-      if (user === same) clear()
-      p.notify(user.name + ' er lagt til.')
+    askFirst(user, (guest) => {
+      setTwin(undefined)
+      void run(async () => {
+        await place(user.id, guest)
+        await p.reload()
+        if (user === same) clear()
+        p.notify(
+          guest ? guest.name + ' er koblet til kontoen. Poengene følger med.' : user.name + ' er lagt til.',
+        )
+      })
     })
-  const submit = () =>
+  function submit() {
+    const typed = tidy(name)
+    if (!phone) return void create()
+    askFirst({ name: typed, firstName: typed.split(' ')[0] }, (guest) => {
+      setTwin(undefined)
+      void create(guest)
+    })
+  }
+  const create = (guest?: Participant) =>
     run(async () => {
       const typed = tidy(name)
       if (!phone) {
@@ -244,7 +276,7 @@ function AddPerson({
         return
       }
       const [firstName, ...rest] = typed.split(' ')
-      const { id } = await post('users', {
+      const { id } = await post<{ id: string }>('users', {
         firstName,
         lastName: rest.join(' '),
         username: chosen,
@@ -252,10 +284,10 @@ function AddPerson({
         role: 'user',
       })
       // From here the account exists, so its login is shown whatever happens next.
-      setLogin({ name: firstName, username: chosen, password })
+      setLogin({ name: typed, username: chosen, password })
       clear()
       try {
-        await post(path, { userId: id })
+        await place(id, guest)
       } catch (cause) {
         throw new Error(
           `Kontoen er laget, men ${firstName} er ikke lagt til i kalenderen. Velg ${firstName} blant dem som har konto. ${cause instanceof Error ? cause.message : ''}`,
@@ -270,7 +302,7 @@ function AddPerson({
       className="card people-add"
       onSubmit={(event) => {
         event.preventDefault()
-        void submit()
+        submit()
       }}
     >
       <h3>Legg til deltaker</h3>
@@ -285,7 +317,7 @@ function AddPerson({
                 compact
                 disabled={busy}
                 aria-label={'Legg til ' + user.name}
-                onClick={() => void addAccount(user)}
+                onClick={() => addAccount(user)}
               >
                 <Plus size={16} aria-hidden="true" />
                 {user.name}
@@ -300,7 +332,7 @@ function AddPerson({
           same ? (
             <>
               {same.name} har konto.{' '}
-              <button type="button" className="link" onClick={() => void addAccount(same)}>
+              <button type="button" className="link" onClick={() => addAccount(same)}>
                 Legg til kontoen
               </button>
             </>
@@ -363,6 +395,26 @@ function AddPerson({
           Legg til
         </Button>
       </div>
+      {twin && (
+        <Dialog title="Er det samme person?" onClose={() => setTwin(undefined)}>
+          <p>
+            {twin.guests[0].name} er allerede gjest i kalenderen. Er det samme person, kobler du gjesten til
+            kontoen{twin.name !== twin.guests[0].name && ' til ' + twin.name}, og poengene følger med. Det kan
+            ikke angres.
+          </p>
+          <div className="row end">
+            <Button variant="secondary" data-autofocus onClick={() => twin.add()}>
+              Nei, legg til begge
+            </Button>
+            {twin.guests.map((guest) => (
+              <Button key={guest.id} onClick={() => twin.add(guest)}>
+                Ja, koble til kontoen
+                {twin.guests.length > 1 && ` (${about(guest)})`}
+              </Button>
+            ))}
+          </div>
+        </Dialog>
+      )}
       {login && <Login {...login} onClose={() => setLogin(undefined)} />}
     </form>
   )
@@ -382,7 +434,7 @@ function Login({
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const [state, setState] = useState<'' | 'copied' | 'manual'>('')
-  const text = `Brusklubben: ${location.origin}${location.pathname}\nBrukernavn: ${username.toLocaleLowerCase('nb')}\nPassord: ${password}`
+  const text = `Brusklubben\nAdresse: ${location.origin}${location.pathname}\nBrukernavn: ${username.toLocaleLowerCase('nb')}\nPassord: ${password}`
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
@@ -400,7 +452,7 @@ function Login({
       onClose={onClose}
     >
       <p>
-        Send dette til {name}. Passordet vises bare nå.
+        Send adressen, brukernavnet og passordet til {name}. Passordet vises bare nå.
       </p>
       <textarea
         ref={field}
@@ -434,7 +486,6 @@ interface Settings {
   name: string
   startDate: string
   endDate: string
-  reveal: Reveal
   // A new JPEG, or null to remove the picture. Absent keeps it.
   photo?: string | null
 }
@@ -447,12 +498,13 @@ function TestSettings({ p }: { p: TestPageProps }) {
     name: test.name,
     startDate: test.startDate,
     endDate: test.endDate,
-    reveal: test.reveal,
     photo: test.photoId ? undefined : null,
   }
   const changed = (Object.keys(draft) as (keyof Settings)[]).some((key) => draft[key] !== now[key])
   useUnsaved(changed && 'Innstillingene er ikke lagret.')
   const { busy, error, run } = useRequest()
+  // The switch saves at once, like the picks under Bruser, and leaves what is typed above alone.
+  const peeking = useRequest()
   const [photoError, setPhotoError] = useState('')
   const file = useRef<HTMLInputElement>(null)
   const values: Settings = { ...now, photo: undefined, ...draft }
@@ -479,10 +531,20 @@ function TestSettings({ p }: { p: TestPageProps }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     void run(async () => {
-      await post('tests/' + encodeURIComponent(test.id), { ...values, name: values.name.trim() })
+      await post('tests/' + encodeURIComponent(test.id), { ...values, name: values.name.trim(), reveal: test.reveal })
       await p.reload()
       setDraft({})
       p.notify('Innstillingene er lagret.')
+    })
+  }
+
+  function setPeek(on: boolean) {
+    const { name, startDate, endDate } = test
+    const reveal: Reveal = on ? 'peek' : 'hidden'
+    void peeking.run(async () => {
+      await post('tests/' + encodeURIComponent(test.id), { name, startDate, endDate, reveal })
+      await p.reload()
+      p.notify(on ? 'Deltakerne kan tjuvtitte.' : 'Deltakerne kan ikke tjuvtitte.')
     })
   }
 
@@ -526,36 +588,6 @@ function TestSettings({ p }: { p: TestPageProps }) {
               ? `Alle brusene må få plass. De ligger fra ${day(dates[0])} til ${day(dates[dates.length - 1])}.`
               : '')}
         </p>
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={values.reveal !== 'hidden'}
-            onChange={(event) =>
-              // A calendar that is open keeps that; new ones only get peeking.
-              set({
-                reveal: !event.currentTarget.checked
-                  ? 'hidden'
-                  : test.reveal === 'open'
-                    ? 'open'
-                    : 'peek',
-              })
-            }
-          />
-          <span>
-            <b>La deltakerne tjuvtitte</b>
-            <small>
-              {values.reveal === 'open'
-                ? 'Denne kalenderen er helt åpen. Deltakerne ser alle brusene uten å åpne lukene.'
-                : 'De kan åpne en luke før dagen kommer. Ellers er brusen hemmelig til da.'}
-            </small>
-          </span>
-        </label>
-        <div className="row">
-          <a className="button secondary" href={links.preview(test.id)}>
-            <Eye size={18} aria-hidden="true" />
-            Vis som deltaker
-          </a>
-        </div>
         <div className="field">
           <span className="field-label">Bilde av kalenderen</span>
           <p className="field-hint">Vises i listen over kalendere.</p>
@@ -592,6 +624,31 @@ function TestSettings({ p }: { p: TestPageProps }) {
           )}
         </div>
       </form>
+      <div className="card stack">
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={test.reveal !== 'hidden'}
+            disabled={peeking.busy}
+            onChange={(event) => setPeek(event.currentTarget.checked)}
+          />
+          <span>
+            <b>La deltakerne tjuvtitte</b>
+            <small>
+              {test.reveal === 'open'
+                ? 'Denne kalenderen er helt åpen. Deltakerne ser alle brusene uten å åpne lukene.'
+                : 'De kan åpne en luke før dagen kommer. Ellers er brusen hemmelig til da.'}
+            </small>
+          </span>
+        </label>
+        <ErrorNote>{peeking.error}</ErrorNote>
+        <div className="row">
+          <a className="button secondary" href={links.preview(test.id)}>
+            <Eye size={18} aria-hidden="true" />
+            Vis som deltaker
+          </a>
+        </div>
+      </div>
       <Log p={p} />
     </section>
   )

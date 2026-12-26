@@ -1,4 +1,4 @@
-import type { Entry, Product, SodaOptions, TasteTest } from '../../shared/types.ts'
+import type { Entry, Participant, Product, SodaOptions, TasteTest } from '../../shared/types.ts'
 import {
   brandsOf,
   productKey,
@@ -67,6 +67,33 @@ export function rearranged(
   }
   return rows.map((row) => ({ ...row, name: row.brand + ' ' + row.productName }))
 }
+
+const facts = ['color', 'sugar', 'container'] as const
+
+// The known soda with the same brand and name but another colour, sugar or container, the one that differs
+// least when there are several.
+export function namesakes(products: Product[], values: ProductValues, id?: string) {
+  const differs = (other: Product) =>
+    facts.filter((fact) => values[fact] && other[fact] && !sameText(values[fact], other[fact])).length
+  return products
+    .filter(
+      (other) =>
+        other.id !== id &&
+        sameText(other.brand, values.brand) &&
+        sameText(other.name, values.name) &&
+        productKey(other) !== productKey(values),
+    )
+    .sort((a, b) => differs(a) - differs(b))
+}
+
+// What stands when a soda is merged into `kept`: its values, with the unknown ones taken from the other.
+export const filled = (kept: ProductValues, other: ProductValues): ProductValues => ({
+  brand: kept.brand,
+  name: kept.name,
+  color: kept.color || other.color,
+  sugar: kept.sugar || other.sugar,
+  container: kept.container || other.container,
+})
 
 // ---- A pasted list ----
 
@@ -170,6 +197,15 @@ export function parseList(
     ]
   })
 }
+
+// ---- Participants ----
+
+// Guests who may be the person behind an account: their name is its full name or first name.
+export const guestsNamed = (participants: Participant[], user: { name: string; firstName?: string }) =>
+  participants.filter(
+    (person) =>
+      !person.userId && [user.name, user.firstName].some((own) => own && sameText(own, person.name)),
+  )
 
 // ---- A new participant's login ----
 
