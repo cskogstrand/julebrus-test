@@ -156,7 +156,9 @@ function Sheet({
   person,
   existing,
   locked,
+  done,
   last,
+  final,
   next,
   notice,
   draft,
@@ -170,8 +172,12 @@ function Sheet({
   existing?: Score
   // The whole table is done, so a participant may only change the notes.
   locked: boolean
+  // Nobody is missing on the soda.
+  done: boolean
   // Everyone else is done: saving locks the points.
   last: boolean
+  // Sitting out would finish the soda, and the viewer could not undo it themselves.
+  final: boolean
   // The guest to pass the phone on to, when the viewer may score for them.
   next?: Participant
   // What was just done for the person before, when the phone was passed on.
@@ -190,7 +196,7 @@ function Sheet({
   const [edited, setEdited] = useState(draft)
   const state = edited ?? fromScore(existing)
   const [noting, setNoting] = useState(false)
-  // Asking before sitting out throws away points.
+  // Asking before sitting out throws away points or cannot be undone.
   const [leaving, setLeaving] = useState(false)
   // What the server said when someone else had saved this score in the meantime.
   const [conflict, setConflict] = useState('')
@@ -425,7 +431,7 @@ function Sheet({
         ) : (
           <Fragment key="save">
             <ErrorNote>{error && error + ' Det du har ført, står her fortsatt.'}</ErrorNote>
-            {!locked && (left > 0 || !p.canManage) && (
+            {!locked && (left > 0 || (!p.canManage && !done)) && (
               <p className="muted small" id={id + 'left'}>
                 {left === criteria.length
                   ? 'Gi poeng på alle for å lagre.'
@@ -461,7 +467,7 @@ function Sheet({
           onClick={(event) => {
             // The next guest's sheet has this button in the same place: a double tap must not seat them out too.
             if (event.timeStamp - shownAt < 500) return
-            if (existing || edited) setLeaving(true)
+            if (existing || edited || final) setLeaving(true)
             else request(() => onSkip(state.previous))
           }}
         >
@@ -470,10 +476,20 @@ function Sheet({
       )}
       {onSkip && leaving && (
         <Dialog
-          title={existing ? `Slette poengene ${their}?` : 'Forkaste det du har ført?'}
+          title={
+            existing
+              ? `Slette poengene ${their}?`
+              : final
+                ? 'Stå over denne brusen?'
+                : 'Forkaste det du har ført?'
+          }
           onClose={() => setLeaving(false)}
         >
-          <p>{mine ? 'Du' : person.name} står da over denne brusen.</p>
+          <p>
+            {final
+              ? `Alle er ferdige etterpå, så du kan ikke angre selv. Bare testlederen ${leader ? leader + ' ' : ''}kan ta deg med igjen.${edited ? ' Det du har ført, blir forkastet.' : ''}`
+              : `${mine ? 'Du' : person.name} står da over denne brusen.`}
+          </p>
           <div className="row end">
             <Button variant="secondary" data-autofocus onClick={() => setLeaving(false)}>
               Avbryt
@@ -485,7 +501,7 @@ function Sheet({
                 request(() => onSkip(state.previous))
               }}
             >
-              {existing ? 'Slett poengene' : 'Forkast'}
+              {existing ? 'Slett poengene' : final ? 'Stå over' : 'Forkast'}
             </Button>
           </div>
         </Dialog>
@@ -604,6 +620,7 @@ function Scoring({
       : undefined
   const waiting = missing(test, entry.id)
   const locked = !!existing && !p.canManage && !waiting.length
+  const last = waiting.every((other) => other.id === person.id)
   // Others' points stay hidden until the whole table has scored.
   const value = (score?: Score) =>
     score && (shows(test, score, me?.id) ? points(scoreAverage(score)) : <Sealed />)
@@ -636,7 +653,14 @@ function Scoring({
           person={person}
           existing={existing}
           locked={locked}
-          last={waiting.every((other) => other.id === person.id)}
+          done={!waiting.length}
+          last={last}
+          // Without points from someone else the soda stays open, so sitting out can be undone.
+          final={
+            !p.canManage &&
+            last &&
+            test.scores.some((s) => s.entryId === entry.id && s.participantId !== person.id)
+          }
           next={next}
           notice={notice}
           draft={draftOf(person.id)}
