@@ -23,7 +23,7 @@ import {
   tidy,
 } from '../shared/products.ts'
 import { jpegPrefix, maxPhotoBytes } from '../shared/photo.ts'
-import { missing } from '../shared/ranking.ts'
+import { missing, unsealed } from '../shared/ranking.ts'
 
 export class HttpError extends Error {
   status: number
@@ -792,17 +792,17 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           positive: field(data.positive, 'positiv kommentar', 1500, true),
           negative: field(data.negative, 'negativ kommentar', 1500, true),
         }
-        // Saved points are final for participants, who may still change their notes.
-        // Only the test leader or an administrator may change the points.
+        // Participants may change their own points until the whole table is done and the others' points
+        // show. After that only the notes; the points are the test leader's or an administrator's to change.
         const pointsChanged =
           !!previous &&
           (['taste', 'texture', 'christmas', 'smell'] as const).some(
             (key) => score[key] !== undefined && score[key] !== previous[key],
           )
         requireValue(
-          manager || !pointsChanged,
+          manager || !pointsChanged || !unsealed(test, entry.id),
           403,
-          `${participant.name} har allerede gitt poeng for ${entry.name}. Bare notatene kan endres; poengene kan bare testlederen eller en administrator endre.`,
+          `Alle er ferdige med ${entry.name}, så poengene er låst. Du kan fortsatt endre notatet. Feil poeng? Be testlederen rette dem.`,
         )
         if (previous) Object.assign(previous, score)
         else test.scores.push(score)

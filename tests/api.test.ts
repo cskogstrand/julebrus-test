@@ -451,9 +451,6 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     assert.deepEqual(await skips(), [seat])
     assert.ok(!(await member.state()).tests[0].scores.some((s) => s.participantId === pid))
     await member.ok(path + '/scores', { ...score, taste: 0 })
-    // Saved points are locked for the participant, who may still change the notes; the test leader can change both.
-    assert.equal((await member.send(path + '/scores', { ...score, texture: 7.5 })).status, 403)
-    assert.equal((await member.send(path + '/scores', { ...score, taste: 0, smell: 5 })).status, 403)
     await member.ok(path + '/scores', { ...score, taste: 0, positive: 'Frisk' })
     assert.equal(
       (await member.state()).tests[0].scores.find((s) => s.participantId === pid)?.positive,
@@ -1019,6 +1016,38 @@ test('testlederen kan fjerne deltakere som ikke har gitt poeng', async () => {
     assert.equal(after.activity[0].text, 'Arrangør fjernet deltakeren Deltaker.')
     assert.equal((await member.state()).tests.length, 0)
     assert.equal((await remove(pid)).status, 404)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('egne poeng kan endres til hele bordet er ferdig, og deretter bare notatet', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Lås', startDate: day(-1), endDate: day(1) })
+    const path = '/tests/' + id
+    const leader = (await owner.state()).tests[0].participants[0].id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: entryId } = await owner.ok(path + '/entries', { name: 'Brus', date: day(0) })
+    const mine = { entryId, participantId: pid, taste: 5, texture: 6, christmas: 7 }
+    const saved = async () =>
+      (await owner.state()).tests[0].scores.find((s) => s.participantId === pid)!
+    await member.ok(path + '/scores', mine)
+    await member.ok(path + '/scores', { ...mine, taste: 8, smell: 4 })
+    assert.deepEqual([(await saved()).taste, (await saved()).smell], [8, 4])
+
+    await owner.ok(path + '/scores', { ...mine, participantId: leader })
+    for (const change of [{ taste: 9 }, { taste: 8, smell: 5 }]) {
+      const locked = await member.send(path + '/scores', { ...mine, ...change })
+      assert.equal(locked.status, 403)
+      assert.match(locked.value.error, /poengene er låst/)
+    }
+    await member.ok(path + '/scores', { ...mine, taste: 8, positive: 'Frisk' })
+    assert.deepEqual([(await saved()).taste, (await saved()).positive], [8, 'Frisk'])
+    await owner.ok(path + '/scores', { ...mine, taste: 9 })
+    await admin.ok(path + '/scores', { ...mine, taste: 10 })
+    assert.equal((await saved()).taste, 10)
   } finally {
     await stop(server)
   }
