@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Eye, ImagePlus } from 'lucide-react'
+import { Check, Copy, Eye, ImagePlus, Plus } from 'lucide-react'
 import { photoUrl } from '../../shared/photo'
+import { sameText, tidy } from '../../shared/products'
 import { readPhoto } from '../photo'
 import type { Participant, Reveal } from '../../shared/types'
 import { post } from '../api'
 import { count, dateLabel } from '../format'
 import { doorCount, links } from '../model'
 import type { TestPageProps } from '../model'
-import { Avatar, Button, Dialog, ErrorNote, Field, Fold, RevealField, SubTabs, useRequest } from '../ui'
+import { Avatar, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useRequest } from '../ui'
 import { useUnsaved } from '../unsaved'
+import { randomPassword, suggestUsername } from './setup-data'
 import { Sodas } from './setup-sodas'
 import './setup.css'
 
@@ -18,10 +20,7 @@ function People({ p }: { p: TestPageProps }) {
   const path = 'tests/' + encodeURIComponent(test.id) + '/participants'
   const [editing, setEditing] = useState<{ id: string; mode: 'name' | 'account' } | null>(null)
   const [removing, setRemoving] = useState<Participant | null>(null)
-  const guestInput = useRef<HTMLInputElement>(null)
-  // One request state per place an error can show: the two add forms, a row, the remove dialog.
-  const guest = useRequest()
-  const account = useRequest()
+  // One request state per place an error can show: a row, the remove dialog.
   const row = useRequest()
   const removal = useRequest()
 
@@ -31,33 +30,6 @@ function People({ p }: { p: TestPageProps }) {
   )
   const given = (person: Participant) =>
     test.scores.filter((score) => score.participantId === person.id).length
-
-  function addGuest(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const name = String(new FormData(form).get('name')).trim()
-    if (!name) return
-    void guest.run(async () => {
-      await post(path, { name })
-      await p.reload()
-      form.reset()
-      p.notify(name + ' er lagt til.')
-      guestInput.current?.focus()
-    })
-  }
-
-  function addAccount(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const userId = String(new FormData(form).get('userId'))
-    if (!userId) return
-    void account.run(async () => {
-      await post(path, { userId })
-      await p.reload()
-      form.reset()
-      p.notify(accounts.find((user) => user.id === userId)?.name + ' er lagt til.')
-    })
-  }
 
   function change(person: Participant, event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -86,10 +58,10 @@ function People({ p }: { p: TestPageProps }) {
       <div>
         <h2 id="setup-people">Deltakere</h2>
         <p className="muted">
-          Alle som skal gi poeng. En gjest deltar med bare navn. En konto lar personen gi poeng fra
-          sin egen mobil.
+          Med konto gir personen poeng fra egen mobil. En gjest er med uten konto, og du fører poengene.
         </p>
       </div>
+      <AddPerson p={p} path={path} available={available} />
       <ul className="card people-list">
         {test.participants.map((person) => {
           const user = accounts.find((other) => other.id === person.userId)
@@ -104,7 +76,7 @@ function People({ p }: { p: TestPageProps }) {
                   {person.userId === test.ownerId && 'Testleder · '}
                   {person.userId ? 'Konto' + (user?.username ? ' @' + user.username : '') : 'Gjest'}
                   {' · '}
-                  {scores ? count(scores, 'vurdering', 'vurderinger') : 'Ingen vurderinger'}
+                  {scores ? 'Har gitt poeng til ' + count(scores, 'brus', 'bruser') : 'Ingen poeng ennå'}
                 </span>
               </div>
               {!mode && (
@@ -114,10 +86,10 @@ function People({ p }: { p: TestPageProps }) {
                       <Button
                         variant="quiet"
                         compact
-                        aria-label={'Gi nytt navn: ' + person.name}
+                        aria-label={'Endre navn: ' + person.name}
                         onClick={() => edit({ id: person.id, mode: 'name' })}
                       >
-                        Gi nytt navn
+                        Endre navn
                       </Button>
                       {available.length > 0 && (
                         <Button
@@ -131,17 +103,19 @@ function People({ p }: { p: TestPageProps }) {
                       )}
                     </>
                   )}
-                  <Button
-                    variant="quiet"
-                    compact
-                    aria-label={'Fjern: ' + person.name}
-                    onClick={() => {
-                      removal.setError('')
-                      setRemoving(person)
-                    }}
-                  >
-                    Fjern
-                  </Button>
+                  {!scores && (
+                    <Button
+                      variant="quiet"
+                      compact
+                      aria-label={'Fjern: ' + person.name}
+                      onClick={() => {
+                        removal.setError('')
+                        setRemoving(person)
+                      }}
+                    >
+                      Fjern
+                    </Button>
+                  )}
                 </div>
               )}
               {mode && (
@@ -189,60 +163,10 @@ function People({ p }: { p: TestPageProps }) {
           )
         })}
       </ul>
-      <div className="card people-add">
-        <h3>Legg til deltaker</h3>
-        <form onSubmit={addGuest}>
-          <Field label="Gjest (bare navn)" error={guest.error}>
-            <input
-              ref={guestInput}
-              name="name"
-              required
-              maxLength={80}
-              autoComplete="off"
-              enterKeyHint="done"
-              placeholder="Navn"
-            />
-          </Field>
-          <Button type="submit" variant="secondary" busy={guest.busy && 'Legger til …'}>
-            Legg til gjest
-          </Button>
-        </form>
-        <form onSubmit={addAccount}>
-          <Field
-            label="Person med konto"
-            hint={
-              available.length
-                ? undefined
-                : 'Alle kontoene er allerede med. En administrator kan opprette flere.'
-            }
-            error={account.error}
-          >
-            <select name="userId" required defaultValue="" disabled={!available.length}>
-              <option value="" disabled>
-                {available.length ? 'Velg konto' : 'Ingen ledige kontoer'}
-              </option>
-              {available.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.name}
-                  {user.username ? ` (@${user.username})` : ''}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Button
-            type="submit"
-            variant="secondary"
-            disabled={!available.length}
-            busy={account.busy && 'Legger til …'}
-          >
-            Legg til konto
-          </Button>
-        </form>
-      </div>
       {removing && (
         <Dialog title={`Fjerne ${removing.name}?`} onClose={() => setRemoving(null)}>
           <p>
-            {removing.name} tas ut av {test.name}. Deltakere som har gitt poeng, kan ikke fjernes.
+            {removing.name} tas ut av {test.name}.
           </p>
           <ErrorNote>{removal.error}</ErrorNote>
           <div className="row end">
@@ -270,6 +194,242 @@ function People({ p }: { p: TestPageProps }) {
   )
 }
 
+// One form for everyone: an account that exists is one tap, a new person gets a name and, from an
+// administrator, a login to pass on.
+function AddPerson({
+  p,
+  path,
+  available,
+}: {
+  p: TestPageProps
+  path: string
+  available: TestPageProps['state']['users']
+}) {
+  const admin = p.state.user?.role === 'admin'
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState(false)
+  const [username, setUsername] = useState<string>()
+  const [password, setPassword] = useState(randomPassword)
+  const [login, setLogin] = useState<{ name: string; username: string; password: string }>()
+  const input = useRef<HTMLInputElement>(null)
+  const { busy, error, run } = useRequest()
+  useUnsaved(!!name.trim() && 'Deltakeren er ikke lagt til.')
+  const chosen = username ?? suggestUsername(name, p.state.users.map((user) => user.username))
+  const same = available.find((user) => [user.name, user.firstName].some((own) => sameText(own, name)))
+  const usernameError = error.startsWith('Brukernavnet') ? error : undefined
+  const passwordError = error.startsWith('Passordet') ? error : undefined
+
+  const clear = () => {
+    setName('')
+    setPhone(false)
+    setUsername(undefined)
+    setPassword(randomPassword())
+  }
+  const addAccount = (user: (typeof available)[number]) =>
+    run(async () => {
+      await post(path, { userId: user.id })
+      await p.reload()
+      if (user === same) clear()
+      p.notify(user.name + ' er lagt til.')
+    })
+  const submit = () =>
+    run(async () => {
+      const typed = tidy(name)
+      if (!phone) {
+        await post(path, { name: typed })
+        await p.reload()
+        clear()
+        p.notify(typed + ' er lagt til.')
+        input.current?.focus()
+        return
+      }
+      const [firstName, ...rest] = typed.split(' ')
+      const { id } = await post('users', {
+        firstName,
+        lastName: rest.join(' '),
+        username: chosen,
+        password,
+        role: 'user',
+      })
+      // From here the account exists, so its login is shown whatever happens next.
+      setLogin({ name: firstName, username: chosen, password })
+      clear()
+      try {
+        await post(path, { userId: id })
+      } catch (cause) {
+        throw new Error(
+          `Kontoen er laget, men ${firstName} er ikke lagt til i kalenderen. Velg ${firstName} blant dem som har konto. ${cause instanceof Error ? cause.message : ''}`,
+        )
+      } finally {
+        await p.reload()
+      }
+    })
+
+  return (
+    <form
+      className="card people-add"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void submit()
+      }}
+    >
+      <h3>Legg til deltaker</h3>
+      {available.length > 0 && (
+        <div className="field">
+          <span className="field-label">Har konto</span>
+          <div className="row">
+            {available.map((user) => (
+              <Button
+                key={user.id}
+                variant="secondary"
+                compact
+                disabled={busy}
+                aria-label={'Legg til ' + user.name}
+                onClick={() => void addAccount(user)}
+              >
+                <Plus size={16} aria-hidden="true" />
+                {user.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      <Field
+        label={available.length ? 'Ny person' : 'Navn'}
+        hint={
+          same ? (
+            <>
+              {same.name} har konto.{' '}
+              <button type="button" className="link" onClick={() => void addAccount(same)}>
+                Legg til kontoen
+              </button>
+            </>
+          ) : (
+            !admin && 'Blir med som gjest. Skal personen ha konto, må en administrator lage den.'
+          )
+        }
+      >
+        <input
+          ref={input}
+          required
+          maxLength={80}
+          autoComplete="off"
+          enterKeyHint="done"
+          placeholder="Navn"
+          value={name}
+          onChange={(event) => setName(event.currentTarget.value)}
+        />
+      </Field>
+      {admin && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={phone}
+            onChange={(event) => setPhone(event.currentTarget.checked)}
+          />
+          Lag konto, så personen kan gi poeng fra egen mobil
+        </label>
+      )}
+      {phone && (
+        <div className="cols-2">
+          <Field label="Brukernavn" error={usernameError}>
+            <input
+              required
+              maxLength={64}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={chosen}
+              onChange={(event) => setUsername(event.currentTarget.value)}
+            />
+          </Field>
+          <Field label="Passord" error={passwordError}>
+            <input
+              required
+              minLength={10}
+              maxLength={256}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={password}
+              onChange={(event) => setPassword(event.currentTarget.value)}
+            />
+          </Field>
+        </div>
+      )}
+      {!usernameError && !passwordError && <ErrorNote>{error}</ErrorNote>}
+      <div className="row">
+        <Button type="submit" busy={busy && 'Legger til …'}>
+          Legg til
+        </Button>
+      </div>
+      {login && <Login {...login} onClose={() => setLogin(undefined)} />}
+    </form>
+  )
+}
+
+// The new person's login, kept only here: the server stores the password scrambled, so it cannot be shown again.
+function Login({
+  name,
+  username,
+  password,
+  onClose,
+}: {
+  name: string
+  username: string
+  password: string
+  onClose: () => void
+}) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [state, setState] = useState<'' | 'copied' | 'manual'>('')
+  const text = `Brusklubben: ${location.origin}${location.pathname}\nBrukernavn: ${username.toLocaleLowerCase('nb')}\nPassord: ${password}`
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setState('copied')
+    } catch {
+      // Over plain HTTP there is no navigator.clipboard, only the deprecated execCommand.
+      field.current?.select()
+      setState(document.execCommand('copy') ? 'copied' : 'manual')
+    }
+  }
+  return (
+    <Dialog
+      title={'Innloggingen til ' + name}
+      unsaved={!state && 'Innloggingen er ikke kopiert, og passordet vises bare her.'}
+      onClose={onClose}
+    >
+      <p>
+        Send dette til {name}. Passordet vises bare nå.
+      </p>
+      <textarea
+        ref={field}
+        className="login-text"
+        readOnly
+        rows={4}
+        aria-label={'Innloggingen til ' + name}
+        value={text}
+        onFocus={(event) => event.currentTarget.select()}
+      />
+      <p className={state === 'manual' ? 'field-hint' : 'sr-only'} role="status">
+        {state === 'copied' && 'Kopiert til utklippstavlen.'}
+        {state === 'manual' && 'Kunne ikke kopiere. Teksten er markert, så du kan kopiere den selv.'}
+      </p>
+      <div className="row end">
+        {state && (
+          <Button variant="secondary" onClick={onClose}>
+            Lukk
+          </Button>
+        )}
+        <Button data-autofocus onClick={() => void copy()}>
+          {state === 'copied' ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
+          {state === 'copied' ? 'Kopiert' : 'Kopier innloggingen'}
+        </Button>
+      </div>
+    </Dialog>
+  )
+}
+
 interface Settings {
   name: string
   startDate: string
@@ -283,18 +443,19 @@ function TestSettings({ p }: { p: TestPageProps }) {
   const { test } = p
   // Only the fields the leader has touched, so the rest keeps following the saved test.
   const [draft, setDraft] = useState<Partial<Settings>>({})
-  const changed = Object.keys(draft).length > 0
-  useUnsaved(changed && 'Innstillingene er ikke lagret.')
-  const { busy, error, run } = useRequest()
-  const [photoError, setPhotoError] = useState('')
-  const file = useRef<HTMLInputElement>(null)
-  const values: Settings = {
+  const now: Settings = {
     name: test.name,
     startDate: test.startDate,
     endDate: test.endDate,
     reveal: test.reveal,
-    ...draft,
+    photo: test.photoId ? undefined : null,
   }
+  const changed = (Object.keys(draft) as (keyof Settings)[]).some((key) => draft[key] !== now[key])
+  useUnsaved(changed && 'Innstillingene er ikke lagret.')
+  const { busy, error, run } = useRequest()
+  const [photoError, setPhotoError] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  const values: Settings = { ...now, photo: undefined, ...draft }
   const set = (patch: Partial<Settings>) => setDraft({ ...draft, ...patch })
   const picture =
     values.photo === undefined ? test.photoId && photoUrl(test.id, test.photoId) : values.photo
@@ -321,7 +482,7 @@ function TestSettings({ p }: { p: TestPageProps }) {
       await post('tests/' + encodeURIComponent(test.id), { ...values, name: values.name.trim() })
       await p.reload()
       setDraft({})
-      p.notify('Kalenderen er oppdatert.')
+      p.notify('Innstillingene er lagret.')
     })
   }
 
@@ -365,7 +526,30 @@ function TestSettings({ p }: { p: TestPageProps }) {
               ? `Perioden må dekke alle brusene: de ligger fra ${day(dates[0])} til ${day(dates[dates.length - 1])}.`
               : '')}
         </p>
-        <RevealField value={values.reveal} onChange={(reveal) => set({ reveal })} />
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={values.reveal !== 'hidden'}
+            onChange={(event) =>
+              // A calendar that is open keeps that; new ones only get peeking.
+              set({
+                reveal: !event.currentTarget.checked
+                  ? 'hidden'
+                  : test.reveal === 'open'
+                    ? 'open'
+                    : 'peek',
+              })
+            }
+          />
+          <span>
+            <b>La deltakerne tjuvtitte</b>
+            <small>
+              {values.reveal === 'open'
+                ? 'Denne kalenderen er helt åpen: Deltakerne ser alle brusene uten å åpne lukene.'
+                : 'De kan åpne en luke før dagen kommer. Ellers er brusen hemmelig til da.'}
+            </small>
+          </span>
+        </label>
         <div className="row">
           <a className="button secondary" href={links.preview(test.id)}>
             <Eye size={18} aria-hidden="true" />
@@ -398,12 +582,12 @@ function TestSettings({ p }: { p: TestPageProps }) {
         </div>
         <ErrorNote>{error}</ErrorNote>
         <div className="row">
-          <Button type="submit" busy={busy && 'Lagrer …'}>
+          <Button type="submit" disabled={!changed} busy={busy && 'Lagrer …'}>
             Lagre
           </Button>
           {changed && (
             <Button variant="quiet" disabled={busy} onClick={() => setDraft({})}>
-              Angre
+              Forkast endringene
             </Button>
           )}
         </div>

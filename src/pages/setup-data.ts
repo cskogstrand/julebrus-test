@@ -170,3 +170,23 @@ export function parseList(
     ]
   })
 }
+
+// ---- A new participant's login ----
+
+// The first name as a username, with a number when it is taken.
+export function suggestUsername(name: string, taken: (string | undefined)[]) {
+  const clean = (text: string) => text.toLocaleLowerCase('nb').replace(/[^a-z0-9æøå]/g, '')
+  const first = clean(tidy(name).split(' ')[0])
+  const base = (first.length > 1 ? first : clean(name)).slice(0, 60)
+  if (!base) return ''
+  let username = base
+  for (let n = 2; taken.includes(username) || username.length < 2; n++) username = base + n
+  return username
+}
+
+// Easy to read aloud: no letters or digits that look alike.
+export function randomPassword() {
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789'
+  const text = [...crypto.getRandomValues(new Uint32Array(12))].map((n) => letters[n % letters.length])
+  return [0, 4, 8].map((i) => text.slice(i, i + 4).join('')).join('-')
+}

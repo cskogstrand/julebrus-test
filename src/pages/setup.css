@@ -177,9 +177,14 @@
   display: grid;
   gap: 16px;
 }
-.people-add form {
-  display: grid;
-  gap: 12px;
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.login-text {
+  resize: none;
 }
 @media (min-width: 600px) {
   .people-list > li {
@@ -193,15 +198,6 @@
   }
   .people-edit {
     grid-column: 2 / -1;
-  }
-  .people-add form {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-  /* Level with the input, below the field's label. */
-  .people-add form .button {
-    min-width: 152px;
-    margin-top: 26px;
   }
 }
 

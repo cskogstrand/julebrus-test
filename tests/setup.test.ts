@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Entry, TasteTest } from '../shared/types.ts'
 import { defaultSodaOptions } from '../shared/options.ts'
-import { parseList, rearranged } from '../src/pages/setup-data.ts'
+import { parseList, randomPassword, rearranged, suggestUsername } from '../src/pages/setup-data.ts'
 
 const soda = (id: string, brand: string, date: string, bonus = false): Entry => ({
   id,
@@ -105,4 +105,13 @@ test('pasted columns take the words the app shows, and name the ones it lacks', 
   assert.deepEqual(a.soda, { brand: 'Granli', name: 'Nissebrus', color: 'Rød', sugar: 'Nei', container: 'Aluboks' })
   assert.deepEqual(b.unknown, ['Blå'])
   assert.deepEqual([b.soda.sugar, b.soda.container], ['Ja', 'Glassflaske'])
+})
+
+test('a new login has a free username and a password the server takes', () => {
+  assert.equal(suggestUsername('Kari Nordmann', []), 'kari')
+  assert.equal(suggestUsername('Kåre-Bjørn', ['kårebjørn']), 'kårebjørn2')
+  assert.equal(suggestUsername('X', []), 'x2')
+  assert.equal(suggestUsername('  ', []), '')
+  assert.match(randomPassword(), /^[a-z2-9]{4}(-[a-z2-9]{4}){2}$/)
+  assert.notEqual(randomPassword(), randomPassword())
 })
