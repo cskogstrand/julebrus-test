@@ -904,186 +904,6 @@
           "#ffedc1"
         ]
       },
-      "series-1": {
-        "role": "neutral",
-        "displayName": "Serie 1",
-        "canonical": "oklch(57.5% 0.163 256)",
-        "tonalRamp": [
-          "#000a1f",
-          "#00244e",
-          "#014083",
-          "#055fba",
-          "#3582e1",
-          "#63a7ff",
-          "#a7ccfd",
-          "#e5f0fe"
-        ]
-      },
-      "series-1-dark": {
-        "role": "neutral",
-        "displayName": "Serie 1, mørkt tema",
-        "canonical": "oklch(64.3% 0.141 254)",
-        "tonalRamp": [
-          "#000b1f",
-          "#00244c",
-          "#06427d",
-          "#1861ae",
-          "#3f84d4",
-          "#62a8fb",
-          "#a5cdfd",
-          "#e4f0fe"
-        ]
-      },
-      "series-2": {
-        "role": "neutral",
-        "displayName": "Serie 2",
-        "canonical": "oklch(60.0% 0.168 38)",
-        "tonalRamp": [
-          "#1b0300",
-          "#461000",
-          "#752101",
-          "#a83404",
-          "#d2552c",
-          "#fb7a51",
-          "#fdb59f",
-          "#ffe9e3"
-        ]
-      },
-      "series-2-dark": {
-        "role": "neutral",
-        "displayName": "Serie 2, mørkt tema",
-        "canonical": "oklch(65.3% 0.166 43)",
-        "tonalRamp": [
-          "#1a0400",
-          "#421501",
-          "#6f2802",
-          "#a03e07",
-          "#d0591d",
-          "#f87d47",
-          "#feb598",
-          "#ffe9e1"
-        ]
-      },
-      "series-3": {
-        "role": "neutral",
-        "displayName": "Serie 3",
-        "canonical": "oklch(56.1% 0.119 162)",
-        "tonalRamp": [
-          "#000f07",
-          "#032d1d",
-          "#074f35",
-          "#00744e",
-          "#28986c",
-          "#54bc8e",
-          "#7ae2b1",
-          "#c4fee0"
-        ]
-      },
-      "series-3-dark": {
-        "role": "neutral",
-        "displayName": "Serie 3, mørkt tema",
-        "canonical": "oklch(62.0% 0.132 161)",
-        "tonalRamp": [
-          "#000f07",
-          "#012d1c",
-          "#024f33",
-          "#08734d",
-          "#109a68",
-          "#48be8a",
-          "#70e4ad",
-          "#c3ffde"
-        ]
-      },
-      "series-4": {
-        "role": "neutral",
-        "displayName": "Serie 4",
-        "canonical": "oklch(52.7% 0.197 283)",
-        "tonalRamp": [
-          "#0a002d",
-          "#24036a",
-          "#3e1ba4",
-          "#5945ca",
-          "#786af2",
-          "#9a97fc",
-          "#c1c3fe",
-          "#ecedff"
-        ]
-      },
-      "series-4-dark": {
-        "role": "neutral",
-        "displayName": "Serie 4, mørkt tema",
-        "canonical": "oklch(66.0% 0.154 288)",
-        "tonalRamp": [
-          "#0c012b",
-          "#280466",
-          "#422a8d",
-          "#604db2",
-          "#8070d8",
-          "#a194fb",
-          "#c6c1fd",
-          "#edecfe"
-        ]
-      },
-      "series-5": {
-        "role": "neutral",
-        "displayName": "Serie 5",
-        "canonical": "oklch(58.0% 0.164 358)",
-        "tonalRamp": [
-          "#1d000b",
-          "#480325",
-          "#790842",
-          "#a42a61",
-          "#cc5082",
-          "#f474a5",
-          "#feaec9",
-          "#ffe7ee"
-        ]
-      },
-      "series-5-dark": {
-        "role": "neutral",
-        "displayName": "Serie 5, mørkt tema",
-        "canonical": "oklch(63.9% 0.171 357)",
-        "tonalRamp": [
-          "#1d000b",
-          "#490026",
-          "#7b0043",
-          "#a62662",
-          "#ce4d83",
-          "#f671a6",
-          "#fdafca",
-          "#ffe7ef"
-        ]
-      },
-      "series-6": {
-        "role": "neutral",
-        "displayName": "Serie 6",
-        "canonical": "oklch(56.0% 0.117 78)",
-        "tonalRamp": [
-          "#130900",
-          "#332101",
-          "#593c02",
-          "#805907",
-          "#a9781d",
-          "#ce9b47",
-          "#f3bf6d",
-          "#ffecd0"
-        ]
-      },
-      "series-6-dark": {
-        "role": "neutral",
-        "displayName": "Serie 6, mørkt tema",
-        "canonical": "oklch(65.7% 0.127 85)",
-        "tonalRamp": [
-          "#110a00",
-          "#312201",
-          "#553e02",
-          "#7b5c07",
-          "#a37b0f",
-          "#ca9e38",
-          "#efc260",
-          "#feedc9"
-        ]
-      },
       "sky": {
         "role": "neutral",
         "displayName": "Himmel",
@@ -1459,33 +1279,33 @@
       "name": "Poengplate",
       "kind": "custom",
       "refersTo": "pad-key",
-      "description": "Tolv taster per kriterium: 0 til 10 og et halvt poeng.",
-      "html": "<div class=\"ds-criterion\"><div class=\"ds-criterion-head\"><span>Smak</span><b>7</b></div><div class=\"ds-pad\"><button aria-pressed=\"false\">0</button><button aria-pressed=\"false\">1</button><button aria-pressed=\"false\">2</button><button aria-pressed=\"false\">3</button><button aria-pressed=\"false\">4</button><button aria-pressed=\"false\">5</button><button aria-pressed=\"false\">6</button><button aria-pressed=\"true\">7</button><button aria-pressed=\"false\">8</button><button aria-pressed=\"false\">9</button><button aria-pressed=\"false\">10</button><button aria-pressed=\"false\">½</button></div></div>",
-      "css": ".ds-criterion { display: grid; gap: 4px; max-width: 340px; font-family: var(--font); color: var(--ink); } .ds-criterion-head { display: flex; align-items: baseline; justify-content: space-between; font-weight: 700; } .ds-criterion-head b { font-size: var(--t-22); font-weight: 800; font-variant-numeric: tabular-nums; } .ds-pad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .ds-pad button { height: 44px; border: 0; border-radius: var(--r-control); background: var(--surface-2); color: var(--ink); font: 700 var(--t-18) / 1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-pad button:hover { box-shadow: inset 0 0 0 1px var(--ink-3); } .ds-pad button[aria-pressed='true'] { background: var(--ink); color: var(--ground); } .ds-pad button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
+      "description": "Elleve taster per kriterium, 0 til 10, og «+½» ved siden av kriteriet.",
+      "html": "<div class=\"ds-criterion\"><div class=\"ds-criterion-head\"><span>Smak</span><b>7</b><button class=\"ds-half\" aria-pressed=\"false\" aria-label=\"Et halvt poeng til, Smak\">+½</button></div><div class=\"ds-pad\"><button aria-pressed=\"false\">0</button><button aria-pressed=\"false\">1</button><button aria-pressed=\"false\">2</button><button aria-pressed=\"false\">3</button><button aria-pressed=\"false\">4</button><button aria-pressed=\"false\">5</button><button aria-pressed=\"false\">6</button><button aria-pressed=\"true\">7</button><button aria-pressed=\"false\">8</button><button aria-pressed=\"false\">9</button><button aria-pressed=\"false\">10</button></div></div>",
+      "css": ".ds-criterion { display: grid; gap: 4px; max-width: 340px; font-family: var(--font); color: var(--ink); } .ds-criterion-head { display: flex; align-items: center; gap: 8px; font-weight: 700; } .ds-criterion-head span { flex: 1; } .ds-criterion-head b { font-size: var(--t-18); font-weight: 800; font-variant-numeric: tabular-nums; } .ds-pad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .ds-half { width: 56px; } .ds-half, .ds-pad button { height: 44px; border: 0; border-radius: var(--r-control); background: var(--surface-2); color: var(--ink); font: 700 var(--t-18) / 1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-half:hover, .ds-pad button:hover { box-shadow: inset 0 0 0 1px var(--ink-3); } .ds-half[aria-pressed='true'], .ds-pad button[aria-pressed='true'] { background: var(--ink); color: var(--ground); } .ds-half:focus-visible, .ds-pad button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
     },
     {
-      "name": "Testbånd med faner",
+      "name": "Kalenderbånd med faner",
       "kind": "nav",
       "refersTo": "test-band",
-      "description": "Testens flate rosa bånd med navn, omslagsbilde og arkfaner. Aktiv fane går i ett med siden.",
-      "html": "<div class=\"ds-band\"><div class=\"ds-band-head\"><div><p class=\"ds-test-name\">Julebrustesten 2026</p><p class=\"ds-band-meta\">21. november–14. desember · 4 deltakere</p></div><span class=\"ds-band-photo\" role=\"img\" aria-label=\"Kalenderens bilde\"></span></div><nav class=\"ds-tabs\" aria-label=\"Test\"><a href=\"#\" aria-current=\"page\">Kalender</a><a href=\"#\">Resultater</a><a href=\"#\">Deltakere</a></nav></div>",
-      "css": ".ds-band { padding: 22px 24px 0; background: var(--band); color: var(--band-ink); font-family: var(--font); } .ds-test-name { margin: 0; font-size: var(--t-36); font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; } .ds-band-meta { margin: 2px 0 0; color: var(--band-ink-2); font-weight: 500; } .ds-tabs { display: flex; gap: 4px; margin-top: 18px; } .ds-tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: var(--r-card) var(--r-card) 0 0; background: var(--band-tab); color: var(--band-ink); font-weight: 700; text-decoration: none; transition: background-color 150ms ease-out; } .ds-tabs a:hover { background: color-mix(in srgb, var(--ground) 70%, var(--band)); } .ds-tabs a[aria-current] { background: var(--ground); color: var(--ink); } .ds-tabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-band-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .ds-band-photo { flex: none; width: 104px; height: 78px; border-radius: var(--r-card); outline: 3px solid var(--cell-ring); outline-offset: -3px; background: linear-gradient(135deg, var(--sky), var(--lilac)); }"
+      "description": "Det flate rosa båndet under topplinjen, med arkfaner. Aktiv fane går i ett med siden. Navnet på kalenderen står i topplinjen.",
+      "html": "<div class=\"ds-band\"><nav class=\"ds-tabs\" aria-label=\"Sider i kalenderen\"><a href=\"#\" aria-current=\"page\">Luker</a><a href=\"#\">Resultater</a><a href=\"#\">Oppsett</a></nav></div>",
+      "css": ".ds-band { padding: 10px 24px 0; background: var(--band); color: var(--band-ink); font-family: var(--font); } .ds-tabs { display: flex; gap: 4px; } .ds-tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: var(--r-card) var(--r-card) 0 0; background: var(--band-tab); color: var(--band-ink); font-weight: 700; text-decoration: none; transition: background-color 150ms ease-out; } .ds-tabs a:hover { background: color-mix(in srgb, var(--ground) 70%, var(--band)); } .ds-tabs a[aria-current] { background: var(--ground); color: var(--ink); } .ds-tabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
     },
     {
       "name": "Medalje og poengmerke",
       "kind": "chip",
       "refersTo": "rank-medal",
-      "description": "Rund plassmedalje (gull, himmel, rosa) og poengmerket i brusens farge, stort og lite.",
+      "description": "Rund plassmedalje (gull, sølv, bronse) og poengmerket i brusens farge, stort og lite.",
       "html": "<div class=\"ds-rank\" style=\"--ribbon:#e5484d;--ribbon-small:#c93a40\"><span class=\"ds-medal ds-medal-1\">1</span><span class=\"ds-medal ds-medal-2\">2</span><span class=\"ds-medal ds-medal-3\">3</span><span class=\"ds-medal\">4</span><span class=\"ds-score\">7,5</span><span class=\"ds-score ds-score-small\">7,5</span><span class=\"ds-score ds-score-empty\">–</span></div>",
-      "css": ".ds-rank { display: flex; align-items: center; gap: 8px; font-family: var(--font); } .ds-medal { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); color: var(--ink); font-size: var(--t-14); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; } .ds-medal-1 { background: var(--gold); color: var(--gold-ink); } .ds-medal-2 { background: var(--sky); } .ds-medal-3 { background: var(--pink); } .ds-score { display: inline-grid; place-items: center; min-width: 52px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); background: var(--ribbon); color: #ffffff; font-size: var(--t-22); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; } .ds-score-small { min-width: 40px; height: 24px; padding: 0 8px; background: var(--ribbon-small); font-size: var(--t-14); font-weight: 700; } .ds-score-empty { background: var(--surface-2); color: var(--ink-2); }"
+      "css": ".ds-rank { display: flex; align-items: center; gap: 8px; font-family: var(--font); } .ds-medal { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); color: var(--ink); font-size: var(--t-14); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; } .ds-medal-1 { background: var(--gold); color: var(--gold-ink); } .ds-medal-2 { background: var(--silver); color: var(--gold-ink); } .ds-medal-3 { background: var(--bronze); color: var(--gold-ink); } .ds-score { display: inline-grid; place-items: center; min-width: 52px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); background: var(--ribbon); color: #ffffff; font-size: var(--t-22); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; } .ds-score-small { min-width: 40px; height: 24px; padding: 0 8px; background: var(--ribbon-small); font-size: var(--t-14); font-weight: 700; } .ds-score-empty { background: var(--surface-2); color: var(--ink-2); }"
     },
     {
       "name": "Podiet",
       "kind": "custom",
       "refersTo": "podium-cell",
-      "description": "Finalen på en avsluttet kalender: topp tre i rekkefølgen andre, første, tredje, med cellene farget som medaljene.",
-      "html": "<ol class=\"ds-podium\"><li class=\"ds-p2\"><span class=\"ds-pcell ds-sky\"><svg width=\"64\" height=\"64\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"var(--ribbon-blue, #3b82c4)\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"var(--ribbon-blue, #3b82c4)\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Mack</b></li><li class=\"ds-p1\"><span class=\"ds-pcell ds-butter\"><svg width=\"112\" height=\"112\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"#e5484d\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"#e5484d\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Hansa</b></li><li class=\"ds-p3\"><span class=\"ds-pcell ds-pink\"><svg width=\"64\" height=\"64\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"#2e9e6b\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"#2e9e6b\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Dahls</b></li></ol><p class=\"ds-tally\">24 bruser smakt · 96 vurderinger · 4 deltakere</p>",
-      "css": ".ds-podium { display: grid; grid-template-areas: 'second first third'; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; width: 360px; margin: 0; padding: 0; list-style: none; font-family: var(--font); color: var(--ink); text-align: center; } .ds-podium li { display: grid; justify-items: center; gap: 6px; } .ds-p1 { grid-area: first; } .ds-p2 { grid-area: second; } .ds-p3 { grid-area: third; } .ds-pcell { display: grid; place-items: end center; width: 100%; height: 112px; padding-bottom: 12px; border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: inset 0 0 0 4px var(--cell-ring); } .ds-p1 .ds-pcell { height: 160px; animation: ds-settle 180ms cubic-bezier(0.34, 1.4, 0.64, 1); } .ds-butter { background: var(--butter); } .ds-sky { background: var(--sky); } .ds-pink { background: var(--pink); } .ds-podium b { font-size: var(--t-14); font-weight: 700; } .ds-p1 b { font-size: var(--t-16); } .ds-tally { margin: 12px 0 0; color: var(--ink-2); font: 500 var(--t-14) / 1.5 var(--font); text-align: center; } @keyframes ds-settle { from { transform: scale(0.96); } } @media (prefers-reduced-motion: reduce) { .ds-p1 .ds-pcell { animation: none; } }"
+      "description": "Finalen på en avsluttet kalender: topp tre i rekkefølgen andre, første, tredje, med cellene farget etter plassen.",
+      "html": "<ol class=\"ds-podium\"><li class=\"ds-p2\"><span class=\"ds-pcell ds-silver\"><svg width=\"64\" height=\"64\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"var(--ribbon-blue, #3b82c4)\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"var(--ribbon-blue, #3b82c4)\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Mack</b></li><li class=\"ds-p1\"><span class=\"ds-pcell ds-butter\"><svg width=\"112\" height=\"112\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"#e5484d\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"#e5484d\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Hansa</b></li><li class=\"ds-p3\"><span class=\"ds-pcell ds-bronze\"><svg width=\"64\" height=\"64\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"#2e9e6b\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"#2e9e6b\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Dahls</b></li></ol><p class=\"ds-tally\">24 bruser smakt · 4 deltakere</p>",
+      "css": ".ds-podium { display: grid; grid-template-areas: 'second first third'; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; width: 360px; margin: 0; padding: 0; list-style: none; font-family: var(--font); color: var(--ink); text-align: center; } .ds-podium li { display: grid; justify-items: center; gap: 6px; } .ds-p1 { grid-area: first; } .ds-p2 { grid-area: second; } .ds-p3 { grid-area: third; } .ds-pcell { display: grid; place-items: end center; width: 100%; height: 112px; padding-bottom: 12px; border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: inset 0 0 0 4px var(--cell-ring); } .ds-p1 .ds-pcell { height: 160px; animation: ds-settle 180ms cubic-bezier(0.34, 1.4, 0.64, 1); } .ds-butter { background: var(--butter); } .ds-silver { background: var(--silver-soft); } .ds-bronze { background: var(--bronze-soft); } .ds-podium b { font-size: var(--t-14); font-weight: 700; } .ds-p1 b { font-size: var(--t-16); } .ds-tally { margin: 12px 0 0; color: var(--ink-2); font: 500 var(--t-14) / 1.5 var(--font); text-align: center; } @keyframes ds-settle { from { transform: scale(0.96); } } @media (prefers-reduced-motion: reduce) { .ds-p1 .ds-pcell { animation: none; } }"
     },
     {
       "name": "Toast",
@@ -1498,7 +1318,7 @@
   ],
   "narrative": {
     "northStar": "Figurkatalogen",
-    "overview": "Brusene er en rollebesetning. Hver brus er en liten figur med to øyne, tegnet i sin egen emballasje og sin egen farge, og appen er katalogsiden der figurene bor: en kalender av nummererte luker der hver åpnet luke er et portrett med navneskilt, og en resultatliste der den samme besetningen står rangert. Alt som er spesifikt for én brus (figur, poengmerke, dagens luke) bærer brusens farge. Alt annet er rolig og nøytralt.\n\nFlatene er flate. Pastellfelt med en hvit indre kantlinje, tynne streker, runde hjørner og piller på hver kontroll gir uttrykket av trykte samlekort, ikke av glass eller dybde. Én avrundet skriftfamilie bærer alt, med tunge vekter på titler og tall. Tettheten er moderat: luker og tabellrader er kompakte nok til å sammenligne, og trykkflater er aldri under 44 px på berøringsskjerm.\n\nLyst og mørkt tema er likeverdige. Temaet følger systemet, og menyen har en bryter (Auto, Lys, Mørk) som lagres i `localStorage`. Mørkt tema er plommefarget blekk med dypere pasteller. Brusfargene er de samme i begge temaer. Det som gjelder alle tester (kalenderlisten, konto, administrasjon) ligger i den nøytrale topplinjen. Det som hører til én test ligger under testens rosa bånd med egne faner. Båndet er alltid flatt pastell; testens eget bilde står som et innrammet omslag ved siden av navnet, aldri som bakgrunn. I teksten brukeren leser heter en test «kalender»; bare rollen «testleder» beholder ordet.",
+    "overview": "Brusene er en rollebesetning. Hver brus er en liten figur med to øyne, tegnet i sin egen emballasje og sin egen farge, og appen er katalogsiden der figurene bor: en kalender av nummererte luker der hver åpnet luke er et portrett med navneskilt, og en resultatliste der den samme besetningen står rangert. Alt som er spesifikt for én brus (figur, poengmerke, dagens luke) bærer brusens farge. Alt annet er rolig og nøytralt.\n\nFlatene er flate. Pastellfelt med en hvit indre kantlinje, tynne streker, runde hjørner og piller på hver kontroll gir uttrykket av trykte samlekort, ikke av glass eller dybde. Én avrundet skriftfamilie bærer alt, med tunge vekter på titler og tall. Tettheten er moderat: luker og tabellrader er kompakte nok til å sammenligne, og trykkflater er aldri under 44 px på berøringsskjerm.\n\nLyst og mørkt tema er likeverdige. Temaet følger enheten. Under Konto, og i menyen før innlogging, er det en bryter (Auto, Lys, Mørk) som lagres i `localStorage`. Mørkt tema er plommefarget blekk med dypere pasteller. Brusfargene er de samme i begge temaer. Det som gjelder alle kalendere (Kalendere, Alle bruser, søk, Konto, Admin) ligger i den nøytrale topplinjen, sammen med navnet på kalenderen du er i. Fanene i kalenderen ligger på det rosa båndet under. Båndet er alltid flatt pastell; bildet av kalenderen vises bare i listen over kalendere. I koden heter en kalender `test`; i teksten brukeren leser har bare «testleder» beholdt ordet.",
     "keyCharacteristics": [
       "Brusen som figur: inline SVG i brusens farge og emballasjeform, eller brukerens eget bilde. Ingen rasterillustrasjoner følger med.",
       "Pastellceller med indre kantlinje, flate fyll og ingen skygge på noe som ligger i siden.",
@@ -1551,7 +1371,7 @@
     ],
     "dos": [
       "**Gjør** brusen til en figur overalt der den nevnes: figur, navn og, der det finnes, lukemerke og poengmerke sammen.",
-      "**Gjør** rødt til handling og bare det: gi poeng, lagre, opprette, lenkeunderstreking og målere.",
+      "**Gjør** rødt til handling og bare det: gi poeng, lagre, lage noe nytt, lenkeunderstreking og målere.",
       "**Gjør** bruk pastellene i den faste rekkefølgen mint, himmel, smør, rosa på celler, og de faste betydningene for tilstand (mint ferdig, himmel informasjon, smør advarsel, rosa feil, lilla valgt).",
       "**Gjør** hold alle trykkflater på minst 44 px på berøringsskjerm; kompakte kontroller bruker `--compact`, som er 36 px med mus og 44 px ved `pointer: coarse`.",
       "**Gjør** vis tilstand med mer enn farge: hake, tankestrek, tekst eller stiplet kant følger alltid fargen.",
@@ -1563,11 +1383,11 @@
     "donts": [
       "**Ikke** bruk en brusfarge på noe som ikke er brusen selv.",
       "**Ikke** sett liten tekst på hovedtrinnet av en brusfarge; bruk `-small`-trinnet under tekst mindre enn 18 px fet.",
-      "**Ikke** legg skygge på kort, celler, tabeller eller knapper. Bare menyer, toast, dialog og den festede lagrelinjen svever.",
+      "**Ikke** legg skygge på kort, celler, tabeller eller knapper. Bare menyer, toast og dialog svever.",
       "**Ikke** innfør en skriftfamilie til, versaler som stilgrep eller sperret tekst.",
       "**Ikke** bruk `numeral` til løpende tekst eller små etiketter.",
       "**Ikke** dim en lukket luke som om den var deaktivert; den er lesbar og forklarer seg selv.",
-      "**Ikke** bland det som gjelder alle tester inn i testens faner, eller testens sider inn i topplinjen.",
+      "**Ikke** bland det som gjelder alle kalendere inn i kalenderens faner, eller kalenderens sider inn i topplinjen.",
       "**Ikke** legg ved rasterillustrasjoner av brus; portrettet er figuren eller brukerens eget bilde."
     ]
   }

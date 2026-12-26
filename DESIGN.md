@@ -80,18 +80,6 @@ colors:
   ribbon-blue-small: "#326fa7"
   on-ribbon-light: "#ffffff"
   on-ribbon-dark: "#2b2a33"
-  series-1: "#2a78d6"
-  series-2: "#d0532a"
-  series-3: "#0f8a5f"
-  series-4: "#6250d6"
-  series-5: "#c2477a"
-  series-6: "#9a6a00"
-  series-1-dark: "#4a8fe0"
-  series-2-dark: "#e0672f"
-  series-3-dark: "#1a9e6c"
-  series-4-dark: "#8f80ea"
-  series-5-dark: "#d9578d"
-  series-6-dark: "#b58a1c"
 typography:
   display:
     fontFamily: "'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif"
@@ -293,10 +281,10 @@ components:
   test-band:
     backgroundColor: "{colors.band}"
     textColor: "{colors.band-ink}"
-  band-photo:
+  calendar-photo:
     rounded: "{rounded.control}"
     size: "64px"
-  band-photo-wide:
+  calendar-photo-wide:
     rounded: "{rounded.card}"
     width: "104px"
     height: "78px"
@@ -335,7 +323,7 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Brusklubben
-Colors: primary: on-primary #ffffff; secondary: band #fbd3dc; tertiary: on-ribbon-dark #2b2a33; neutral: bottle-face #2b2a33; primary: on-primary-dark #1b1922; primary: primary #d7373d (+76 more in the sidecar)
+Colors: primary: on-primary #ffffff; secondary: band #fbd3dc; tertiary: on-ribbon-dark #2b2a33; neutral: bottle-face #2b2a33; primary: on-primary-dark #1b1922; primary: primary #d7373d (+72 more in the sidecar)
 Fonts: Brus punctuation (display, headline, title, subtitle, body, body-small, label, micro, numeral, score)
 Spacing: tight 8px, base 16px, loose 24px, gutter 16px, gutter-wide 32px, card 16px, card-wide 20px 24px
 Radius: tight 8px, control 14px, card 18px, pill 999px
@@ -351,11 +339,11 @@ Don't:
 - Ikke innfør en skriftfamilie til, versaler som stilgrep eller sperret tekst.
 - Ikke bruk `numeral` til løpende tekst eller små etiketter.
 - Ikke dim en lukket luke som om den var deaktivert; den er lesbar og forklarer seg selv.
-- Ikke bland det som gjelder alle tester inn i testens faner, eller testens sider inn i topplinjen.
+- Ikke bland det som gjelder alle kalendere inn i kalenderens faner, eller kalenderens sider inn i topplinjen.
 - Ikke legg ved rasterillustrasjoner av brus; portrettet er figuren eller brukerens eget bilde.
 Do:
 - Gjør brusen til en figur overalt der den nevnes: figur, navn og, der det finnes, lukemerke og poengmerke sammen.
-- Gjør rødt til handling og bare det: gi poeng, lagre, opprette, lenkeunderstreking og målere.
+- Gjør rødt til handling og bare det: gi poeng, lagre, lage noe nytt, lenkeunderstreking og målere.
 - Gjør bruk pastellene i den faste rekkefølgen mint, himmel, smør, rosa på celler, og de faste betydningene for tilstand (mint ferdig, himmel informasjon, smør advarsel, rosa feil, lilla valgt).
 - Gjør hold alle trykkflater på minst 44 px på berøringsskjerm; kompakte kontroller bruker `--compact`, som er 36 px med mus og 44 px ved `pointer: coarse`.
 - Gjør vis tilstand med mer enn farge: hake, tankestrek, tekst eller stiplet kant følger alltid fargen.

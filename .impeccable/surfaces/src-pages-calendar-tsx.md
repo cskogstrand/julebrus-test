@@ -86,7 +86,7 @@ with the soda, not only right after a save, so a phone that slept shows the same
 | --- | --- | --- |
 | I have a next soda | "… · 4 igjen" | "Neste: 10 Nordlys" |
 | I am done, others are not | "Du mangler ingen bruser", also true for someone sitting out | "Se stillingen", secondary |
-| Nobody is missing anything | "Alle åpnede bruser er smakt", after the last day "Alle bruser er smakt" | "Se stillingen", primary |
+| Nobody is missing anything | "Alle brusene så langt er smakt", after the last day "Alle bruser er smakt" | "Se stillingen", primary |
 
 Leader with one phone for the table: "Lagre og neste" goes through the guests on this soda first. The result field comes
 after the last of them, and "Neste" is the leader's own next soda. A leader who is not at the table gets the next soda in
