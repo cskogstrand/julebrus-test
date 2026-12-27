@@ -27,6 +27,7 @@
   --pink: #fbd3dc;
   --lilac: #e4dbf7;
   --cell-ring: #ffffff;
+  --figure-edge: none;
   --success: #1a7f52;
   --danger: #c92a3a;
   --warning: #8a5a00;
@@ -99,6 +100,7 @@
   --pink: #46252f;
   --lilac: #322a4d;
   --cell-ring: rgb(255 255 255 / 0.1);
+  --figure-edge: rgb(255 255 255 / 0.4);
   --success: #7dd6a8;
   --danger: #ff8a93;
   --warning: #f2cd6b;
@@ -135,6 +137,7 @@
     --pink: #46252f;
     --lilac: #322a4d;
     --cell-ring: rgb(255 255 255 / 0.1);
+    --figure-edge: rgb(255 255 255 / 0.4);
     --success: #7dd6a8;
     --danger: #ff8a93;
     --warning: #f2cd6b;
@@ -1329,7 +1332,7 @@ input[type='date'] {
   height: var(--bottle, 44px);
 }
 svg.bottle {
-  stroke: var(--ribbon-edge, none);
+  stroke: var(--ribbon-edge, var(--figure-edge));
   stroke-width: 1;
 }
 img.bottle {
