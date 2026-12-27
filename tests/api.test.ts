@@ -1888,7 +1888,7 @@ test('julescore kan bare slås av og på så lenge kalenderen ikke har poeng', a
     assert.equal((await set({ christmasScore: null })).status, 400)
 
     assert.equal((await set({ christmasScore: false })).status, 200)
-    assert.equal((await current()).activity[0].text, 'Arrangør slo av «Julescore».')
+    assert.equal((await current()).activity[0].text, 'Arrangør slo av «Gi julescore».')
     // Settings saved by a client that does not know the choice leave it alone.
     assert.equal((await set({})).status, 200)
     assert.equal((await current()).christmasScore, false)
@@ -1904,7 +1904,7 @@ test('julescore kan bare slås av og på så lenge kalenderen ikke har poeng', a
     await member.ok(path + '/scores', { ...seat, skip: true })
     assert.equal((await set({ christmasScore: true })).status, 200)
     assert.equal((await current()).activity[0].text, 'Arrangør endret oppsettet.')
-    assert.equal((await current()).activity[1].text, 'Arrangør slo på «Julescore».')
+    assert.equal((await current()).activity[1].text, 'Arrangør slo på «Gi julescore».')
     assert.equal((await member.send(path + '/scores', { ...seat, taste: 5, texture: 6 })).status, 400)
     await member.ok(path + '/scores', { ...seat, taste: 5, texture: 6, christmas: 7 })
     assert.equal((await set({ christmasScore: false })).status, 409)
