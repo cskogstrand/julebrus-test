@@ -5,12 +5,17 @@ import { createRoot } from 'react-dom/client'
 import {
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
   CircleAlert,
   CircleCheck,
+  CircleUserRound,
+  CupSoda,
   Eye,
+  GalleryVerticalEnd,
   RefreshCw,
   Search as SearchIcon,
   Settings2,
+  ShieldCheck,
   SunMoon,
   Trophy,
   X,
@@ -42,7 +47,7 @@ import type { PageProps, Route } from './model'
 import { direction, enterPage, launch } from './motion'
 import type { Direction, Launch } from './motion'
 import { InstallButton, ThemeSwitch, syncThemeColor } from './appearance'
-import { Avatar, Bottle, Button, Dialog, useExit } from './ui'
+import { Avatar, Bottle, Button, Dialog, cls, useExit } from './ui'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 import '@fontsource/m-plus-rounded-1c/latin-500.css'
@@ -230,14 +235,64 @@ function Toast({ text, error, onClose }: { text: string; error: boolean; onClose
   )
 }
 
+// One level's pages: the test's, or the ones for all calendars. `parent` is the tab a page without its own lies under.
+function Tabs({
+  label,
+  className,
+  tabs,
+  page,
+  parent,
+}: {
+  label: string
+  className?: string
+  tabs: { page: Route['page']; href: string; label: string; icon: ComponentType }[]
+  page: Route['page']
+  parent?: Route['page']
+}) {
+  return (
+    <nav className={cls('tabs', className)} aria-label={label}>
+      {tabs.map((tab) => (
+        <a
+          key={tab.page}
+          href={tab.href}
+          aria-current={tab.page === page ? 'page' : tab.page === parent ? 'true' : undefined}
+        >
+          <tab.icon aria-hidden="true" />
+          {tab.label}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+// The bottom bar on a phone outside a calendar. From tablet width the same pages are in the top bar.
+function SiteTabs({ route, isAdmin }: { route: Route; isAdmin: boolean }) {
+  return (
+    <Tabs
+      label="Sider for alle kalendere"
+      className="site-tabs"
+      page={route.page}
+      parent={route.page === 'new' ? 'home' : undefined}
+      tabs={[
+        { page: 'home', href: links.home, label: 'Kalendere', icon: GalleryVerticalEnd },
+        { page: 'sodas', href: links.sodas(), label: 'Alle bruser', icon: CupSoda },
+        { page: 'account', href: links.account, label: 'Konto', icon: CircleUserRound },
+        ...(isAdmin
+          ? [{ page: 'admin' as const, href: links.admin(), label: 'Admin', icon: ShieldCheck }]
+          : []),
+      ]}
+    />
+  )
+}
+
 // The test's tabs: a strip under the bar from tablet width, the bottom bar on a phone. The test's name sits
 // in the bar and leads to its doors.
 function TestHeader({ test, route, manage }: { test: TasteTest; route: Route; manage: boolean }) {
   const tabs = [
-    { page: 'calendar', href: links.test(test.id), label: 'Luker', icon: CalendarDays },
-    { page: 'results', href: links.results(test.id), label: 'Resultater', icon: Trophy },
+    { page: 'calendar' as const, href: links.test(test.id), label: 'Luker', icon: CalendarDays },
+    { page: 'results' as const, href: links.results(test.id), label: 'Resultater', icon: Trophy },
     ...(manage
-      ? [{ page: 'setup', href: links.setup(test.id), label: 'Oppsett', icon: Settings2 }]
+      ? [{ page: 'setup' as const, href: links.setup(test.id), label: 'Oppsett', icon: Settings2 }]
       : []),
   ]
   // A door belongs to the doors, a participant's sheet to the results.
@@ -251,20 +306,7 @@ function TestHeader({ test, route, manage }: { test: TasteTest; route: Route; ma
             {titles[route.page]} · {test.name}
           </h1>
         )}
-        <nav className="tabs" aria-label="Sider i kalenderen">
-          {tabs.map((tab) => (
-            <a
-              key={tab.page}
-              href={tab.href}
-              aria-current={
-                tab.page === route.page ? 'page' : tab.page === parent ? 'true' : undefined
-              }
-            >
-              <tab.icon aria-hidden="true" />
-              {tab.label}
-            </a>
-          ))}
-        </nav>
+        <Tabs label="Sider i kalenderen" tabs={tabs} page={route.page} parent={parent} />
       </div>
     </div>
   )
@@ -775,9 +817,11 @@ function App() {
     return <Calendar {...inTest} />
   }
 
+  // On the way to another page there is nothing to show a bar for yet.
+  const outside = !!user && !test && !redirect
   const mac = /Mac|iPhone|iPad/.test(navigator.platform)
   return (
-    <div className={test ? 'in-test' : undefined}>
+    <div className={test || outside ? 'has-tabs' : undefined}>
       <a
         className="skip"
         href="#main"
@@ -791,6 +835,8 @@ function App() {
       <header className="bar">
         <div className="container bar-inner">
           <a className="brand" href={links.home}>
+            {/* On a phone this is the way out of the calendar, to the bar for all of them. */}
+            {test && <ChevronLeft className="brand-out" size={16} strokeWidth={2.5} aria-hidden="true" />}
             <img src="/kork.svg" alt="" width="30" height="30" />
             <span>Brusklubben</span>
           </a>
@@ -841,12 +887,16 @@ function App() {
                 </>
               }
             >
-              <a className="menu-item mobile-only" href={links.home}>
-                Kalendere
-              </a>
-              <a className="menu-item mobile-only" href={links.sodas()}>
-                Alle bruser
-              </a>
+              {test && (
+                <>
+                  <a className="menu-item mobile-only" href={links.home}>
+                    Kalendere
+                  </a>
+                  <a className="menu-item mobile-only" href={links.sodas()}>
+                    Alle bruser
+                  </a>
+                </>
+              )}
               <a className="menu-item" href={links.account}>
                 Konto <small>@{user.username}</small>
               </a>
@@ -883,6 +933,7 @@ function App() {
         </div>
       </header>
       <main id="main" tabIndex={-1}>
+        {outside && <SiteTabs route={route} isAdmin={isAdmin} />}
         {test && (
           <TestHeader test={test} route={route} manage={manage} />
         )}
