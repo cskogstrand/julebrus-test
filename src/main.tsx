@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import type { ComponentType, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
@@ -50,10 +50,20 @@ import '@fontsource/m-plus-rounded-1c/latin-700.css'
 import '@fontsource/m-plus-rounded-1c/latin-800.css'
 import './style.css'
 
+// A page that can be fetched before it is opened. lazy() shows the skeleton for a moment even when the code is
+// here, unless it gets its answer at once instead of from a promise.
+function ahead<P>(load: () => Promise<{ default: ComponentType<P> }>) {
+  type Page = Awaited<ReturnType<typeof load>>
+  let page: Page | undefined
+  const fetchPage = async () => (page = await load())
+  const now = { then: (done: (page: Page) => void) => done(page!) } as unknown as Promise<Page>
+  return [lazy(() => (page ? now : fetchPage())), fetchPage] as const
+}
+
 // Loaded on demand, so a page that fails to load never takes the rest of the app with it.
-const Calendar = lazy(() => import('./pages/Calendar'))
-const Day = lazy(() => import('./pages/Day'))
-const Results = lazy(() => import('./pages/Results'))
+const [Calendar, loadCalendar] = ahead(() => import('./pages/Calendar'))
+const [Day, loadDay] = ahead(() => import('./pages/Day'))
+const [Results, loadResults] = ahead(() => import('./pages/Results'))
 const People = lazy(() => import('./pages/People'))
 const Setup = lazy(() => import('./pages/Setup'))
 const Account = lazy(() => import('./pages/Account'))
@@ -676,9 +686,8 @@ function App() {
   // The pages people move between all evening: fetched ahead, so the first tap on a door finds its page ready.
   const userReady = !!user
   useEffect(() => {
-    if (userReady)
-      for (const load of [() => import('./pages/Calendar'), () => import('./pages/Day'), () => import('./pages/Results')])
-        load().catch(() => {})
+    // One that fails is fetched again, and reported, when it is opened.
+    if (userReady) for (const load of [loadCalendar, loadDay, loadResults]) load().catch(() => {})
   }, [userReady])
   const lostCalendar = !!user && !!route.testId && !test
   useEffect(() => {
