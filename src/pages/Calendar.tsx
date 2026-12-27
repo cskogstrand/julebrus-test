@@ -508,7 +508,7 @@ export default function Calendar(p: TestPageProps) {
             <Bottle entry={{ color: 'Rød' }} size="l" />
             <h2 id="today-title">Første luke åpner {longDate(first)}</h2>
             <p className="empty-text">
-              {wait === 1 ? 'Det er i morgen. ' : `Det er om ${wait} dager. `}
+              {wait === 1 ? 'Det er i morgen. ' : wait <= 60 && `Det er om ${wait} dager. `}
               {manage
                 ? 'Gjør kalenderen klar før bordet samles.'
                 : 'Da åpner én luke hver dag, og alle rundt bordet gir poeng til brusen bak den. Du trenger ikke gjøre noe før da.'}

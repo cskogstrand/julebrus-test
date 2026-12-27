@@ -368,8 +368,8 @@ button.door:active {
   }
 }
 .door-add {
-  display: inline-flex;
-  align-items: center;
+  display: grid;
+  justify-items: center;
   gap: 2px;
   font-size: var(--t-12);
   font-weight: 700;
