@@ -31,20 +31,22 @@ pills for every control, one rounded family (M PLUS Rounded 1c) at heavy display
 plates, a ribbon colour per soda taken from the soda's own colour, round rank medals. Dark theme: plum-ink ground with
 deepened pastels and the same ribbons.
 
-STORY: The visitor sees which door is today's, taps it, scores four criteria in four taps and saves; the leader picks
+STORY: The visitor sees which door is today's, taps it, scores each criterion with one tap and saves; the leader picks
 a guest under "Rundt bordet" to score for them. Everyone trusts that future doors stay closed, and that
 nobody's points show until the whole table is done. Afterwards they read who is winning without hunting for it.
 
 FIRST VIEWPORT: Neutral global bar (brand, the calendar's name, Kalendere, Alle bruser, search, account). Below it the pink band
-with only the tabs Luker, Resultater and, for the test leader, Oppsett. Main: six-column door grid
-on the left (opened doors as portrait cells, closed doors as quiet numerals, today's door in full ribbon colour); on the right
+with only the tabs Luker, Resultater and, for the test leader, Oppsett. Main: the door grid, six columns for a full calendar,
+on the left (opened doors as portrait cells, closed doors as quiet numerals, today's door in its ribbon colour with the figure
+on a light cell); on the right
 today's soda with the primary action "Gi poeng" and who has scored, then the top three. When the table is behind, the panel holds the oldest soda the viewer is missing and the list of the rest (see
 `src-pages-calendar-tsx.md`). On phones: the panel first with
-"Gi poeng", then a three-column door grid (four from 480px), tabs as a bottom bar.
+"Gi poeng", then the door grid in three columns (four from 480px), the calendar's tabs as a bottom bar. Outside a calendar the
+same bar holds Kalendere, Alle bruser, Konto and, for administrators, Admin; the brand leads back out to it.
 
 Signature interaction: opening today's door goes straight to the score sheet for the right person; "Lagre"
-always returns to the door, for the leader too, and "Neste" goes on to the viewer's own next soda. Motion grammar: state changes only, 150–250ms ease-out; one small settle when a door
-opens or takes focus.
+always returns to the door, for the leader too, and "Neste" goes on to the viewer's own next soda. Motion grammar: motion shows what
+led to what (where a page lies, a door swinging open, points turning over); the table of timings is in `design-full.md`.
 
 FORM: dealt challenger "character goods catalog page" (not from the grounded list), chosen by the owner over the assigned
 direction; seed:fb57463abbb8eeac.

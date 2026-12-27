@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-01T18:30:00Z",
+  "generatedAt": "2026-12-27T12:00:00Z",
   "title": "Design System: Brusklubben",
   "extensions": {
     "colorMeta": {
@@ -1058,11 +1058,11 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Testens navn på båndet. 1.75rem under 760 px."
+        "purpose": "Ingen side bruker den i dag."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Sidens h1. 1.75rem under 760 px."
+        "purpose": "Sidens h1 og tittelen på finalen. 1.75rem under 760 px."
       },
       "title": {
         "displayName": "Title",
@@ -1086,7 +1086,7 @@
       },
       "micro": {
         "displayName": "Micro",
-        "purpose": "Datoer og merker inne i luker, faner i bunnlinjen."
+        "purpose": "Datoer og merker inne i luker, etikettene i bunnlinjene."
       },
       "numeral": {
         "displayName": "Numeral",
@@ -1094,14 +1094,14 @@
       },
       "score": {
         "displayName": "Score",
-        "purpose": "Poeng i merker, i stillingen og ved hvert kriterium."
+        "purpose": "Poeng i merker og i stillingen."
       }
     },
     "shadows": [
       {
         "name": "shadow",
         "value": "0 8px 24px rgb(43 42 51 / 0.16)",
-        "purpose": "Svevende flater i lyst tema: meny, toast, dialog, festet lagrelinje."
+        "purpose": "Svevende flater i lyst tema: meny, kalendervalg, toast, dialog."
       },
       {
         "name": "shadow-dark",
@@ -1121,34 +1121,84 @@
     ],
     "motion": [
       {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "`--ease-out`, for alt som kommer inn."
+      },
+      {
         "name": "state",
         "value": "150ms ease-out",
         "purpose": "Bakgrunn, kant og tekstfarge ved hover, valg og fokus."
       },
       {
-        "name": "settle",
-        "value": "180ms cubic-bezier(0.34, 1.4, 0.64, 1), scale fra 0.96",
-        "purpose": "Ett sprett når en luke åpnes eller får tastaturfokus, når en brus får ferdig resultat, og på vinnerens celle i finalen."
+        "name": "press",
+        "value": "--press, og translateY(1px) på knapper og luker",
+        "purpose": "10 % blekk over kontrollens egen farge mens den holdes nede."
+      },
+      {
+        "name": "page-in",
+        "value": "220ms --ease-out, scale fra 0.96, opacity fra 0.4",
+        "purpose": "Inn på en side. Bare den nye siden beveger seg."
+      },
+      {
+        "name": "page-out",
+        "value": "180ms --ease-out, scale fra 1.04, opacity fra 0.4",
+        "purpose": "Ut av en side."
+      },
+      {
+        "name": "page-side",
+        "value": "180ms --ease-out, translateX fra 24px, opacity fra 0.4",
+        "purpose": "Til siden ved siden av i samme bunnlinje, og fra luke til luke."
+      },
+      {
+        "name": "figure",
+        "value": "280ms --ease-out",
+        "purpose": "Figuren mellom luken og siden sin."
+      },
+      {
+        "name": "grow",
+        "value": "180ms --ease-out, scale fra 0.94 og opacity fra 0",
+        "purpose": "Dialog og meny vokser fra kontrollen som åpnet dem. Foto fra 0.7."
       },
       {
         "name": "appear",
         "value": "160ms ease-out, opacity fra 0 og translateY fra 4px",
-        "purpose": "Dialog, toast og kontomeny kommer inn."
+        "purpose": "Toast kommer inn."
+      },
+      {
+        "name": "leave",
+        "value": "120ms ease-in, opacity til 0 og scale til 0.96",
+        "purpose": "Dialog, meny og toast går ut."
+      },
+      {
+        "name": "open",
+        "value": "360ms cubic-bezier(0.4, 0, 0.2, 1), rotateY(-95deg) om venstre kant",
+        "purpose": "Dagens luke én gang per dag, og en luke som tjuvtittes."
+      },
+      {
+        "name": "turn",
+        "value": "320ms --ease-out, rotateX fra -90deg",
+        "purpose": "Snittet snus når den siste blir ferdig. Radene 240ms, fra 120ms med 40ms mellom."
+      },
+      {
+        "name": "rise",
+        "value": "360ms --ease-out, translateY fra 32px",
+        "purpose": "Podiet første gang vinneren vises: tredje, andre og første med 120ms mellom."
+      },
+      {
+        "name": "settle",
+        "value": "180ms cubic-bezier(0.34, 1.4, 0.64, 1), scale fra 0.96",
+        "purpose": "En luke som får tastaturfokus, og feltet i luken når egne poeng er lagret."
       },
       {
         "name": "meter",
         "value": "width 200ms ease-out",
-        "purpose": "Målerne i resultatsammendraget."
-      },
-      {
-        "name": "press",
-        "value": "translateY(1px)",
-        "purpose": "Aktivt trykk på knapper og luker."
+        "purpose": "Målerne i resultatene."
       },
       {
         "name": "reduced",
         "value": "prefers-reduced-motion: reduce",
-        "purpose": "Sprett og innganger faller bort, overganger settes til 0.01ms."
+        "purpose": "Ingenting flytter, dreier eller skalerer. Dialoger toner på 120ms, overganger settes til 0.01ms."
       }
     ],
     "breakpoints": [
@@ -1175,6 +1225,10 @@
       {
         "name": "door-container-full",
         "value": "124px"
+      },
+      {
+        "name": "door-container-wide",
+        "value": "160px"
       }
     ]
   },
@@ -1215,9 +1269,9 @@
       "name": "Radhandlinger",
       "kind": "custom",
       "refersTo": "button-secondary",
-      "description": "Handlingsrad nederst i et utvidet redigeringskort: flytt-piler, Bonusbrus, og Fjern i farefargen helt til høyre.",
-      "html": "<div class=\"ds-row-actions\"><button class=\"ds-row-action ds-icon\" aria-label=\"Flytt opp\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></svg></button><button class=\"ds-row-action ds-icon\" aria-label=\"Flytt ned\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/></svg></button><button class=\"ds-row-action\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg><span>Bonusbrus</span></button><button class=\"ds-row-action ds-row-danger\" aria-label=\"Fjern\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/></svg><span>Fjern</span></button></div>",
-      "css": ".ds-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-family: var(--font); } .ds-row-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--t-14); font-weight: 700; white-space: nowrap; cursor: pointer; } .ds-row-action:hover { border-color: var(--ink-3); background: var(--surface-2); } .ds-row-action:active { transform: translateY(1px); } .ds-row-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-icon { width: 44px; padding: 0; } .ds-row-danger { margin-left: auto; color: var(--danger); } .ds-row-danger:hover { border-color: var(--danger); }"
+      "description": "Små piller i en rad eller et skjema, som bildevalget ved en brus. Den som fjerner noe, er stille.",
+      "html": "<div class=\"ds-row-actions\"><button class=\"ds-row-action\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21\"/></svg><span>Velg bilde</span></button><button class=\"ds-row-action ds-row-quiet\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/></svg><span>Fjern bilde</span></button></div>",
+      "css": ".ds-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-family: var(--font); } .ds-row-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--t-14); font-weight: 700; white-space: nowrap; cursor: pointer; } .ds-row-action:hover { border-color: var(--ink-3); background: var(--surface-2); } .ds-row-action:active { transform: translateY(1px); } .ds-row-action:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-row-quiet { border-color: transparent; background: none; color: var(--ink-2); } .ds-row-quiet:hover { color: var(--ink); background: none; border-color: transparent; }"
     },
     {
       "name": "Tekstfelt",
@@ -1226,6 +1280,14 @@
       "description": "Felt med etikett over og hjelpetekst under.",
       "html": "<div class=\"ds-field\"><label for=\"ds-soda-name\">Navn på brusen</label><input id=\"ds-soda-name\" class=\"ds-input\" placeholder=\"Ringnes Julebrus\"><p class=\"ds-field-hint\">Merkenavnet først.</p></div>",
       "css": ".ds-field { display: grid; gap: 6px; font-family: var(--font); color: var(--ink); } .ds-field label { font-size: var(--t-13); font-weight: 700; } .ds-input { width: 100%; min-height: 44px; padding: 9px 14px; border: 1px solid var(--edge); border-radius: var(--r-control); background: var(--surface-2); color: var(--ink); font: 500 var(--t-16) / 1.5 var(--font); transition: border-color 150ms ease-out; } .ds-input::placeholder { color: var(--ink-2); opacity: 1; } .ds-input:hover { border-color: var(--ink-3); } .ds-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-field-hint { margin: 0; color: var(--ink-2); font-size: var(--t-13); }"
+    },
+    {
+      "name": "Avkryssing",
+      "kind": "input",
+      "refersTo": "checkbox",
+      "description": "Tegnet i CSS, så den er lik på alle telefoner. Med tvungne farger brukes nettleserens egen.",
+      "html": "<label class=\"ds-check\"><input type=\"checkbox\" checked> <span>Gi julescore</span></label>",
+      "css": ".ds-check { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); font: 700 var(--t-16) / 1.5 var(--font); cursor: pointer; } .ds-check input { display: inline-grid; place-items: center; flex: none; box-sizing: border-box; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--edge); border-radius: var(--r-tight); background: var(--surface); color: var(--on-primary); appearance: none; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-check input:checked { border-color: var(--primary); background: var(--primary); } .ds-check input:checked::before { width: 14px; height: 14px; background: currentColor; clip-path: polygon(14% 47%, 0 61%, 37% 96%, 100% 22%, 86% 9%, 36% 68%); content: ''; } .ds-check input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
     },
     {
       "name": "Segmentert bryter",
@@ -1264,16 +1326,16 @@
       "kind": "card",
       "refersTo": "cell",
       "description": "Portrettcelle med lukemerke, medalje, poengmerke og navneskilt.",
-      "html": "<a class=\"ds-door\" href=\"#\" style=\"--ribbon:#e5484d\"><span class=\"ds-door-top\"><span class=\"ds-door-tab\">1</span><span class=\"ds-door-date\">21.11.</span></span><span class=\"ds-door-mid\"><span class=\"ds-door-portrait\"><svg class=\"ds-bottle\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10\" width=\"10\" height=\"5\" rx=\"2\"/><path d=\"M11 6h8v9c0 5 8 6 8 14v20a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29c0-8 8-9 8-14z\"/><rect x=\"5.5\" y=\"30\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg><span class=\"ds-medal\">1</span></span><span class=\"ds-score\">7,5</span></span><span class=\"ds-plate\"><b>Ringnes</b> <span>Julebrus</span></span></a>",
-      "css": ".ds-door { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; width: 146px; min-height: 146px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--mint); box-shadow: inset 0 0 0 4px var(--cell-ring); color: var(--ink); font-family: var(--font); text-decoration: none; transition: border-color 150ms ease-out; } .ds-door:hover { border-color: var(--ink-3); } .ds-door:active { transform: translateY(1px); } .ds-door:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-door-top { display: flex; align-items: center; align-self: stretch; gap: 6px; } .ds-door-tab { display: inline-grid; place-items: center; min-width: 32px; height: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-tight); background: var(--surface); font-size: var(--t-14); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; } .ds-door-date { color: var(--ink-2); font-size: var(--t-12); font-weight: 700; } .ds-door-mid { display: flex; align-items: center; gap: 8px; } .ds-door-portrait { position: relative; display: grid; } .ds-door .ds-bottle { width: 44px; height: 44px; } .ds-medal { position: absolute; bottom: -3px; left: -14px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; outline: 2px solid var(--mint); background: var(--gold); color: var(--gold-ink); font-size: var(--t-13); font-weight: 700; line-height: 1; } .ds-score { display: inline-grid; place-items: center; min-width: 52px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); background: var(--ribbon); color: #ffffff; font-size: var(--t-22); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; } .ds-plate { align-self: stretch; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); color: var(--ink-2); font-size: var(--t-12); line-height: 14px; text-align: center; } .ds-plate b { display: block; color: var(--ink); font-size: var(--t-14); font-weight: 700; line-height: 16px; }"
+      "html": "<a class=\"ds-door\" href=\"#\" style=\"--ribbon:#e5484d;--ribbon-small:#c93a40\"><span class=\"ds-door-top\"><span class=\"ds-door-tab\">1</span><span class=\"ds-door-date\">1.12.</span><span class=\"ds-door-state\">2/4</span></span><span class=\"ds-door-mid\"><svg class=\"ds-bottle\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10\" width=\"10\" height=\"5\" rx=\"2\"/><path d=\"M11 6h8v9c0 5 8 6 8 14v20a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29c0-8 8-9 8-14z\"/><rect x=\"5.5\" y=\"30\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg><span class=\"ds-medal\" aria-label=\"1. plass\">1</span><span class=\"ds-score\">7,5</span></span><span class=\"ds-plate\"><b>Tindebrus</b> <span>Julebrus</span></span></a>",
+      "css": ".ds-door { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; box-sizing: border-box; width: 146px; min-height: 146px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--mint); box-shadow: inset 0 0 0 4px var(--cell-ring); color: var(--ink); font-family: var(--font); text-align: center; text-decoration: none; transition: border-color 150ms ease-out; } @media (hover: hover) and (pointer: fine) { .ds-door:hover { border-color: var(--ink-3); } } .ds-door:active { transform: translateY(1px); background-image: linear-gradient(var(--press, rgb(43 42 51 / 0.1)) 0 0); } .ds-door:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-door-top { display: flex; align-items: center; gap: 4px; } .ds-door-tab { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r-tight); background: var(--surface); font-size: var(--t-14); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; } .ds-door-date { color: var(--ink-2); font-size: var(--t-12); font-weight: 700; } .ds-door-state { display: inline-grid; place-items: center; min-height: 20px; margin-left: auto; padding: 0 5px; border-radius: var(--r-pill); background: var(--surface); font-size: var(--t-12); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; } .ds-door-mid { position: relative; display: grid; place-items: center; } .ds-door .ds-bottle { width: 90px; height: 90px; } .ds-medal, .ds-score { position: absolute; bottom: 0; display: grid; place-items: center; outline: 2px solid var(--mint); border-radius: var(--r-pill); font-weight: 700; line-height: 1; } .ds-medal { left: 0; width: 20px; height: 20px; background: var(--gold); color: var(--gold-ink); font-size: var(--t-12); } .ds-score { right: 0; min-height: 22px; padding: 2px 7px; box-sizing: border-box; background: var(--ribbon-small); color: #ffffff; font-size: var(--t-14); font-variant-numeric: tabular-nums; } .ds-plate { padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); color: var(--ink-2); font-size: var(--t-12); line-height: 1.17; } .ds-plate b { display: block; color: var(--ink); font-size: var(--t-14); line-height: 1.15; }"
     },
     {
       "name": "Lukket luke og dagens luke",
       "kind": "custom",
       "refersTo": "cell",
       "description": "Lukket luke som rolig tall, og dagens luke i brusens farge.",
-      "html": "<div class=\"ds-doors\"><span class=\"ds-closed\"><b>11</b><span>1.12.</span></span><span class=\"ds-closed ds-blank\"><b>14</b><span>4.12.</span></span><a class=\"ds-today\" href=\"#\"><b>10</b><span class=\"ds-flag\">I dag</span><span class=\"ds-today-name\">Hamar &amp; Lillehammer Julebrus</span></a></div>",
-      "css": ".ds-doors { display: flex; gap: 12px; font-family: var(--font); } .ds-closed, .ds-today { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; width: 146px; min-height: 146px; padding: 8px; border-radius: var(--r-control); } .ds-closed { border: 1px solid transparent; background: var(--surface-2); } .ds-closed b, .ds-today b { font-size: var(--t-44); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1; } .ds-closed b { color: var(--numeral); } .ds-closed span { color: var(--ink-2); font-size: var(--t-12); font-weight: 700; } .ds-blank { border: 1px dashed var(--numeral); background: none; } .ds-today { position: relative; align-items: flex-start; justify-content: space-between; border: 1px solid transparent; background: #9a5b2e; color: #ffffff; text-decoration: none; transition: border-color 150ms ease-out; } .ds-today:hover { border-color: var(--ink); } .ds-today:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-flag { position: absolute; top: 8px; right: 8px; height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--t-12); font-weight: 700; line-height: 20px; } .ds-today-name { font-size: var(--t-14); font-weight: 700; line-height: 1.25; }"
+      "html": "<div class=\"ds-doors\"><span class=\"ds-closed\"><b>11</b><span>11.12.</span></span><span class=\"ds-closed ds-blank\"><b>14</b><span>14.12.</span></span><a class=\"ds-today\" href=\"#\"><span class=\"ds-today-top\"><b>10</b><span class=\"ds-flag\">I dag</span></span><span class=\"ds-today-mid\"><svg class=\"ds-bottle\" style=\"--ribbon:#9a5b2e\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10\" width=\"10\" height=\"5\" rx=\"2\"/><path d=\"M11 6h8v9c0 5 8 6 8 14v20a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29c0-8 8-9 8-14z\"/><rect x=\"5.5\" y=\"30\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg></span><span class=\"ds-today-name\">Fjellbrus</span></a></div>",
+      "css": ".ds-doors { display: flex; gap: 12px; font-family: var(--font); } .ds-closed, .ds-today { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; width: 146px; min-height: 146px; padding: 8px; border-radius: var(--r-control); } .ds-closed { border: 1px solid transparent; background: var(--surface-2); } .ds-closed b, .ds-today b { font-size: var(--t-44); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1; } .ds-closed b { color: var(--numeral); } .ds-closed span { color: var(--ink-2); font-size: var(--t-12); font-weight: 700; } .ds-blank { border: 1px dashed var(--numeral); background: none; } .ds-today { align-items: stretch; justify-content: space-between; box-sizing: border-box; border: 1px solid transparent; background: #9a5b2e; color: #ffffff; text-align: center; text-decoration: none; transition: border-color 150ms ease-out; } .ds-today:hover { border-color: var(--ink); } .ds-today:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-today:active { transform: translateY(1px); background-image: linear-gradient(var(--press, rgb(43 42 51 / 0.1)) 0 0); } .ds-today-top { display: flex; align-items: center; } .ds-today .ds-today-top b { font-size: var(--t-28); } .ds-today-mid { display: grid; place-items: center; padding: 4px; border-radius: var(--r-control); background: var(--butter); } .ds-today .ds-bottle { width: 78px; height: 78px; } .ds-flag { margin-left: auto; height: 20px; padding: 0 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--t-12); font-weight: 700; line-height: 20px; } .ds-today-name { font-size: var(--t-16); font-weight: 800; line-height: 1.25; }"
     },
     {
       "name": "Poengplate",
@@ -1292,6 +1354,13 @@
       "css": ".ds-band { padding: 10px 24px 0; background: var(--band); color: var(--band-ink); font-family: var(--font); } .ds-tabs { display: flex; gap: 4px; } .ds-tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: var(--r-card) var(--r-card) 0 0; background: var(--band-tab); color: var(--band-ink); font-weight: 700; text-decoration: none; transition: background-color 150ms ease-out; } .ds-tabs a:hover { background: color-mix(in srgb, var(--ground) 70%, var(--band)); } .ds-tabs a[aria-current] { background: var(--ground); color: var(--ink); } .ds-tabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
     },
     {
+      "name": "Bunnlinje",
+      "kind": "nav",
+      "description": "Under 760 px, med samme utseende for sidene over kalenderne og sidene i én kalender. Aktiv side har `band` bak ikonet.",
+      "html": "<nav class=\"ds-bar\" aria-label=\"Sider i kalenderen\"><a href=\"#\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2v4M16 2v4M3 10h18\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/></svg>Luker</a><a href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9a6 6 0 0 0 12 0V3H6zM6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3M12 15v6M8 21h8\"/></svg>Resultater</a><a href=\"#\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16M4 12h16M4 18h16\"/><circle cx=\"9\" cy=\"6\" r=\"2\"/><circle cx=\"15\" cy=\"12\" r=\"2\"/><circle cx=\"8\" cy=\"18\" r=\"2\"/></svg>Oppsett</a></nav>",
+      "css": ".ds-bar { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; width: 360px; padding: 4px; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-family: var(--font); } .ds-bar a { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; border-radius: var(--r-control); color: inherit; font-size: var(--t-12); font-weight: 700; line-height: 1.2; text-decoration: none; transition: color 150ms ease-out; } .ds-bar svg { box-sizing: content-box; width: 22px; height: 22px; padding: 3px 18px; border-radius: var(--r-pill); } @media (hover: hover) and (pointer: fine) { .ds-bar a:hover { color: var(--ink); } } .ds-bar a:active { background-image: linear-gradient(var(--press, rgb(43 42 51 / 0.1)) 0 0); } .ds-bar [aria-current] { color: var(--ink); } .ds-bar [aria-current] svg { background: var(--band); color: var(--band-ink); } .ds-bar a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
+    },
+    {
       "name": "Medalje og poengmerke",
       "kind": "chip",
       "refersTo": "rank-medal",
@@ -1303,9 +1372,9 @@
       "name": "Podiet",
       "kind": "custom",
       "refersTo": "podium-cell",
-      "description": "Finalen på en avsluttet kalender: topp tre i rekkefølgen andre, første, tredje, med cellene farget etter plassen.",
-      "html": "<ol class=\"ds-podium\"><li class=\"ds-p2\"><span class=\"ds-pcell ds-silver\"><svg width=\"64\" height=\"64\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"var(--ribbon-blue, #3b82c4)\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"var(--ribbon-blue, #3b82c4)\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Mack</b></li><li class=\"ds-p1\"><span class=\"ds-pcell ds-butter\"><svg width=\"112\" height=\"112\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"#e5484d\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"#e5484d\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Hansa</b></li><li class=\"ds-p3\"><span class=\"ds-pcell ds-bronze\"><svg width=\"64\" height=\"64\" viewBox=\"0 0 30 56\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"12\" height=\"10\" rx=\"3\" fill=\"#2e9e6b\"/><rect x=\"4\" y=\"12\" width=\"22\" height=\"42\" rx=\"9\" fill=\"#2e9e6b\"/><rect x=\"4\" y=\"26\" width=\"22\" height=\"14\" fill=\"#fff\"/><circle cx=\"11\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/><circle cx=\"19\" cy=\"33\" r=\"2\" fill=\"#2b2a33\"/></svg></span><b>Dahls</b></li></ol><p class=\"ds-tally\">24 bruser smakt · 4 deltakere</p>",
-      "css": ".ds-podium { display: grid; grid-template-areas: 'second first third'; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; width: 360px; margin: 0; padding: 0; list-style: none; font-family: var(--font); color: var(--ink); text-align: center; } .ds-podium li { display: grid; justify-items: center; gap: 6px; } .ds-p1 { grid-area: first; } .ds-p2 { grid-area: second; } .ds-p3 { grid-area: third; } .ds-pcell { display: grid; place-items: end center; width: 100%; height: 112px; padding-bottom: 12px; border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: inset 0 0 0 4px var(--cell-ring); } .ds-p1 .ds-pcell { height: 160px; animation: ds-settle 180ms cubic-bezier(0.34, 1.4, 0.64, 1); } .ds-butter { background: var(--butter); } .ds-silver { background: var(--silver-soft); } .ds-bronze { background: var(--bronze-soft); } .ds-podium b { font-size: var(--t-14); font-weight: 700; } .ds-p1 b { font-size: var(--t-16); } .ds-tally { margin: 12px 0 0; color: var(--ink-2); font: 500 var(--t-14) / 1.5 var(--font); text-align: center; } @keyframes ds-settle { from { transform: scale(0.96); } } @media (prefers-reduced-motion: reduce) { .ds-p1 .ds-pcell { animation: none; } }"
+      "description": "De tre beste i finalen og på Alle bruser, i rekkefølgen andre, første, tredje. Farge og høyde etter plassen, på samme gulv.",
+      "html": "<ol class=\"ds-podium\"><li class=\"ds-p2\"><span class=\"ds-pcell ds-silver\"><svg width=\"64\" height=\"64\" class=\"ds-bottle\" style=\"--ribbon:#3b82c4\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10\" width=\"10\" height=\"5\" rx=\"2\"/><path d=\"M11 6h8v9c0 5 8 6 8 14v20a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29c0-8 8-9 8-14z\"/><rect x=\"5.5\" y=\"30\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg></span><span class=\"ds-pmedal ds-pmedal-2\">2</span><b>Skogbrus</b><span class=\"ds-pscore\">8,3</span></li><li class=\"ds-p1\"><span class=\"ds-pcell ds-butter\"><svg width=\"112\" height=\"112\" class=\"ds-bottle\" style=\"--ribbon:#e5484d\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10\" width=\"10\" height=\"5\" rx=\"2\"/><path d=\"M11 6h8v9c0 5 8 6 8 14v20a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29c0-8 8-9 8-14z\"/><rect x=\"5.5\" y=\"30\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg></span><span class=\"ds-pmedal ds-pmedal-1\">1</span><b>Tindebrus</b><span class=\"ds-pscore\">8,8</span></li><li class=\"ds-p3\"><span class=\"ds-pcell ds-bronze\"><svg width=\"64\" height=\"64\" class=\"ds-bottle\" style=\"--ribbon:#2e9e6b\" viewBox=\"0 0 30 56\" fill=\"var(--ribbon)\" aria-hidden=\"true\"><rect x=\"10\" width=\"10\" height=\"5\" rx=\"2\"/><path d=\"M11 6h8v9c0 5 8 6 8 14v20a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V29c0-8 8-9 8-14z\"/><rect x=\"5.5\" y=\"30\" width=\"19\" height=\"14\" rx=\"3\" fill=\"var(--bottle-label)\"/><circle cx=\"11.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/><circle cx=\"18.5\" cy=\"37\" r=\"1.7\" fill=\"var(--bottle-face)\"/></svg></span><span class=\"ds-pmedal ds-pmedal-3\">3</span><b>Fjordbrus</b><span class=\"ds-pscore\">7,9</span></li></ol>",
+      "css": ".ds-podium { display: grid; grid-template-areas: 'second first third'; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto; gap: 8px; width: 360px; margin: 0; padding: 0; list-style: none; font-family: var(--font); color: var(--ink); text-align: center; } .ds-podium li { display: grid; grid-template-rows: 160px auto auto auto; align-items: end; justify-items: center; align-content: start; gap: 6px; } .ds-p1 { grid-area: first; } .ds-p2 { grid-area: second; } .ds-p3 { grid-area: third; } .ds-pcell { display: grid; place-items: end center; box-sizing: border-box; width: 100%; padding-bottom: 12px; border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: inset 0 0 0 4px var(--cell-ring); animation: ds-rise 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards; } .ds-butter { height: 160px; background: var(--butter); animation-delay: 240ms; } .ds-silver { height: 128px; background: var(--silver-soft); animation-delay: 120ms; } .ds-bronze { height: 104px; background: var(--bronze-soft); } .ds-pmedal { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--gold-ink); font-size: var(--t-14); font-weight: 700; line-height: 1; } .ds-pmedal-1 { background: var(--gold); } .ds-pmedal-2 { background: var(--silver); } .ds-pmedal-3 { background: var(--bronze); } .ds-podium b { font-size: var(--t-14); font-weight: 700; } .ds-p1 b { font-size: var(--t-16); } .ds-pscore { font-weight: 800; font-variant-numeric: tabular-nums; } @keyframes ds-rise { from { opacity: 0; transform: translateY(32px); } } @media (prefers-reduced-motion: reduce) { .ds-pcell { animation: none; } }"
     },
     {
       "name": "Toast",
@@ -1318,14 +1387,15 @@
   ],
   "narrative": {
     "northStar": "Figurkatalogen",
-    "overview": "Brusene er en rollebesetning. Hver brus er en liten figur med to øyne, tegnet i sin egen emballasje og sin egen farge, og appen er katalogsiden der figurene bor: en kalender av nummererte luker der hver åpnet luke er et portrett med navneskilt, og en resultatliste der den samme besetningen står rangert. Alt som er spesifikt for én brus (figur, poengmerke, dagens luke) bærer brusens farge. Alt annet er rolig og nøytralt.\n\nFlatene er flate. Pastellfelt med en hvit indre kantlinje, tynne streker, runde hjørner og piller på hver kontroll gir uttrykket av trykte samlekort, ikke av glass eller dybde. Én avrundet skriftfamilie bærer alt, med tunge vekter på titler og tall. Tettheten er moderat: luker og tabellrader er kompakte nok til å sammenligne, og trykkflater er aldri under 44 px på berøringsskjerm.\n\nLyst og mørkt tema er likeverdige. Temaet følger enheten. Under Konto, og i menyen før innlogging, er det en bryter (Auto, Lys, Mørk) som lagres i `localStorage`. Mørkt tema er plommefarget blekk med dypere pasteller. Brusfargene er de samme i begge temaer. Det som gjelder alle kalendere (Kalendere, Alle bruser, søk, Konto, Admin) ligger i den nøytrale topplinjen, sammen med navnet på kalenderen du er i. Fanene i kalenderen ligger på det rosa båndet under. Båndet er alltid flatt pastell; bildet av kalenderen vises bare i listen over kalendere. I koden heter en kalender `test`; i teksten brukeren leser har bare «testleder» beholdt ordet.",
+    "overview": "Brusene er en rollebesetning. Hver brus er en liten figur med to øyne, tegnet i sin egen emballasje og sin egen farge, og appen er katalogsiden der figurene bor: en kalender av nummererte luker der hver åpnet luke er et portrett med navneskilt, og en resultatliste der den samme besetningen står rangert. Alt som er spesifikt for én brus (figur, poengmerke, dagens luke) bærer brusens farge. Alt annet er rolig og nøytralt.\n\nFlatene er flate. Pastellfelt med en hvit indre kantlinje, tynne streker, runde hjørner og piller på hver kontroll gir uttrykket av trykte samlekort, ikke av glass eller dybde. Én avrundet skriftfamilie bærer alt, med tunge vekter på titler og tall. Tettheten er moderat: luker og tabellrader er kompakte nok til å sammenligne, og trykkflater er aldri under 44 px på berøringsskjerm.\n\nLyst og mørkt tema er likeverdige. Temaet følger enheten. Under Konto, og i menyen før innlogging, er det en bryter (Auto, Lys, Mørk) som lagres i `localStorage`. Mørkt tema er plommefarget blekk med dypere pasteller. Brusfargene er de samme i begge temaer. Det som gjelder alle kalendere, holdes adskilt fra sidene i én kalender (se Navigation). Bildet av en kalender vises bare i listen over kalendere. I koden heter en kalender `test`; i teksten brukeren leser har bare «testleder» beholdt ordet.",
     "keyCharacteristics": [
       "Brusen som figur: inline SVG i brusens farge og emballasjeform, eller brukerens eget bilde. Ingen rasterillustrasjoner følger med.",
       "Pastellceller med indre kantlinje, flate fyll og ingen skygge på noe som ligger i siden.",
       "Piller på alle kontroller, 14 px på felt og celler, 18 px på kort, 8 px på det som er under 32 px høyt.",
       "Én avrundet skriftfamilie, vekt 800 på titler, luketall og poeng, tabelltall overalt.",
       "Rødt er handling. Brusfargen er identitet. Pastell er tilstand.",
-      "Stiplet kant betyr «ikke ennå»."
+      "Stiplet kant betyr «ikke ennå».",
+      "Bevegelse viser en sammenheng: hvor en side ligger, at en luke går opp, at poengene snus."
     ],
     "rules": [
       {
@@ -1345,7 +1415,7 @@
       },
       {
         "name": "Luketall-regelen",
-        "body": "`numeral` er for store tall (fra 28 px, vekt 800) og stiplede kanter. Løpende tekst bruker `ink` eller `ink-2`.",
+        "body": "`numeral` er for store tall (fra 22 px, vekt 800) og stiplede kanter. Løpende tekst bruker `ink` eller `ink-2`.",
         "section": "colors"
       },
       {
@@ -1378,7 +1448,7 @@
       "**Gjør** hent hver farge, radius og skriftstørrelse fra variablene i `src/style.css`, og legg nye farger inn for begge temaer samtidig.",
       "**Gjør** bruk stiplet kant i `numeral` for alt som venter eller mangler, og blekkant med lilla fyll for det som er valgt.",
       "**Gjør** la nettleserens filvelger tilby kameraet på berøringsskjerm; en egen «Ta bilde»-knapp finnes bare der en mus og et webkamera gjør den nødvendig.",
-      "**Gjør** hold bevegelse til tilstandsendringer: 150 ms ease-out på farge, ett sprett når en luke åpnes eller får fokus, og respekter redusert bevegelse."
+      "**Gjør** la bevegelse vise hva som førte til hva, med tidene i tabellen under Bevegelse. Den varer høyst 600 ms i alt, tar aldri et trykk, og faller bort med redusert bevegelse."
     ],
     "donts": [
       "**Ikke** bruk en brusfarge på noe som ikke er brusen selv.",

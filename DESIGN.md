@@ -194,6 +194,13 @@ components:
     rounded: "{rounded.control}"
     padding: "9px 14px"
     height: "44px"
+  checkbox:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.tight}"
+    size: "22px"
+  checkbox-checked:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
   card:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
@@ -304,12 +311,13 @@ components:
   podium-cell:
     backgroundColor: "{colors.silver-soft}"
     rounded: "{rounded.card}"
-    height: "112px"
+    height: "128px"
   podium-cell-1:
     backgroundColor: "{colors.butter}"
     height: "160px"
   podium-cell-3:
     backgroundColor: "{colors.bronze-soft}"
+    height: "104px"
   toast:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ground}"

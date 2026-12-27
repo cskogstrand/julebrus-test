@@ -9,7 +9,7 @@
 ## Kort fortalt
 
 - **En luke om dagen.** Kalenderen har én brus per dag, og bonusbruser når dere vil smake flere. Brusene er hemmelige til dagen kommer, eller dere kan la deltakerne tjuvtitte.
-- **Poeng på sekunder.** Alle gir poeng for lukt, smak, konsistens og julescore fra 0 til 10 på sin egen mobil. Testlederen kan også gi poeng for gjestene på én mobil. Ingen ser de andres poeng før alle er ferdige.
+- **Poeng på sekunder.** Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore på sin egen mobil. Handler ikke smakingen om jul, kan julescoren slås av. Testlederen kan også gi poeng for gjestene på én mobil. Ingen ser de andres poeng før alle er ferdige.
 - **Alltid klart hva som er neste.** Appen viser brusene du mangler og hvem dere venter på, også når dere tar flere bruser på én kveld.
 - **Hvem leder?** Resultatene viser plass, snitt og hva hver deltaker ga. Vinneren kåres når alle brusene er smakt.
 - **Sammenlign år for år.** **Alle bruser** samler brusene fra alle kalenderne. Se hvilke merker som vinner over tid, og sammenlign opptil seks bruser side om side.
