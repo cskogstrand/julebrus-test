@@ -5,6 +5,7 @@
 !vite.config.ts
 !index.html
 !VERSION
+!LICENSE
 !src/
 !src/**
 !public/
