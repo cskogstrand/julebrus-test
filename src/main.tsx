@@ -42,7 +42,7 @@ import type { PageProps, Route } from './model'
 import { direction, enterPage, launch } from './motion'
 import type { Direction, Launch } from './motion'
 import { InstallButton, ThemeSwitch, syncThemeColor } from './appearance'
-import { Avatar, Bottle, Button, Dialog } from './ui'
+import { Avatar, Bottle, Button, Dialog, useExit } from './ui'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 import '@fontsource/m-plus-rounded-1c/latin-500.css'
@@ -140,6 +140,16 @@ document.addEventListener('click', (event) => {
 
 // ---- Shell parts ----
 
+function MenuPanel({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useExit(ref)
+  return (
+    <div className="menu-panel" ref={ref}>
+      {children}
+    </div>
+  )
+}
+
 function Menu({
   label,
   trigger,
@@ -190,7 +200,22 @@ function Menu({
       >
         {trigger}
       </button>
-      {open && <div className="menu-panel">{children}</div>}
+      {open && <MenuPanel>{children}</MenuPanel>}
+    </div>
+  )
+}
+
+function Toast({ text, error, onClose }: { text: string; error: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useExit(ref)
+  const Icon = error ? CircleAlert : CircleCheck
+  return (
+    <div className="toast" ref={ref}>
+      <Icon size={18} aria-hidden="true" />
+      <span>{text}</span>
+      <button type="button" aria-label="Lukk melding" onClick={onClose}>
+        <X size={16} aria-hidden="true" />
+      </button>
     </div>
   )
 }
@@ -887,17 +912,7 @@ function App() {
       </main>
       <div className="toast-region" role="status">
         {toast && (
-          <div className="toast" key={toast.id}>
-            {toast.error ? (
-              <CircleAlert size={18} aria-hidden="true" />
-            ) : (
-              <CircleCheck size={18} aria-hidden="true" />
-            )}
-            <span>{toast.text}</span>
-            <button type="button" aria-label="Lukk melding" onClick={() => setToast(null)}>
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
+          <Toast key={toast.id} text={toast.text} error={toast.error} onClose={() => setToast(null)} />
         )}
       </div>
       {search && (
@@ -913,7 +928,8 @@ function App() {
             <Button
               variant="danger"
               onClick={() => {
-                setLeave(null)
+                // Closed first: under an open dialog the next page cannot take the focus.
+                flushSync(() => setLeave(null))
                 leave.discard()
               }}
             >

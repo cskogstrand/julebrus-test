@@ -109,3 +109,60 @@ function land({ soda, from }: Launch, page: HTMLElement) {
   )
   flight.onfinish = flight.oncancel = () => copy.remove()
 }
+
+// ---- Dialogs, menus and messages ----
+
+// What was clicked last. Safari does not focus a clicked button, so the focus cannot tell where a dialog came from.
+let clicked: { target: Element; at: number } | null = null
+if (typeof document !== 'undefined')
+  document.addEventListener(
+    'click',
+    (event) => {
+      clicked = { target: event.target as Element, at: event.timeStamp }
+    },
+    true,
+  )
+
+// The control whose click opened what is opening now, if any did.
+export const opener = () =>
+  clicked && performance.now() - clicked.at < 1000
+    ? clicked.target.closest<HTMLElement>('button, a, summary')
+    : null
+
+// The dialog grows from the control that opened it, or from its own middle when no click did.
+export function growFrom(control: HTMLElement | null, dialog: HTMLElement) {
+  if (!control?.isConnected) return
+  const { left, top, width, height } = control.getBoundingClientRect()
+  dialog.style.transformOrigin = `${left + width / 2 - dialog.offsetLeft}px ${top + height / 2 - dialog.offsetTop}px`
+}
+
+// An exit for what React removes at once: a copy stays in its place for a moment. It takes no taps and no focus,
+// and lies in the top layer, so it also shows over a dialog that is still open.
+export function leaveCopy(element: HTMLElement) {
+  if (!element.showPopover || !element.offsetWidth) return
+  const { left, top, width, height } = element.getBoundingClientRect()
+  const copy = element.cloneNode(true) as HTMLElement
+  // Cloning keeps what is typed in a field, but not what is chosen in a list.
+  const lists = element.querySelectorAll('select')
+  copy.querySelectorAll('select').forEach((list, i) => (list.value = lists[i].value))
+  copy.removeAttribute('open')
+  copy.popover = 'manual'
+  copy.inert = true
+  copy.ariaHidden = 'true'
+  copy.classList.add('leaving')
+  Object.assign(copy.style, {
+    left: left + 'px',
+    top: top + 'px',
+    width: width + 'px',
+    height: height + 'px',
+    color: getComputedStyle(element).color,
+  })
+  element.after(copy)
+  copy.showPopover()
+  copy.scrollTop = element.scrollTop
+  const exit = copy.animate(
+    { opacity: [1, 0], ...(!reduced() && { transform: ['none', 'scale(0.96)'] }) },
+    { duration: 120, easing: 'ease-in' },
+  )
+  exit.onfinish = exit.oncancel = () => copy.remove()
+}
