@@ -2031,6 +2031,10 @@ img.bottle-l {
     justify-content: flex-start;
     margin-right: 16px;
   }
+  /* Logged out there is nothing between the logo and the menu. */
+  .brand:has(+ .menu) {
+    margin-right: auto;
+  }
   .bar-link {
     display: inline-flex;
   }
