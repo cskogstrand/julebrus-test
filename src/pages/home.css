@@ -74,21 +74,6 @@
   font-weight: 700;
   text-align: center;
 }
-.steps {
-  display: grid;
-  gap: 6px;
-  margin-top: 12px;
-  padding-left: 1.5em;
-  list-style: decimal;
-  text-align: left;
-}
-.steps li::marker {
-  color: var(--ink);
-  font-weight: 700;
-}
-.steps b {
-  color: var(--ink);
-}
 @media (min-width: 700px) {
   .calendar-card {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);

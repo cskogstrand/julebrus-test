@@ -1,25 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Pencil } from 'lucide-react'
 import type { User } from '../../shared/types'
 import { post } from '../api'
-import { InstallButton, ThemeSwitch } from '../appearance'
+import { InstallButton, ThemeSwitch, installed } from '../appearance'
 import { links } from '../model'
 import type { PageProps } from '../model'
 import { Avatar, Button, ErrorNote, Field, Fold, useRequest } from '../ui'
 import { confirmDiscard, useUnsaved } from '../unsaved'
 import { PictureField } from './account-picture'
 import { KeyList } from './home-assistant'
+import { useInvalidFocus } from './invalid-focus'
 import './account.css'
-
-// Moves focus to the field an error is shown on.
-function useInvalidFocus(error: unknown) {
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    if (error) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  }, [error])
-  return form
-}
 
 function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: () => void }) {
   const [firstName, setFirstName] = useState(user.firstName)
@@ -254,10 +246,18 @@ export default function Account(p: PageProps) {
       <section className="card stack" aria-labelledby="account-look">
         <h2 id="account-look">Utseende</h2>
         <ThemeSwitch />
-        <div className="row">
-          <InstallButton />
-        </div>
       </section>
+      {!installed && (
+        <section className="card stack" aria-labelledby="account-phone">
+          <div>
+            <h2 id="account-phone">På mobilen</h2>
+            <p className="muted">Med Brusklubben på hjemskjermen åpner du dagens luke med ett trykk.</p>
+          </div>
+          <div className="row">
+            <InstallButton />
+          </div>
+        </section>
+      )}
       <Password p={p} user={user} />
       {/* New keys are made under Admin; keys from before that can still be ended here. */}
       {user.role !== 'admin' && p.state.tokens.length > 0 && (

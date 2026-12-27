@@ -207,6 +207,22 @@ export const guestsNamed = (participants: Participant[], user: { name: string; f
       !person.userId && [user.name, user.firstName].some((own) => own && sameText(own, person.name)),
   )
 
+// ---- What is left to set up ----
+
+// The page to point a new test leader to from Bruser and Deltakere. Nothing once someone has given points.
+export function nextStep(
+  test: Pick<TasteTest, 'entries' | 'participants' | 'scores'>,
+  tab: string,
+): 'bruser' | 'deltakere' | 'luker' | undefined {
+  if (test.scores.length) return undefined
+  const sodas = test.entries.length > 0
+  // The leader is a participant from the start.
+  const people = test.participants.length > 1
+  if (tab === 'bruser' && sodas) return people ? 'luker' : 'deltakere'
+  if (tab === 'deltakere' && people) return sodas ? 'luker' : 'bruser'
+  return undefined
+}
+
 // ---- A new participant's login ----
 
 // The first name as a username, with a number when it is taken.

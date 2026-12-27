@@ -87,8 +87,12 @@ function PasteList({
       }}
     >
       <Field
-        label="Lim inn en liste"
-        hint="Én brus per linje, eller kolonnene Merke, Navn, Farge, Sukker og Emballasje fra et regneark."
+        label={onClose ? 'Lim inn en liste' : 'Skriv eller lim inn brusene'}
+        hint={
+          (onClose ? 'Én brus per linje, eller kolonnene' : 'Fra et regneark limer du inn kolonnene') +
+          ' Merke, Navn, Farge, Sukker og Emballasje' +
+          (onClose ? ' fra et regneark.' : '.')
+        }
       >
         <textarea
           autoFocus={!!onClose}
@@ -363,7 +367,12 @@ export function Sodas({ p }: { p: TestPageProps }) {
       <div className="setup-head">
         <div>
           <h2 id="setup-sodas">Bruser</h2>
-          {!empty && (
+          {empty ? (
+            <p className="muted">
+              Legg inn én brus per linje, eller trykk på en luke under. Har dere færre bruser enn luker, kan resten stå
+              tomme.
+            </p>
+          ) : (
             <p className="muted">
               {slots.length - free.length} av {count(slots.length, 'luke', 'luker')} har brus
               {bonuses > 0 && ', pluss ' + count(bonuses, 'bonusbrus', 'bonusbruser')}.

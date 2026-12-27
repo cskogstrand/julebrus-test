@@ -7,6 +7,7 @@ import {
   filled,
   guestsNamed,
   namesakes,
+  nextStep,
   parseList,
   randomPassword,
   rearranged,
@@ -159,4 +160,19 @@ test('the default sugar values are shown in words and saved as they were', () =>
   assert.deepEqual(shown.map(({ name }) => name), ['Med sukker', 'Sukkerfri'])
   assert.deepEqual(toSave({ ...draft, sugars: shown.map(storedSugar) }), toSave(draft))
   assert.equal(storedSugar({ ...shown[0], name: 'Lite sukker' }).name, 'Lite sukker')
+})
+
+test('a new test leader is led from sodas to participants to the doors, until someone gives points', () => {
+  const person = (id: string) => ({ id, name: id, userId: null })
+  const alone = { ...calendar, participants: [person('kari')] }
+  const table = { ...calendar, participants: [person('kari'), person('ola')] }
+  assert.equal(nextStep({ ...alone, entries: [] }, 'bruser'), undefined)
+  assert.equal(nextStep(alone, 'bruser'), 'deltakere')
+  assert.equal(nextStep(alone, 'deltakere'), undefined)
+  assert.equal(nextStep({ ...table, entries: [] }, 'deltakere'), 'bruser')
+  assert.equal(nextStep(table, 'deltakere'), 'luker')
+  assert.equal(nextStep(table, 'bruser'), 'luker')
+  assert.equal(nextStep(table, 'test'), undefined)
+  const scores = [{ entryId: 'a', participantId: 'kari' }] as TasteTest['scores']
+  assert.equal(nextStep({ ...table, scores }, 'bruser'), undefined)
 })

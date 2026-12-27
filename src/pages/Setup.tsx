@@ -11,7 +11,7 @@ import { doorCount, links } from '../model'
 import type { TestPageProps } from '../model'
 import { Avatar, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useRequest } from '../ui'
 import { useUnsaved } from '../unsaved'
-import { guestsNamed, randomPassword, suggestUsername } from './setup-data'
+import { guestsNamed, nextStep, randomPassword, suggestUsername } from './setup-data'
 import { Sodas } from './setup-sodas'
 import './setup.css'
 
@@ -70,7 +70,9 @@ function People({ p }: { p: TestPageProps }) {
       <div>
         <h2 id="setup-people">Deltakere</h2>
         <p className="muted">
-          Med konto gir personen poeng fra egen mobil. En gjest har ingen konto, og du gir poeng for gjesten.
+          {p.state.user?.role === 'admin'
+            ? 'Lag konto til dem som vil gi poeng fra egen mobil. De andre blir gjester, og du gir poeng for dem.'
+            : 'Med konto gir personen poeng fra egen mobil. En gjest har ingen konto, og du gir poeng for gjesten.'}
         </p>
       </div>
       <AddPerson p={p} path={path} available={available} about={about} />
@@ -460,6 +462,14 @@ function Login({
       <p>
         Send adressen, brukernavnet og passordet til {name}. Passordet vises bare nå.
       </p>
+      {['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && (
+        <p className="banner warn">
+          <span>
+            Adressen virker bare på denne maskinen. Bytt den ut med adressen de andre skal bruke, for eksempel
+            http://homeassistant.local:3000.
+          </span>
+        </p>
+      )}
       <textarea
         ref={field}
         className="login-text"
@@ -724,9 +734,21 @@ function Log({ p }: { p: TestPageProps }) {
   )
 }
 
+const nextSteps = {
+  bruser: { text: 'Nå mangler bare brusene.', label: 'Legg inn brus', href: (id: string) => links.setup(id) },
+  deltakere: {
+    text: 'Hvem skal være med og smake?',
+    label: 'Legg til deltakere',
+    href: (id: string) => links.setup(id, 'deltakere'),
+  },
+  luker: { text: 'Bruser og deltakere er lagt inn.', label: 'Se lukene', href: links.test },
+}
+
 export default function Setup(p: TestPageProps) {
   const { test } = p
   const tab = p.route.tab ?? 'bruser'
+  const step = nextStep(test, tab)
+  const next = step && nextSteps[step]
   return (
     <div className="stack">
       <SubTabs
@@ -738,6 +760,14 @@ export default function Setup(p: TestPageProps) {
           { key: 'test', label: 'Innstillinger', href: links.setup(test.id, 'test') },
         ]}
       />
+      {next && (
+        <p className="banner setup-next">
+          <span>{next.text}</span>
+          <a className="link" href={next.href(test.id)}>
+            {next.label}
+          </a>
+        </p>
+      )}
       {tab === 'bruser' ? (
         <Sodas p={p} />
       ) : tab === 'deltakere' ? (

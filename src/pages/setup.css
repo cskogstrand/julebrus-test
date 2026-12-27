@@ -8,6 +8,9 @@
 .setup-panel h2:focus {
   outline: none;
 }
+.setup-next {
+  max-width: 760px;
+}
 .setup-people {
   max-width: 920px;
 }
@@ -241,4 +244,7 @@
 }
 .setup-log .button {
   justify-self: start;
+}
+.dialog > .banner {
+  margin-bottom: 0;
 }
