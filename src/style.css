@@ -963,6 +963,32 @@ input[type='radio'] {
   height: 20px;
   margin: 0;
 }
+/* Drawn here, so it looks the same on every phone. High contrast keeps the browser's own. */
+@media (forced-colors: none) {
+  input[type='checkbox'] {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-tight);
+    background: var(--surface);
+    color: var(--on-primary);
+    cursor: inherit;
+    appearance: none;
+  }
+  input[type='checkbox']:checked {
+    border-color: var(--primary);
+    background: var(--primary);
+  }
+  input[type='checkbox']:checked::before {
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    clip-path: polygon(14% 47%, 0 61%, 37% 96%, 100% 22%, 86% 9%, 36% 68%);
+    content: '';
+  }
+}
 .field {
   display: grid;
   gap: 6px;
