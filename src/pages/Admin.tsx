@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import type { Product, SodaOptions } from '../../shared/types'
 import { brandsOf, productLabel, sameText } from '../../shared/products'
-import { post } from '../api'
+import { ApiError, post } from '../api'
 import { count, points } from '../format'
 import { isSugarFree, links, listed } from '../model'
 import type { AdminTab } from '../model'
@@ -25,6 +25,7 @@ import { Avatar, Bottle, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useReq
 import { confirmDiscard, useUnsaved } from '../unsaved'
 import { PictureField } from './account-picture'
 import { HomeAssistant } from './home-assistant'
+import { listed as conjunction } from './left'
 import { EditProduct } from './product-form'
 import { editable, following, mergeText, shownSugar, storedSugar, toSave, withOptions } from './register'
 import type { OptionDraft } from './register'
@@ -74,6 +75,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
     password: '',
   })
   const [opened] = useState(draft)
+  const [deleting, setDeleting] = useState(false)
   const [picture, setPicture] = useState<string | null>()
   const form = useRef<HTMLFormElement>(null)
   const { busy, error, run } = useRequest()
@@ -196,6 +198,75 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
           </Button>
         </div>
       </form>
+      {user.id !== p.state.user?.id && (
+        <div className="delete-account">
+          <Button variant="danger" disabled={busy} onClick={() => setDeleting(true)}>
+            <Trash2 size={18} aria-hidden="true" />
+            Slett kontoen
+          </Button>
+        </div>
+      )}
+      {deleting && (
+        <DeleteUser p={p} user={user} onClose={() => setDeleting(false)} onDeleted={onClose} />
+      )}
+    </Dialog>
+  )
+}
+
+function DeleteUser({
+  p,
+  user,
+  onClose,
+  onDeleted,
+}: {
+  p: PageProps
+  user: Account
+  onClose: () => void
+  onDeleted: () => void
+}) {
+  const { busy, error, run } = useRequest()
+  // An administrator sees every calendar.
+  const joined = p.tests.filter((test) => test.participants.some((person) => person.userId === user.id))
+  const led = p.tests.filter((test) => test.ownerId === user.id)
+  const remove = () =>
+    run(async () => {
+      try {
+        await post('users/' + encodeURIComponent(user.id), { remove: true })
+      } catch (cause) {
+        // Another administrator got there first.
+        if (!(cause instanceof ApiError && cause.status === 404)) throw cause
+      }
+      await p.reload()
+      onDeleted()
+      p.notify('Kontoen til ' + user.name + ' er slettet.')
+    })
+  return (
+    <Dialog title={`Slette kontoen til ${user.name}?`} onClose={() => !busy && onClose()}>
+      <p>
+        {user.name} blir logget ut og kan ikke logge inn igjen. Det kan ikke angres.
+      </p>
+      {joined.length > 0 && (
+        <p>
+          I {count(joined.length, 'kalender', 'kalendere')} blir {user.name} stående som gjest med samme navn og
+          poeng.
+        </p>
+      )}
+      {led.length > 0 && <p>Du blir testleder for {conjunction.format(led.map((test) => test.name))}.</p>}
+      {!!user.apiKeys && (
+        <p>
+          {count(user.apiKeys, 'API-nøkkel', 'API-nøkler')} slutter å virke. Det som bruker{' '}
+          {user.apiKeys === 1 ? 'den' : 'dem'}, for eksempel Home Assistant, må få en ny.
+        </p>
+      )}
+      <ErrorNote>{error}</ErrorNote>
+      <div className="row end">
+        <Button variant="secondary" data-autofocus disabled={busy} onClick={onClose}>
+          Avbryt
+        </Button>
+        <Button variant="danger" busy={busy && 'Sletter …'} onClick={() => void remove()}>
+          Slett kontoen
+        </Button>
+      </div>
     </Dialog>
   )
 }

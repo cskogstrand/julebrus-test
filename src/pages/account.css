@@ -193,6 +193,12 @@
 .danger-zone h3 svg {
   color: var(--danger);
 }
+/* Under the form, away from its buttons. */
+.delete-account {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
 
 /* Soda options: a row per value with its name, its look and the row's actions. On phones the name and a
    select take a line each, and the rest shares the last one. */

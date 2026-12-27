@@ -634,7 +634,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         const rules = [
           { rule: 'Bare én tier per kategori', was: !!before.singleTen, on: !!test.singleTen },
           { rule: 'La deltakerne tjuvtitte', was: before.reveal !== 'hidden', on: reveal !== 'hidden' },
-          { rule: 'Julescore', was: before.christmasScore !== false, on: test.christmasScore !== false },
+          { rule: 'Gi julescore', was: before.christmasScore !== false, on: test.christmasScore !== false },
         ].filter(({ was, on }) => was !== on)
         for (const { rule, on } of rules) record(test, `${user.name} slo ${on ? 'på' : 'av'} «${rule}».`)
         const fields = ['name', 'startDate', 'endDate', 'photoId'] as const

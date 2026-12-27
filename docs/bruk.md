@@ -54,7 +54,9 @@ En luke uten eget bilde viser det nyeste bildet av brusen. Trykk på bildet for 
 
 Heter kontoen det samme som en gjest i kalenderen, spør appen om det er samme person. Svarer du ja, kobles gjesten til kontoen.
 
-En gjest kan få nytt navn eller kobles til en konto senere. Poengene følger med. En deltaker som ikke har gitt poeng, kan fjernes. En ny deltaker står over brusene de andre er ferdige med, så resultatene ikke endres. Testlederen eller en administrator kan trykke **Angre** i luken, så deltakeren kan gi poeng likevel.
+En gjest kan få nytt navn eller kobles til en konto senere. Poengene følger med. En ny deltaker står over brusene de andre er ferdige med, så resultatene ikke endres. Testlederen eller en administrator kan trykke **Angre** i luken, så deltakeren kan gi poeng likevel.
+
+**Fjern** tar en deltaker ut av kalenderen. Poengene og notatene deltakeren har gitt, slettes, og stillingen regnes ut på nytt. Appen sier først hvor mange bruser det gjelder. Bruser som bare ventet på denne deltakeren, blir ferdige, så poengene til de andre vises. Det kan ikke angres.
 
 ### Innstillinger
 
@@ -69,6 +71,10 @@ Her endrer testlederen navn, datoer og bilde av kalenderen. **Vis som deltaker**
 **Gi julescore** er på når en kalender lages. Slå det av for smakinger som ikke handler om jul. Da gir alle poeng for lukt, smak og konsistens, og snittet regnes av de tre. Valget lagres med en gang, og kan ikke endres etter at noen har gitt poeng.
 
 **Bare én tier per kategori** er på i nye kalendere og av i kalendere fra før regelen fantes. Da kan hver deltaker gi én tier for lukt, én for smak, én for konsistens og én for julescore, hvis kalenderen har den. Tiere som alt er gitt når du slår det på, blir stående. Se [Gi poeng](#gi-poeng).
+
+**Slett kalenderen** står nederst. Lukene, deltakerne, poengene, notatene, aktiviteten og bildet av kalenderen slettes, og det kan ikke angres. Har noen gitt poeng, må du skrive navnet på kalenderen for å bekrefte. Brusene og bildene av dem blir igjen i registeret, så de kan brukes i andre kalendere. Bildet fra en luke som ikke var åpnet, vises først når dagen kommer. Kontoene blir også igjen. Sensorer i Home Assistant som leser kalenderen, slutter å virke. En administrator kan laste ned kalenderne først under [Admin → Data](#data).
+
+Har noen gitt eller slettet poeng mens spørsmålet om å slette en kalender eller fjerne en deltaker står åpent, stopper appen og viser det nye tallet før du kan prøve igjen.
 
 Testlederen og administratorer ser alltid alt. Deltakerne kan først gi poeng på dagen.
 
@@ -117,6 +123,8 @@ Under **Konto** endrer du navn, brukernavn, profilbilde, passord og utseende (ly
 ### Kontoer
 
 Lag kontoer, og endre navn, brukernavn, rolle, bilde og passord. Et nytt passord logger kontoen ut overalt. Det er alltid minst én administrator.
+
+**Endre → Slett kontoen** fjerner en konto for godt. Personen blir logget ut, men står igjen i kalenderne som gjest med samme navn og poeng. Du blir testleder for kalenderne kontoen styrte, og API-nøklene til kontoen slutter å virke. Din egen konto kan du ikke slette.
 
 ### Brusregister
 
