@@ -1,5 +1,104 @@
 # Changelog
 
+## 0.3.0
+
+<!-- release-source: 67ac2211a81eec65f90a45aca03052b00fe48bf1 -->
+
+- feat: show Ko-fi's own symbol on the support button
+- feat: make the support link in Admin a button
+- feat: move the support link to Ko-fi
+- docs: say that the app is free and support is voluntary
+- feat: let administrators support the app if they want
+- docs: correct when deletion asks first
+- docs: make every household an equal user of the app
+- docs: say that julescore can be turned off
+- docs: describe optional julescore, deletion and running without Home Assistant
+- docs: describe touch, motion, navigation and doors as built
+- docs: describe how to delete calendars, participants and accounts
+- feat: delete accounts under Admin
+- feat: delete calendars and participants with points
+- fix: name the julescore choice in the log as in the settings
+- feat: suggest a name without jul for other tastings
+- feat: delete an account
+- feat: explain each category until your first points in a calendar
+- feat: score sodas without julescore where the calendar has none
+- docs: describe results without julescore
+- fix: keep every category visible in Alle bruser with large text
+- fix: keep dates and points inside the card with large text
+- feat: delete a calendar
+- docs: mention the explanations of the categories
+- docs: describe the julescore choice and kept points
+- feat: choose whether a calendar gives julescore
+- build: say where the source of the image's packages is
+- feat: remove a participant who has given points
+- fix: open the list of licenses in the browser
+- feat: follow each calendar's categories in the results
+- docs: describe the bottom bar and the new doors
+- feat: let the soda figure fill its door
+- feat: keep unsaved points when the page closes
+- build: ship the licenses of what the app includes
+- docs: add the MIT license
+- feat: let a calendar leave out julescore
+- feat: add a bottom bar on phones outside a calendar
+- docs: describe the December start and the login message
+- feat: open the copied login with a greeting
+- feat: start a calendar made in December today
+- docs: point to the guide for running without Home Assistant
+- docs: describe the first calendar, the soda list and the home screen tip
+- docs: describe the evening's result and hidden criteria
+- fix: hyphenate names on the podium only where the steps are narrow
+- fix: fit the winner's name in the title with very large text
+- feat: leave out criteria nobody has scored in the results
+- feat: end the evening on the result and the next door
+- fix: tidy the empty doors and the wait for the first door
+- fix: keep long names whole on the podium with large text
+- fix: show whole names on the doors that are not open yet
+- fix: keep the medal inside its door
+- feat: let today's door swing open the first time you see it
+- fix: show the logged-out message only on the login form
+- docs: describe the question before the last points and the top three
+- feat: put the podium beside the sodas left on a wide screen
+- feat: say that the choices in the calendar settings save at once
+- style: give the calendar filter the same edge as other fields
+- style: give the soda figures a light edge in the dark theme
+- style: draw checkboxes in the app's own look
+- feat: say colour, container and sugar in words on the door page
+- fix: open the score sheet without cutting the top bar in half
+- fix: let points and medals grow with large text
+- fix: keep the focused field clear of the buttons in a long dialog
+- feat: show the top three as figures above all sodas
+- fix: give every page inside a calendar the same width and centre
+- feat: show how many doors have a soda in an empty calendar too
+- feat: ask the test leader before the last points are saved
+- fix: keep the next button in place when the points are shown
+- feat: tell you when you have been logged out
+- fix: keep the theme button at the right edge when logged out
+- feat: name the winner in the finale title
+- fix: stand the podium on one floor
+- feat: tell first-time tasters what to do on Luker and Resultater
+- fix: let calendar files up to 64 MB be imported
+- fix: open a door without a flash of the loading page
+- feat: let the podium rise when a winner is declared
+- feat: turn over the points when everyone is done
+- feat: show the Brusklubben icon in the app store
+- docs: explain backup, forgotten password and HTTPS proxy
+- fix: keep the login on HTTPS when a proxy is set up
+- fix: limit login attempts per person behind a proxy
+- feat: let dialogs, the menu and messages open and close softly
+- feat: show which way you go when the page changes
+- style: keep login help and next step close to the form
+- fix: accept calendar files up to 64 MB
+- feat: offer the home screen where phone users see it
+- fix: return to the same place on the page when going back
+- feat: reset a forgotten password from the app options
+- feat: lead a new test leader from sodas to participants to the doors
+- fix: send others' points only once a soda is finished
+- feat: start the first calendar right after the first account
+- feat: show what Brusklubben is on login and first start
+- fix: keep sodas behind closed doors out of the soda list
+- fix: give each field the right phone keyboard
+- fix: show when buttons, rows and cards are pressed on a phone
+
 ## 0.2.29
 
 <!-- release-source: b7cf584ba9fc090faf9035a203699b6b30573309 -->
