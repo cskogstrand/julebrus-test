@@ -3,15 +3,17 @@ import type { FormEvent } from 'react'
 import { Check, Copy, Eye, ImagePlus, Plus } from 'lucide-react'
 import { photoUrl } from '../../shared/photo'
 import { sameText, tidy } from '../../shared/products'
+import { criteriaOf } from '../../shared/ranking'
 import { readPhoto } from '../photo'
-import type { Participant, Reveal } from '../../shared/types'
+import type { Participant, Reveal, TasteTest } from '../../shared/types'
 import { post } from '../api'
 import { count, dateLabel } from '../format'
 import { doorCount, links } from '../model'
 import type { TestPageProps } from '../model'
 import { Avatar, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useRequest } from '../ui'
 import { useUnsaved } from '../unsaved'
-import { guestsNamed, nextStep, randomPassword, suggestUsername } from './setup-data'
+import { listed } from './left'
+import { christmasHint, guestsNamed, nextStep, randomPassword, suggestUsername } from './setup-data'
 import { Sodas } from './setup-sodas'
 import './setup.css'
 
@@ -423,20 +425,20 @@ function AddPerson({
           </div>
         </Dialog>
       )}
-      {login && <Login calendar={p.test.name} {...login} onClose={() => setLogin(undefined)} />}
+      {login && <Login test={p.test} {...login} onClose={() => setLogin(undefined)} />}
     </form>
   )
 }
 
 // The new person's login, kept only here: the server stores the password scrambled, so it cannot be shown again.
 function Login({
-  calendar,
+  test,
   name,
   username,
   password,
   onClose,
 }: {
-  calendar: string
+  test: TasteTest
   name: string
   username: string
   password: string
@@ -444,7 +446,7 @@ function Login({
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const [state, setState] = useState<'' | 'copied' | 'manual'>('')
-  const text = `Hei! Du er med på julebrussmaking i ${calendar}.\n\nAdresse: ${location.origin}${location.pathname}\nBrukernavn: ${username.toLocaleLowerCase('nb')}\nPassord: ${password}`
+  const text = `Hei! Du er med på ${test.christmasScore === false ? 'brussmaking' : 'julebrussmaking'} i ${test.name}.\n\nAdresse: ${location.origin}${location.pathname}\nBrukernavn: ${username.toLocaleLowerCase('nb')}\nPassord: ${password}`
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
@@ -556,7 +558,7 @@ function TestSettings({ p }: { p: TestPageProps }) {
     })
   }
 
-  function toggle(setting: { reveal: Reveal } | { singleTen: boolean }, message: string) {
+  function toggle(setting: { reveal: Reveal } | { singleTen: boolean } | { christmasScore: boolean }, message: string) {
     const { name, startDate, endDate } = test
     void toggling.run(async () => {
       await post('tests/' + encodeURIComponent(test.id), { name, startDate, endDate, ...setting })
@@ -668,6 +670,24 @@ function TestSettings({ p }: { p: TestPageProps }) {
         <label className="choice">
           <input
             type="checkbox"
+            checked={test.christmasScore !== false}
+            disabled={toggling.busy || test.scores.length > 0}
+            onChange={(event) =>
+              event.currentTarget.checked
+                ? toggle({ christmasScore: true }, 'Brusene får julescore.')
+                : toggle({ christmasScore: false }, 'Brusene får ikke julescore.')
+            }
+          />
+          <span>
+            <b>Gi julescore</b>
+            <small>
+              {test.scores.length ? 'Kan ikke endres etter at noen har gitt poeng.' : christmasHint}
+            </small>
+          </span>
+        </label>
+        <label className="choice">
+          <input
+            type="checkbox"
             checked={!!test.singleTen}
             disabled={toggling.busy}
             onChange={(event) =>
@@ -679,8 +699,11 @@ function TestSettings({ p }: { p: TestPageProps }) {
           <span>
             <b>Bare én tier per kategori</b>
             <small>
-              Hver deltaker kan gi én tier for lukt, én for smak, én for konsistens og én for julescore. Tiere
-              som alt er gitt, blir stående.
+              Hver deltaker kan gi{' '}
+              {listed.format(
+                criteriaOf(test).map(([, label], i) => (i ? 'én for ' : 'én tier for ') + label.toLowerCase()),
+              )}
+              . Tiere som alt er gitt, blir stående.
             </small>
           </span>
         </label>
