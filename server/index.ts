@@ -1,7 +1,9 @@
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { BlockList, isIP } from 'node:net'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
@@ -18,6 +20,7 @@ import {
   needsSetup,
   sameSecret,
   renewSession,
+  resetPassword,
   sessionUser,
   setSession,
   signPicture,
@@ -365,6 +368,8 @@ interface ServerOptions {
   setupKey?: string
   secureCookies?: boolean
   publicOrigin?: string
+  // Addresses or networks, such as 172.30.33.0/24, whose X-Forwarded headers count.
+  trustedProxies?: string[]
   onSetupRequired?: (key: string) => void
 }
 
@@ -375,12 +380,40 @@ function requireAdmin(db: DatabaseSync, request: IncomingMessage) {
   return user
 }
 
+// Tells who a request came from. Forwarded headers count only from the household's own proxy, since anyone else
+// can write what they like in them. The last address not a proxy's is the one the proxy itself saw.
+function requestOrigins(proxies: string[]) {
+  const trusted = new BlockList()
+  for (const proxy of proxies) {
+    const [address, bits] = proxy.trim().split('/')
+    const family = isIP(address) === 6 ? 'ipv6' : 'ipv4'
+    try {
+      if (bits === undefined) trusted.addAddress(address, family)
+      else trusted.addSubnet(address, Number(bits || NaN), family)
+    } catch {
+      console.error(`«${proxy}» i trusted_proxies er ikke en IP-adresse eller et nett, og brukes ikke.`)
+    }
+  }
+  const isProxy = (ip: string) => trusted.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4')
+  return (request: IncomingMessage) => {
+    // An IPv6 socket gives IPv4 addresses as ::ffff:192.0.2.1.
+    const peer = (request.socket.remoteAddress ?? '').replace(/^::ffff:(?=\d+\.)/, '')
+    if (!isIP(peer) || !isProxy(peer)) return { ip: peer || 'local', proxy: null, https: false }
+    const hops = String(request.headers['x-forwarded-for'] ?? '').split(',').map((hop) => hop.trim())
+    return {
+      ip: hops.findLast((hop) => isIP(hop) && !isProxy(hop)) ?? peer,
+      proxy: peer,
+      https: request.headers['x-forwarded-proto'] === 'https',
+    }
+  }
+}
+
 export function createApp(options: ServerOptions) {
   const db = openStore(options.databasePath)
   linkAllEntries(db)
   let setupKey = options.setupKey || randomBytes(24).toString('base64url')
   const limit = loginLimiter()
-  const secure = options.secureCookies ?? false
+  const originOf = requestOrigins(options.trustedProxies ?? [])
   // Open screens listening for changes. They only hear that something changed and fetch their own state.
   const listeners = new Set<ServerResponse>()
   const notify = () => {
@@ -391,6 +424,8 @@ export function createApp(options: ServerOptions) {
     for (const listener of listeners) listener.write(': ping\n\n')
   }, 25_000).unref()
   const server = createServer(async (request, response) => {
+    const { ip, proxy, https } = originOf(request)
+    const secure = options.secureCookies || https
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'same-origin')
     if (request.method === 'POST')
@@ -504,7 +539,9 @@ export function createApp(options: ServerOptions) {
         'Åpne appen på den vanlige adressen og prøv igjen.',
       )
       let byteLimit
-      if (path === '/api/admin/import') byteLimit = 32 * 1024 * 1024
+      // shortcut: the whole file is held in memory, about four times its size at the peak. 64 MiB takes 360 to
+      // 420 MiB, twice that kills a process limited to 512. Read it as a stream when files get larger.
+      if (path === '/api/admin/import') byteLimit = 64 * 1024 * 1024
       if (path === '/api/admin/options') byteLimit = 64 * 1024
       // Bodies that can carry a photo: a soda, the test's header picture, an account picture, a
       // product photo.
@@ -519,7 +556,7 @@ export function createApp(options: ServerOptions) {
       const body = await requestBody(request, byteLimit)
       const user = adminOperation ? requireAdmin(db, request) : sessionUser(db, request)
       if (path === '/api/login' || path === '/api/setup') {
-        const succeeded = limit(request.socket.remoteAddress ?? 'local')
+        const succeeded = limit(ip, proxy)
         let account
         if (path === '/api/setup') {
           requireValue(needsSetup(db), 409, 'Appen er allerede satt opp. Logg inn.')
@@ -544,8 +581,9 @@ export function createApp(options: ServerOptions) {
         )
         transaction(db, () => {
           requireAdmin(db, request)
+          // The last password reset stays noted, or a setting left in place would act again.
           db.exec(
-            'DELETE FROM sessions; DELETE FROM tokens; DELETE FROM tests; DELETE FROM users; DELETE FROM settings; DELETE FROM products;',
+            "DELETE FROM sessions; DELETE FROM tokens; DELETE FROM tests; DELETE FROM users; DELETE FROM settings WHERE key<>'passwordReset'; DELETE FROM products;",
           )
         })
         setSession(db, request, response, null, secure)
@@ -569,7 +607,7 @@ export function createApp(options: ServerOptions) {
       } else if (path === '/api/account') {
         // The current password is a guess like a login, and counts against the same limit.
         const succeeded =
-          body.password === undefined ? null : limit(request.socket.remoteAddress ?? 'local')
+          body.password === undefined ? null : limit(ip, proxy)
         const result = await updateAccount(db, request, user.id, body, false, () =>
           requireValue(sessionUser(db, request)?.id === user.id, 401, 'Logg inn for å fortsette.'),
         )
@@ -635,7 +673,7 @@ export function createApp(options: ServerOptions) {
     for (const listener of listeners) listener.end()
     db.close()
   })
-  return { server, setupRequired: needsSetup(db), setupKey }
+  return { server, setupRequired: needsSetup(db), setupKey, resetPassword: (name: string) => resetPassword(db, name) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -648,6 +686,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         : `Oppsettsnøkkel for første administrator: ${key}`,
     )
   }
+  // The app's options in Home Assistant. Elsewhere the same choices are environment variables.
+  const optionsFile = '/data/options.json'
+  const choices: { reset_password_for?: string; trusted_proxies?: string[] } = existsSync(optionsFile)
+    ? JSON.parse(readFileSync(optionsFile, 'utf8'))
+    : {}
   const app = createApp({
     databasePath: process.env.JULEBRUS_DB || resolve('data/julebrus.sqlite'),
     setupKey: process.env.JULEBRUS_SETUP_KEY,
@@ -655,7 +698,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     secureCookies:
       process.env.COOKIE_SECURE === 'true' || process.env.PUBLIC_ORIGIN?.startsWith('https://'),
     publicOrigin: process.env.PUBLIC_ORIGIN,
+    trustedProxies: process.env.TRUSTED_PROXIES ? process.env.TRUSTED_PROXIES.split(',') : choices.trusted_proxies,
   })
+  const reset = await app.resetPassword(process.env.JULEBRUS_RESET_PASSWORD_FOR || choices.reset_password_for || '')
+  if (reset) console.log(reset)
   app.server.listen(port, host, () => {
     console.log(`Brusklubben lytter på http://${host}:${port}`)
     if (app.setupRequired) printSetupKey(app.setupKey)

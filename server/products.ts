@@ -62,8 +62,9 @@ export function linkAllEntries(db: DatabaseSync) {
   })
 }
 
-// Everything for admins and test leaders. Others see only the products behind the sodas they can see,
-// so the catalog never tells what a hidden calendar holds.
+// Everything for admins. Test leaders miss the products that are only behind doors not open yet, unless they
+// can see those sodas: anyone may start a calendar of their own. Others see only the products behind the
+// sodas they can see. So the catalog never tells what a hidden calendar holds.
 export function productsFor(db: DatabaseSync, user: User | undefined, tests: TasteTest[]) {
   if (!user) return []
   const photos = productPhotos(db, tests)
@@ -75,12 +76,19 @@ export function productsFor(db: DatabaseSync, user: User | undefined, tests: Tas
     .sort(
     (a, b) => a.brand.localeCompare(b.brand, 'nb') || a.name.localeCompare(b.name, 'nb'),
   )
-  const leads =
-    user.role === 'admin' ||
-    db.prepare("SELECT 1 FROM tests WHERE json_extract(document,'$.ownerId') = ?").get(user.id)
-  if (leads) return all
+  if (user.role === 'admin') return all
   const used = new Set(tests.flatMap((test) => test.entries.map((entry) => entry.productId)))
-  return all.filter((product) => used.has(product.id))
+  if (!tests.some((test) => canManage(user, test))) return all.filter((product) => used.has(product.id))
+  const unopened = new Set(
+    db
+      .prepare(
+        `SELECT json_extract(e.value,'$.productId') AS productId FROM tests, json_each(tests.document,'$.entries') AS e
+        GROUP BY productId HAVING min(json_extract(e.value,'$.date')) > ?`,
+      )
+      .all(osloToday())
+      .map((row) => row.productId),
+  )
+  return all.filter((product) => used.has(product.id) || !unopened.has(product.id))
 }
 
 // Sodas that showed a deleted photo fall back on the product photo.

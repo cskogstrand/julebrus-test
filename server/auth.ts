@@ -197,6 +197,30 @@ export async function updateAccount(
   })
 }
 
+// Gives an account a new password from outside the app, for an administrator who has forgotten theirs. The same
+// `input` as last time does nothing, so a setting left in place acts once. An empty one clears the way for a new.
+export async function resetPassword(db: DatabaseSync, input: string) {
+  const username = input.trim().toLocaleLowerCase('nb')
+  const last = db.prepare("SELECT value FROM settings WHERE key='passwordReset'").get()
+  if (username === (last ? JSON.parse(String(last.value)) : '')) return
+  const password = randomBytes(12).toString('base64url')
+  const hash = await passwordHash(password)
+  return transaction(db, () => {
+    db.prepare(
+      "INSERT INTO settings (key, value) VALUES ('passwordReset', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ).run(JSON.stringify(username))
+    if (!username) return
+    const account = db.prepare('SELECT id FROM users WHERE username=?').get(username)
+    if (!account) {
+      const admins = db.prepare("SELECT username FROM users WHERE role='admin' ORDER BY username").all()
+      return `Fant ingen konto med brukernavnet «${username}». Administratorer: ${admins.map((row) => row.username).join(', ') || 'ingen'}. Rett brukernavnet og start på nytt.`
+    }
+    db.prepare('UPDATE users SET passwordHash=? WHERE id=?').run(hash, account.id)
+    db.prepare('DELETE FROM sessions WHERE userId=?').run(account.id)
+    return `Nytt passord for «${username}»: ${password} – logg inn og bytt det under Konto.`
+  })
+}
+
 function sessionSecret(request: IncomingMessage) {
   return (
     /(?:^|;\s*)julebrus_session=([a-f0-9]{64})(?:;|$)/.exec(request.headers.cookie ?? '')?.[1] ?? ''
@@ -302,25 +326,31 @@ function setCookie(response: ServerResponse, secret: string, secure: boolean) {
   )
 }
 
-// Bound scrypt work before hashing, including concurrent attempts with the same source address.
+// Bound scrypt work before hashing, including concurrent attempts with the same source address. Behind a `proxy`
+// all its visitors together have a limit too, since some proxies pass on an address the visitor made up.
 export function loginLimiter() {
   const attempts = new Map<string, { count: number; until: number }>()
   let lastSweep = 0
-  return (ip: string) => {
+  return (ip: string, proxy: string | null) => {
     const now = Date.now()
     if (now - lastSweep > 60_000) {
       for (const [address, attempt] of attempts) if (attempt.until <= now) attempts.delete(address)
       lastSweep = now
     }
-    let attempt = attempts.get(ip)
-    if (!attempt || attempt.until <= now) {
-      attempt = { count: 0, until: now + 15 * 60_000 }
-      attempts.set(ip, attempt)
-    }
-    requireValue(attempt.count < 12, 429, 'For mange innloggingsforsøk. Prøv igjen om 15 minutter.')
-    attempt.count++
+    const limits: [string, number][] = [[ip, 12]]
+    if (proxy) limits.push(['proxy ' + proxy, 60])
+    const counted = limits.map(([key, max]) => {
+      let attempt = attempts.get(key)
+      if (!attempt || attempt.until <= now) {
+        attempt = { count: 0, until: now + 15 * 60_000 }
+        attempts.set(key, attempt)
+      }
+      requireValue(attempt.count < max, 429, 'For mange innloggingsforsøk. Prøv igjen om 15 minutter.')
+      return attempt
+    })
+    for (const attempt of counted) attempt.count++
     return () => {
-      attempt.count = Math.max(0, attempt.count - 1)
+      for (const attempt of counted) attempt.count = Math.max(0, attempt.count - 1)
     }
   }
 }

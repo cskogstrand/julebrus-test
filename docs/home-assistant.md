@@ -31,7 +31,7 @@ curl --fail-with-body -H "Authorization: Bearer ${JULEBRUS_TOKEN}" http://127.0.
 
 ## Home Assistant
 
-Ett REST-kall gir to sensorer. Den ene viser hvem som leder, med alle på delt førsteplass som attributt. Den andre viser antall bruser i dag, med hele kalenderen og bonusbrusene som attributt. Er lukene hemmelige, trengs en nøkkel med full tilgang for å se navnene på kommende bruser. Bruk en adresse Home Assistant kan nå, og bytt ut test-ID-en og nøkkelen i `secrets.yaml`. Teksten under **Sensorer** i **Admin → Home Assistant** har adressen til kalenderen din fylt ut. Eksemplet bygger på [Home Assistants REST-integrasjon](https://www.home-assistant.io/integrations/rest/).
+Ett REST-kall gir to sensorer. Den ene viser hvem som leder, med alle på delt førsteplass som attributt. Den andre viser antall bruser i dag, med hele kalenderen og bonusbrusene som attributt. Er lukene hemmelige, trengs en nøkkel med full tilgang for å se navnene på kommende bruser. Bruk en adresse Home Assistant kan nå, og bytt ut test-ID-en og nøkkelen i `secrets.yaml`. Eksemplene bruker `https://brus.eksempel.no`. Har du ikke satt opp [HTTPS](drift.md#https-med-egen-proxy), skriver du `http://<HA-vert>:3000` i stedet. Teksten under **Sensorer** i **Admin → Home Assistant** har adressen til kalenderen din fylt ut. Eksemplet bygger på [Home Assistants REST-integrasjon](https://www.home-assistant.io/integrations/rest/).
 
 ```yaml
 # secrets.yaml

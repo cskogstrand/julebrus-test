@@ -460,7 +460,8 @@ export function storedTest(document: unknown, products: Map<string, Product>): T
   return test
 }
 
-// What the user may see: future sodas stay secret to participants while the test is hidden.
+// What the user may see: future sodas stay secret to participants while the test is hidden, others' points
+// and notes until the whole table is done with the soda, and the log always.
 // `manager` false gives a test leader or administrator the participants' view.
 export function forViewer(
   test: TasteTest,
@@ -468,9 +469,17 @@ export function forViewer(
   today = osloToday(),
   manager = canManage(user, test),
 ): TasteTest {
-  if (manager || test.reveal !== 'hidden') return test
-  const secret = test.entries.filter((e) => e.date > today)
-  const ids = new Set(secret.map((e) => e.id))
+  if (manager) return test
+  const me = test.participants.find((p) => p.userId === user.id)?.id
+  const open = new Set(test.entries.filter((e) => unsealed(test, e.id)).map((e) => e.id))
+  // Who has scored stays, since the app shows who the table is waiting for.
+  const scores = test.scores.map((score) => {
+    const { entryId, participantId } = score
+    if (participantId === me || open.has(entryId)) return score
+    return { entryId, participantId, taste: 0, texture: 0, christmas: 0, positive: '', negative: '' }
+  })
+  if (test.reveal !== 'hidden') return { ...test, scores, activity: [] }
+  const ids = new Set(test.entries.filter((e) => e.date > today).map((e) => e.id))
   return {
     ...test,
     entries: test.entries.map((entry) => {
@@ -478,10 +487,9 @@ export function forViewer(
       const { id, date, bonus } = entry
       return { id, date, bonus, name: '', color: '', sugar: '', container: '', hidden: true }
     }),
-    scores: test.scores.filter((s) => !ids.has(s.entryId)),
+    scores: scores.filter((s) => !ids.has(s.entryId)),
     skips: test.skips?.filter((s) => !ids.has(s.entryId)),
-    // The log names sodas, also by names they no longer have, so it waits until every door is open.
-    activity: secret.length ? [] : test.activity,
+    activity: [],
   }
 }
 

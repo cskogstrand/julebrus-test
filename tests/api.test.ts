@@ -1,13 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
-import { signPicture } from '../server/auth.ts'
+import { loginLimiter, signPicture } from '../server/auth.ts'
 import { createApp } from '../server/index.ts'
 import { openStore } from '../server/store.ts'
 import type { AppState, TasteTest } from '../shared/types.ts'
@@ -485,7 +485,8 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     const memberTest = (await member.state()).tests[0]
     assert.equal(memberTest.scores.length, 3)
     assert.equal(memberTest.scores.find((s) => s.participantId === pid)?.texture, 7.5)
-    assert.ok(memberTest.activity.some((a) => a.text.includes('på vegne av Gjest')))
+    const ownerTest = (await owner.state()).tests[0]
+    assert.ok(ownerTest.activity.some((a) => a.text.includes('på vegne av Gjest')))
     // Points stay sealed until the whole table has scored: the rest sit out, so both sodas rank.
     const leaderSeat = (await owner.state()).tests.find((t) => t.id === id)!.participants[0].id
     for (const [e, who] of [[entryId, leaderSeat], [bonusId, leaderSeat], [bonusId, pid]])
@@ -538,7 +539,7 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     const reopened = client(base)
     await reopened.ok('/login', adminAccount)
     const persisted = (await reopened.state()).tests.find((t) => t.id === id)
-    assert.deepEqual(persisted?.scores, memberTest.scores)
+    assert.deepEqual(persisted?.scores, ownerTest.scores)
     assert.equal(persisted?.entries.find((e) => e.id === bonusId)?.bonus, true)
   } finally {
     if (server.listening) await stop(server)
@@ -706,6 +707,43 @@ test('administrator eksporterer JSON, tømmer databasen og importerer filen ette
   }
 })
 
+test('appen leser sin egen eksport også når bildene fyller mer enn 32 MB', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const admin = client(base)
+    await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    const soda = { brand: 'Merke', color: '', sugar: '', container: '' }
+    const products = Array.from({ length: 70 }, (_, i) => ({ id: 'p' + i, name: 'Brus ' + i, ...soda }))
+    const file = {
+      format: 'brusklubben',
+      version: 3,
+      exportedAt: new Date().toISOString(),
+      users: [{ id: 'gammel', username: 'noen' }],
+      products,
+      productPhotos: products.map(({ id }) => {
+        const jpeg = Buffer.concat([Buffer.from('ffd8ff', 'hex'), randomBytes(maxPhotoBytes - 5), Buffer.from('ffd9', 'hex')])
+        const hash = createHash('sha256').update(jpeg).digest('hex')
+        return { productId: id, id: hash, date: '2026-12-01', jpeg: jpegPrefix + jpeg.toString('base64') }
+      }),
+      tests: [{
+        source: null,
+        test: {
+          ...testData, id: 'stor', ownerId: 'gammel', participants: [], scores: [], activity: [],
+          entries: products.map(({ id, name }) => ({
+            id: 'e' + id, productId: id, name, date: '2026-12-01', bonus: true, color: '', sugar: '', container: '',
+          })),
+        },
+      }],
+    }
+    assert.deepEqual(await admin.ok('/admin/import', file), { importedTests: 1, skippedTests: 0 })
+    const backup = await admin.ok('/admin/export')
+    assert.ok(JSON.stringify(backup).length > 32 * 1024 * 1024)
+    assert.deepEqual(await admin.ok('/admin/import', backup), { importedTests: 0, skippedTests: 1 })
+  } finally {
+    await stop(server)
+  }
+})
+
 test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med kikk eller åpen kalender', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-luker-'))
   const database = join(dir, 'luker.sqlite')
@@ -756,10 +794,10 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
     const seen = (await member.state()).tests[0]
     assert.deepEqual(seen.entries, [...full.entries.slice(0, 2), ...redacted])
     assert.deepEqual(
-      seen.scores,
-      full.scores.filter((s) => s.entryId !== future),
+      seen.scores.map((s) => [s.entryId, s.participantId, s.taste]),
+      [[past, guestId, 0], [current, pid, 7]],
     )
-    // The log waits until every door is open: a renamed soda is still in it under its old name.
+    // The log is for the test leader: a renamed soda is still in it under its old name.
     assert.deepEqual(seen.activity, [])
     for (const secret of ['Hemmelig', full.entries[2].photoId!]) {
       assert.ok(JSON.stringify(full).includes(secret))
@@ -845,7 +883,7 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
       await member.ok(path + '/scores', { ...own, entryId: bonus })
       const all = (await owner.state()).tests[0]
       assert.equal(all.reveal, reveal)
-      assert.deepEqual((await member.state()).tests[0], all)
+      assert.deepEqual((await member.state()).tests[0], { ...all, activity: [] })
       assert.deepEqual((await member.ok(api + '/calendar', undefined, token)).calendar, whole)
       // A participant-level key keeps peek closed, since a dashboard cannot choose to peek.
       assert.deepEqual(
@@ -1080,6 +1118,41 @@ test('egne poeng kan endres til hele bordet er ferdig, og deretter bare notatet'
     await owner.ok(path + '/scores', { ...mine, taste: 9 })
     await admin.ok(path + '/scores', { ...mine, taste: 10 })
     assert.equal((await saved()).taste, 10)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('andres poeng og notater sendes ikke til deltakerne før alle er ferdige med brusen', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Forseglet', startDate: day(-1), endDate: day(1) })
+    const path = '/tests/' + id
+    const leader = (await owner.state()).tests[0].participants[0].id
+    const { id: guest } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: entryId } = await owner.ok(path + '/entries', { name: 'Brus', date: day(0) })
+    const score = { entryId, taste: 9, texture: 8, christmas: 7, smell: 6, positive: 'Kanel', negative: 'Bobler' }
+    await owner.ok(path + '/scores', { ...score, participantId: guest })
+    await member.ok(path + '/scores', { ...score, participantId: pid, taste: 3 })
+    const blank = { entryId, taste: 0, texture: 0, christmas: 0, positive: '', negative: '' }
+    const guestScore = { ...score, participantId: guest }
+    const ownScore = { ...score, participantId: pid, taste: 3 }
+    const { token } = await owner.ok('/tokens', { name: 'HA', access: 'participant' })
+    for (const reveal of ['hidden', 'peek', 'open']) {
+      await owner.ok(path, { name: 'Forseglet', startDate: day(-1), endDate: day(1), reveal })
+      const seen = (await member.state()).tests[0]
+      assert.deepEqual(seen.scores, [{ ...blank, participantId: guest }, ownScore])
+      assert.deepEqual(seen.activity, [])
+      assert.deepEqual((await owner.state()).tests[0].scores, [guestScore, ownScore])
+      const board = await owner.ok('/v1' + path, undefined, token)
+      assert.deepEqual([board.scoreCount, board.leaderboard], [2, []])
+    }
+    await owner.ok(path + '/scores', { ...score, participantId: leader })
+    assert.deepEqual((await member.state()).tests[0].scores.slice(0, 2), [guestScore, ownScore])
+    const board = await owner.ok('/v1' + path, undefined, token)
+    assert.deepEqual([board.scoreCount, board.leaderboard[0].average], [3, 7])
   } finally {
     await stop(server)
   }
@@ -1872,6 +1945,124 @@ test('gjetting på nåværende passord teller mot innloggingsgrensen', async () 
   } finally {
     await stop(server)
   }
+})
+
+test('et glemt passord kan nullstilles utenfra, én gang per innstilling', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-passord-'))
+  const databasePath = join(dir, 'p.sqlite')
+  // What a start with the setting `name` prints, and the app after it.
+  const boot = async (name: string) => {
+    const app = createApp({ databasePath, setupKey: 'local-test-key' })
+    const printed = await app.resetPassword(name)
+    await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
+    return { printed, server: app.server, base: 'http://127.0.0.1:' + (app.server.address() as AddressInfo).port }
+  }
+  const login = async (base: string, password: string) =>
+    (await client(base).send('/login', { ...adminAccount, password })).status
+  try {
+    let app = await boot('')
+    assert.equal(app.printed, undefined)
+    const { owner } = await family(app.base)
+    const { id: ownerId } = (await owner.state()).user!
+    const db = openStore(databasePath)
+    const sessions = () => db.prepare('SELECT userId FROM sessions').all().map((row) => row.userId)
+    assert.equal(sessions().length, 3)
+    await stop(app.server)
+
+    app = await boot('Leder ')
+    const password = /^Nytt passord for «leder»: (\S+) /.exec(app.printed ?? '')![1]
+    assert.equal(sessions().length, 2)
+    assert.ok(sessions().includes(ownerId))
+    assert.equal(await login(app.base, adminAccount.password), 401)
+    assert.equal(await login(app.base, password), 200)
+    await stop(app.server)
+
+    // The setting is still there at the next start, also after everything was deleted and set up again.
+    app = await boot('leder')
+    assert.equal(app.printed, undefined)
+    const admin = client(app.base)
+    await admin.ok('/login', { ...adminAccount, password })
+    await admin.ok('/admin/clear', { confirmation: 'SLETT ALT' })
+    await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    await stop(app.server)
+    app = await boot('leder')
+    assert.equal(app.printed, undefined)
+    assert.equal(await login(app.base, adminAccount.password), 200)
+    await stop(app.server)
+
+    // A name nobody has changes nothing and tells who the administrators are.
+    app = await boot('ledre')
+    assert.match(app.printed ?? '', /^Fant ingen konto .*«ledre»\. Administratorer: leder\./)
+    assert.equal(await login(app.base, adminAccount.password), 200)
+    await stop(app.server)
+
+    // Emptied and filled in again, it acts again.
+    app = await boot('')
+    assert.equal(app.printed, undefined)
+    await stop(app.server)
+    app = await boot('leder')
+    assert.match(app.printed ?? '', /^Nytt passord/)
+    await stop(app.server)
+    db.close()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('videresendte adresser teller bare fra en proxy husstanden har oppgitt', async () => {
+  // Every test request comes from 127.0.0.1, so that is the proxy.
+  const run = async (trustedProxies?: string[]) => {
+    const { server } = createApp({ databasePath: ':memory:', setupKey: 'local-test-key', trustedProxies })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+    await client(base).ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    const login = (forwarded: string, password: string = adminAccount.password) =>
+      fetch(base + '/api/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': forwarded, 'x-forwarded-proto': 'https' },
+        body: JSON.stringify({ ...adminAccount, password }),
+      })
+    return { server, login }
+  }
+  // Without the setting, or with one that is not an address or names someone else, a made-up address gives no
+  // new attempts and the cookie works over HTTP.
+  for (const proxies of [undefined, ['tull', '', '127.0.0.0/', '127.0.0.0/99', '10.0.0.0/8']]) {
+    const { server, login } = await run(proxies)
+    try {
+      assert.doesNotMatch((await login('192.0.2.1')).headers.get('set-cookie')!, /Secure/)
+      const guesses = await Promise.all(Array.from({ length: 12 }, (_, i) => login('192.0.2.' + i, 'feil')))
+      assert.ok(guesses.every(({ status }) => status === 401))
+      assert.equal((await login('192.0.2.99')).status, 429)
+    } finally {
+      await stop(server)
+    }
+  }
+  for (const proxies of [['127.0.0.1'], ['172.30.33.0/24', '127.0.0.0/8']]) {
+    const { server, login } = await run(proxies)
+    try {
+      // The proxy adds the address it saw last. What the sender wrote before it does not count.
+      const guesses = await Promise.all(
+        Array.from({ length: 12 }, (_, i) => login(`198.51.100.${i}, 192.0.2.1`, 'feil')),
+      )
+      assert.ok(guesses.every(({ status }) => status === 401))
+      assert.equal((await login('198.51.100.99, 192.0.2.1')).status, 429)
+      const other = await login('192.0.2.2')
+      assert.equal(other.status, 200)
+      assert.match(other.headers.get('set-cookie')!, /; Secure$/)
+    } finally {
+      await stop(server)
+    }
+  }
+})
+
+test('oppdiktede adresser gjennom en proxy gir ikke flere forsøk enn proxyens egen grense', () => {
+  const limit = loginLimiter()
+  for (let i = 0; i < 60; i++) limit('203.0.113.' + i, '172.30.33.5')
+  assert.throws(() => limit('203.0.113.99', '172.30.33.5'), /For mange innloggingsforsøk/)
+  // A login that succeeds gives its attempt back, and those not coming through the proxy are not affected.
+  const other = loginLimiter()
+  for (let i = 0; i < 70; i++) other('203.0.113.' + i, '172.30.33.5')()
+  limit('192.0.2.1', null)
 })
 
 test('administrator endrer brukere, og minst én administrator består', async () => {

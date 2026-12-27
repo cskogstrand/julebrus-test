@@ -1,0 +1,11 @@
+configuration:
+  reset_password_for:
+    name: New password for
+    description: >-
+      Forgot the password? Enter the username, save and restart the app. The new password is in the Log tab.
+      Empty the field afterwards.
+  trusted_proxies:
+    name: Your own HTTPS proxy
+    description: >-
+      Only if you open the app through a proxy. Enter the address of the proxy, or the network it is on.
+      172.30.33.0/24 covers the other apps in Home Assistant.

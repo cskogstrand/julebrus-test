@@ -14,6 +14,11 @@ ports:
 ports_description:
   3000/tcp: Brusklubbens webgrensesnitt og lese-API (HTTP)
 webui: http://[HOST]:[PORT:3000]/
-options: {}
-schema: {}
+options:
+  reset_password_for: ""
+  trusted_proxies: []
+schema:
+  reset_password_for: str?
+  trusted_proxies:
+    - str
 image: "ghcr.io/cskogstrand/julebrus-test"

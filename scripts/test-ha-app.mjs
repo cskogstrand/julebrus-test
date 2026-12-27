@@ -50,7 +50,20 @@ try {
   const restored = await start()
   assert.equal(restored.state.setupRequired, false)
   assert.equal((await post(restored.base + '/api/login', admin)).status, 200)
-  console.log('Container served the app and retained its administrator across replacement.')
+
+  // The app's option in Home Assistant, still set at the start after.
+  docker('exec', container, 'sh', '-c', `echo '{"reset_password_for":"tester"}' > /data/options.json`)
+  stop()
+  const reset = await start()
+  const password = docker('logs', container).match(/Nytt passord for «tester»: (\S+)/)?.[1]
+  assert.ok(password, 'The reset option must print a new password in the app log')
+  assert.equal((await post(reset.base + '/api/login', admin)).status, 401)
+  assert.equal((await post(reset.base + '/api/login', { ...admin, password })).status, 200)
+  stop()
+  const again = await start()
+  assert.doesNotMatch(docker('logs', container), /Nytt passord/)
+  assert.equal((await post(again.base + '/api/login', { ...admin, password })).status, 200)
+  console.log('Container served the app and retained its administrator across replacement, and reset a password once.')
 } finally {
   try {
     if (container) docker('rm', '--force', container)
