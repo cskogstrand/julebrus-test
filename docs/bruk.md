@@ -120,7 +120,7 @@ Under **Konto** endrer du navn, brukernavn, profilbilde, passord og utseende (ly
 
 ## Admin
 
-Nederst på alle fanene står en lenke til Ko-fi, der du kan støtte utviklingen ved å spandere en julebrus. Det er frivillig og låser ikke opp noe. Lenken åpnes i en ny fane, og bare administratorer ser den.
+Nederst på alle fanene står knappen **Spander en julebrus**, som går til Ko-fi. Der kan du støtte utviklingen. Det er frivillig og låser ikke opp noe. Siden åpnes i en ny fane, og bare administratorer ser knappen.
 
 ### Kontoer
 

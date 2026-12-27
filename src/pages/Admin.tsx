@@ -33,8 +33,8 @@ import type { OptionDraft } from './register'
 import './account.css'
 
 const clearPhrase = 'SLETT ALT'
-// The only place in the app that knows where support goes. Change .github/FUNDING.yml, README.md
-// and docs/bruk.md with it.
+// The only place in the app that knows where support goes. Change .github/FUNDING.yml, README.md,
+// docs/bruk.md and the symbol on the button with it.
 const support = { name: 'Ko-fi', href: 'https://ko-fi.com/cskogstrand' }
 const maxFileSize = 64 * 1024 * 1024
 const blankUser = { firstName: '', lastName: '', username: '', password: '', role: 'user' }
@@ -1268,15 +1268,15 @@ export default function Admin(p: PageProps) {
         </section>
       )}
 
-      <p className="support-line muted small">
-        Brusklubben er gratis. Vil du støtte utviklingen, kan du spandere en julebrus på{' '}
-        <a className="link" href={support.href} target="_blank" rel="noreferrer">
-          {support.name}
+      <div className="support-line row">
+        <p className="muted small">Brusklubben er gratis. Vil du støtte utviklingen?</p>
+        <a className="button" href={support.href} target="_blank" rel="noreferrer">
+          <img src="/kofi_symbol.svg" width={30} height={24} alt="" />
+          Spander en julebrus
           <ExternalLink size={16} aria-hidden="true" />
-          <span className="sr-only">(åpnes i ny fane)</span>
+          <span className="sr-only">({support.name}, åpnes i ny fane)</span>
         </a>
-        .
-      </p>
+      </div>
 
       {editing && (
         <EditUser key={editing.id} p={p} user={editing} onClose={() => setEditingId('')} />

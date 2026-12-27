@@ -34,7 +34,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 ## Operating Context
 
 - Kjøres som Home Assistant-app, eller uten Home Assistant med Docker eller Node.js. Docker-bildet finnes for AMD64 og ARM64. Deltakerne på samme nett åpner adressen til maskinen, vanligvis på port 3000, og kan legge appen på hjemskjermen.
-- Koden har MIT-lisens. Appen er gratis og uten reklame, og ingenting er låst. Støtte er frivillig: én stille lenke nederst i Admin, bare for administratorer. Appen spør aldri om støtte rundt bordet og minner ikke om den.
+- Koden har MIT-lisens. Appen er gratis og uten reklame, og ingenting er låst. Støtte er frivillig: én knapp til Ko-fi nederst i Admin, bare for administratorer. Appen spør aldri om støtte rundt bordet og minner ikke om den.
 - Bruken skjer rundt et bord om kvelden, med mobiler i hånda og én telefon som av og til sendes rundt. Stor skjerm brukes til å sammenligne resultater.
 - En kalender har en periode, én brus per luke, bonusbruser og egne deltakere. I koden og API-et heter den `test`.
 - Poeng gis for lukt, smak, konsistens og julescore fra 0 til 10, med halve poeng. Julescore kan slås av for smakinger som ikke handler om jul, til noen har gitt poeng i kalenderen. Snittet regnes av kategoriene kalenderen har. Lukt kom til i 2026; eldre poeng uten lukt er snittet av de andre.

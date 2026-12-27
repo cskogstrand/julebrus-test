@@ -52,8 +52,10 @@ Mobilen viser hva du skal smake nå, og hvilke bruser som er igjen. Når alle er
 
 ## Støtt prosjektet
 
-Brusklubben er gratis og uten reklame. Vil du støtte utviklingen, kan du spandere en julebrus på [Ko-fi](https://ko-fi.com/cskogstrand). Det er frivillig og låser ikke opp noe: alle har den samme appen.
+Brusklubben er gratis og uten reklame. Du kan støtte utviklingen hvis du vil. Det er frivillig og låser ikke opp noe: alle har den samme appen.
+
+<a href="https://ko-fi.com/cskogstrand"><img src="https://raw.githubusercontent.com/cskogstrand/julebrus-test/main/docs/images/support_me_on_kofi_red.png" alt="Spander en julebrus på Ko-fi" height="40"></a>
 
 ## Lisens
 
-Brusklubben har [MIT-lisens](https://github.com/cskogstrand/julebrus-test/blob/main/LICENSE). Lisensene til skriften, ikonene og bibliotekene som følger med, ligger i `/licenses.txt` i appen.
+Brusklubben har [MIT-lisens](https://github.com/cskogstrand/julebrus-test/blob/main/LICENSE). Lisensene til skriften, ikonene og bibliotekene som følger med, ligger i `/licenses.txt` i appen. Ko-fi-knappen og Ko-fi-symbolet tilhører Ko-fi og er ikke dekket av MIT-lisensen.
