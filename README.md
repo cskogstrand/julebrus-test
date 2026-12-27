@@ -49,3 +49,7 @@ Mobilen viser hva du skal smake nå, og hvilke bruser som er igjen. Når alle er
 | [Drift](https://github.com/cskogstrand/julebrus-test/blob/main/docs/drift.md) | Kjør uten Home Assistant, glemt passord, sikkerhetskopi og HTTPS med egen proxy |
 | [Utvikling](https://github.com/cskogstrand/julebrus-test/blob/main/docs/utvikling.md) | Kjør fra kildekoden, tester og publisering |
 | [Appdokumentasjon](https://github.com/cskogstrand/julebrus-test/blob/main/DOCS.md) | Innstillinger, sikkerhetskopi og oppdatering i Home Assistant |
+
+## Lisens
+
+Brusklubben har [MIT-lisens](https://github.com/cskogstrand/julebrus-test/blob/main/LICENSE). Lisensene til skriften, ikonene og bibliotekene som følger med, ligger i `/licenses.txt` i appen.

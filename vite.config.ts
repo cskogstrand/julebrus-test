@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  // The licenses of everything bundled, fonts included, collected anew in every build.
+  build: { license: { fileName: 'licenses.txt' } },
   server: {
     host: '127.0.0.1',
     fs: { allow: ['index.html', 'VERSION', 'src', 'shared', 'public', 'node_modules'] },
