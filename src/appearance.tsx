@@ -69,9 +69,10 @@ addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault()
   installPrompt = event as typeof installPrompt
 })
-const installed =
+export let installed =
   matchMedia('(display-mode: standalone)').matches ||
   (navigator as { standalone?: boolean }).standalone === true
+addEventListener('appinstalled', () => (installed = true))
 
 // Nothing where the app already runs from the homescreen.
 export function InstallButton({ className = 'button secondary' }: { className?: string }) {
@@ -92,6 +93,44 @@ export function InstallButton({ className = 'button secondary' }: { className?: 
       </button>
       {manual && <InstallDialog onClose={() => setManual(false)} />}
     </>
+  )
+}
+
+// The tip about the homescreen, for phones and tablets. "Ikke nå" is remembered per account on this device.
+export function InstallHint({ userId }: { userId: string }) {
+  const key = 'brusklubben.hjemskjerm.' + userId
+  const [closed, setClosed] = useState(() => {
+    try {
+      return !!localStorage.getItem(key)
+    } catch {
+      return false
+    }
+  })
+  if (installed || closed || !matchMedia('(pointer: coarse)').matches) return null
+  return (
+    <section className="card stack" aria-labelledby="install-hint">
+      <div>
+        <h2 id="install-hint">Ha appen på hjemskjermen</h2>
+        <p className="muted">Da åpner du dagens luke med ett trykk.</p>
+      </div>
+      <div className="row">
+        <InstallButton className="button secondary compact" />
+        <Button
+          variant="quiet"
+          compact
+          onClick={() => {
+            setClosed(true)
+            try {
+              localStorage.setItem(key, '1')
+            } catch {
+              /* Without storage the tip is back the next time the page opens. */
+            }
+          }}
+        >
+          Ikke nå
+        </Button>
+      </div>
+    </section>
   )
 }
 

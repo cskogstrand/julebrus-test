@@ -4,6 +4,7 @@ import { ArrowLeft, Check, DoorClosed, DoorOpen, Hourglass, Plus } from 'lucide-
 import type { TasteTest } from '../../shared/types'
 import { photoUrl } from '../../shared/photo'
 import { post } from '../api'
+import { InstallHint } from '../appearance'
 import { count, dateLabel, periodLabel } from '../format'
 import {
   addDays,
@@ -279,17 +280,20 @@ export default function Home(p: PageProps) {
           )}
         </div>
       ) : (
-        <EmptyState
-          title="Du er ikke med i noen kalender ennå"
-          action={
-            <a className="button secondary" href={links.create}>
-              <Plus size={18} aria-hidden="true" />
-              Ny kalender
-            </a>
-          }
-        >
-          <p>Når testlederen legger deg til, dukker kalenderen opp her. Du kan også lage din egen.</p>
-        </EmptyState>
+        <>
+          <EmptyState
+            title="Du er ikke med i noen kalender ennå"
+            action={
+              <a className="button secondary" href={links.create}>
+                <Plus size={18} aria-hidden="true" />
+                Ny kalender
+              </a>
+            }
+          >
+            <p>Når testlederen legger deg til, dukker kalenderen opp her. Du kan også lage din egen.</p>
+          </EmptyState>
+          {p.state.user && <InstallHint userId={p.state.user.id} />}
+        </>
       )}
     </div>
   )
