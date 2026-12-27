@@ -28,15 +28,16 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 
 - **Julekalender-formen.** Én luke om dagen. Kommende bruser er hemmelige for deltakerne, og testlederen bestemmer om de kan tjuvtitte.
 - **Bruser over flere år.** En konto samler egne poeng på tvers av kalendere, og Alle bruser sammenligner merker og bruser år for år.
-- **Lokal i Home Assistant.** Ingen sky. Alt ligger i én SQLite-database i appen og blir med i Home Assistant-sikkerhetskopien. Dagens brus, stillingen og hele kalenderen kan vises på dashbordet.
+- **Lokal.** Ingen sky. Alt ligger i én SQLite-database hjemme. Som Home Assistant-app blir den med i sikkerhetskopien der, og dagens brus, stillingen og hele kalenderen kan vises på dashbordet.
 - **Ett bord, én telefon.** Testlederen kan gi poeng for alle og velger hvem under «Rundt bordet». De som har konto, bruker egen mobil.
 
 ## Operating Context
 
-- Kjøres som Home Assistant-app på AMD64 og ARM64, eller frittstående med Node.js. Deltakerne på samme nett åpner `http://<HA-vert>:3000` på mobilen.
+- Kjøres som Home Assistant-app, eller uten Home Assistant med Docker eller Node.js. Docker-bildet finnes for AMD64 og ARM64. Deltakerne på samme nett åpner adressen til maskinen, vanligvis på port 3000, og kan legge appen på hjemskjermen.
+- Koden har MIT-lisens.
 - Bruken skjer rundt et bord om kvelden, med mobiler i hånda og én telefon som av og til sendes rundt. Stor skjerm brukes til å sammenligne resultater.
 - En kalender har en periode, én brus per luke, bonusbruser og egne deltakere. I koden og API-et heter den `test`.
-- Poeng gis for lukt, smak, konsistens og julescore fra 0 til 10, med halve poeng. Lukt kom til i 2026; eldre poeng uten lukt er snittet av de tre andre.
+- Poeng gis for lukt, smak, konsistens og julescore fra 0 til 10, med halve poeng. Julescore kan slås av for smakinger som ikke handler om jul, til noen har gitt poeng i kalenderen. Snittet regnes av kategoriene kalenderen har. Lukt kom til i 2026; eldre poeng uten lukt er snittet av de andre.
 - Home Assistant leser data gjennom et autentisert lese-API med API-nøkler: REST-sensorer, brusene som kalender og dagens brus med bilde.
 
 ## Capabilities and Constraints
@@ -45,8 +46,11 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 - Egne poeng kan endres til alle rundt bordet er ferdige med brusen. Andres poeng er skjult til da. Etterpå kan bare testlederen og administratorer rette poeng, mens notatet fortsatt kan endres.
 - I nye kalendere kan hver deltaker gi én tier per kategori. Den kan flyttes til en ny brus, og da får den gamle et lavere tall i samme lagring. Det er det eneste en deltaker kan endre etter at en brus er låst, og det står i aktivitetsloggen. Loggen viser aldri poeng for en brus noen fortsatt mangler. Testlederen kan slå regelen av.
 - En brus får plass i stillingen når ingen mangler. Den som står over, regnes som ferdig, og når brusen er ferdig, kan bare testlederen og administratorer ta personen med igjen. En ny deltaker står over brusene de andre er ferdige med.
-- Likt snitt avgjøres av smak, julescore, konsistens og lukt, i den rekkefølgen, og appen sier hva som skilte brusene. Er førsteplassen fortsatt delt når kalenderen er ferdig, kan testlederen eller en administrator velge vinneren, og angre.
+- Likt snitt avgjøres av smak, julescore når kalenderen har den, konsistens og lukt, i den rekkefølgen, og appen sier hva som skilte brusene. Er førsteplassen fortsatt delt når kalenderen er ferdig, kan testlederen eller en administrator velge vinneren, og angre.
 - Testlederen kan avslutte en kalender med bruser som aldri blir smakt. Alle som mangler, står da over.
+- Testlederen og administratorer kan slette en kalender og fjerne en deltaker, med poengene. Bildene av brusene blir i registeret.
+- En administrator kan slette andres kontoer, men ikke sin egen. Personen blir gjest med samme navn og poeng i kalenderne, og administratoren overtar kalenderne kontoen ledet.
+- Sletting kan ikke angres. Appen sier hva som forsvinner, med antall, og navnet på en kalender med poeng må skrives inn.
 - Har noen andre lagret poeng for samme person i mellomtiden, får brukeren se dem og velge. Ingen poeng overskrives i stillhet.
 - Fanen Luker er det første du ser i en kalender. Øverst står det du skal gjøre nå: dagens brus, eller den eldste du mangler. Kommende luker er lukket for deltakerne.
 - Det som gjelder alle kalendere (Kalendere, Alle bruser, Konto og Admin) holdes adskilt fra det som hører til én kalender (Luker, Resultater og Oppsett).
@@ -61,7 +65,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 ## Brand Commitments
 
 - Navnet er Brusklubben.
-- Lyst og mørkt tema er likeverdige. Temaet følger enheten og kan velges under Konto.
+- Lyst og mørkt tema er likeverdige. Temaet følger enheten og kan velges under Konto, og i menyen før innlogging.
 - Brusene vises som figurer med brusens farge og emballasje.
 
 ## Evidence on Hand
@@ -73,5 +77,5 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 
 1. **Bordet først.** Det som skjer rundt bordet på kvelden går foran alt annet: gi poeng raskt, send mobilen videre, se hvem dere venter på og hvem som leder.
 2. **Hemmeligheten holder.** En lukket luke røper aldri brusen før testlederen tillater det.
-3. **Historien hører familien til.** Data blir lokalt i Home Assistant og bygger seg opp år for år.
+3. **Historien hører familien til.** Data blir hjemme og bygger seg opp år for år.
 4. **Familien går foran installasjonsbasen.** Andre husstander kan bruke appen, men behov de har alene skal ikke gjøre den tyngre for bordet.
