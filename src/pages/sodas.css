@@ -2,6 +2,11 @@
   margin-bottom: 0;
 }
 
+.sd-page > .podium {
+  justify-self: center;
+  text-align: center;
+}
+
 /* Grouping, search and calendars */
 .sd-bar {
   display: flex;
@@ -310,8 +315,9 @@
   .sd-table :is(.sd-soda, .sd-soda-text) {
     display: block;
   }
-  /* The name leaves room for the points. */
+  /* The name leaves room for the points, and your own under them. */
   .sd-wrap .sd-table.table tbody .col-soda {
+    min-height: 44px;
     padding-right: 3.5rem;
   }
   .sd-table .sd-sub,
@@ -323,6 +329,9 @@
     display: flex;
   }
   .sd-table .col-soda .soda-fact:not(.sugar-free) {
+    display: none;
+  }
+  .sd-table.table tbody .col-cals:empty {
     display: none;
   }
   .sd-table.table tbody .col-cals {
