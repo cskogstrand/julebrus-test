@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { post } from '../api'
 import { count } from '../format'
 import { aheadText, links, splitName, topThree } from '../model'
@@ -27,6 +27,24 @@ export function Finale({
   const shared = top.slice(3)
   const leaders = new Set(first.map((row) => splitName(entryOf(row))[0]))
   const next = nextFor(p)
+  // The podium rises the first time this device sees a winner, and never again for the same one.
+  const winner = !left.length && first.length === 1 ? first[0].entryId : ''
+  const key = 'brusklubben.winner.' + test.id
+  const [seen] = useState(() => {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  })
+  useEffect(() => {
+    if (!winner) return
+    try {
+      localStorage.setItem(key, winner)
+    } catch {
+      /* No storage: it rises again next time. */
+    }
+  }, [key, winner])
   return (
     <section className="card finale" aria-labelledby="finale-title">
       <h2 id="finale-title" tabIndex={-1}>
@@ -38,14 +56,14 @@ export function Finale({
           vinneren kan endre seg.
         </p>
       )}
-      <ol className="podium">
+      <ol className={cls('podium', !!winner && winner !== seen && 'rises')}>
         {top.slice(0, 3).map((row, place) => {
           const entry = entryOf(row)
           const ahead = aheadText(row, standings)
           return (
             <li key={row.entryId} className={'podium-' + (place + 1)}>
               <span
-                className={cls('cell podium-cell', place === 0 && 'settle')}
+                className="cell podium-cell"
                 // The medal's colour: a shared place shares its cell.
                 data-pastel={(['butter', 'silver', 'bronze'] as const)[row.rank - 1]}
               >

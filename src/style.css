@@ -1901,6 +1901,22 @@ img.bottle-l {
   a.cell:focus-visible {
     animation: settle 180ms cubic-bezier(0.34, 1.4, 0.64, 1);
   }
+  /* The winner is declared: third, second, first. */
+  .rises > li {
+    animation: rise 360ms var(--ease-out) backwards;
+  }
+  .rises > .podium-2 {
+    animation-delay: 120ms;
+  }
+  .rises > .podium-1 {
+    animation-delay: 240ms;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(32px);
+    }
+  }
   /* A lock that turns over and shows the points. */
   .score.turn {
     animation: turn 320ms var(--ease-out);
