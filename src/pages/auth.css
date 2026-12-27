@@ -52,7 +52,7 @@
   .auth {
     grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
     align-items: center;
-    gap: 16px 56px;
+    gap: 56px;
     max-width: 920px;
     padding-top: 32px;
   }
@@ -67,8 +67,5 @@
   }
   .auth-doors .bottle {
     --bottle: 88px;
-  }
-  .auth-help {
-    grid-column: 2;
   }
 }

@@ -761,7 +761,7 @@ export default function Setup(p: TestPageProps) {
         ]}
       />
       {next && (
-        <p className="banner">
+        <p className="banner setup-next">
           <span>{next.text}</span>
           <a className="link" href={next.href(test.id)}>
             {next.label}

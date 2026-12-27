@@ -84,81 +84,83 @@ export default function Auth(p: PageProps) {
             : 'Smak én julebrus om dagen, gi poeng og kår en vinner.'}
         </p>
       </div>
-      {/* Keyed: only the first account's username is controlled, so the browser fills in the login on its own. */}
-      <form className="card stack" key={setup ? 'setup' : 'login'} ref={form} onSubmit={submit}>
-        {setup && (
-          <>
-            <Field
-              label="Oppsettsnøkkel"
-              error={keyError}
-              hint="Åpne Brusklubben i Home Assistant, velg fanen Logg og kopier nøkkelen etter «Oppsettsnøkkel for første administrator». Uten Home Assistant står den i terminalen, eller du har valgt den selv i JULEBRUS_SETUP_KEY."
-            >
-              {/* Plain text, so a password manager does not take the key for the password. */}
-              <input
-                name="setupKey"
-                required
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="next"
-              />
-            </Field>
-            <div className="cols-2">
-              <Field label="Fornavn">
+      <div className="stack">
+        {/* Keyed: only the first account's username is controlled, so the browser fills in the login on its own. */}
+        <form className="card stack" key={setup ? 'setup' : 'login'} ref={form} onSubmit={submit}>
+          {setup && (
+            <>
+              <Field
+                label="Oppsettsnøkkel"
+                error={keyError}
+                hint="Åpne Brusklubben i Home Assistant, velg fanen Logg og kopier nøkkelen etter «Oppsettsnøkkel for første administrator». Uten Home Assistant står den i terminalen, eller du har valgt den selv i JULEBRUS_SETUP_KEY."
+              >
+                {/* Plain text, so a password manager does not take the key for the password. */}
                 <input
-                  name="firstName"
+                  name="setupKey"
                   required
-                  autoComplete="given-name"
-                  autoCapitalize="words"
-                  maxLength={80}
-                  value={firstName}
-                  onChange={(event) => setFirstName(event.currentTarget.value)}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
                 />
               </Field>
-              <Field label="Etternavn">
-                <input name="lastName" autoComplete="family-name" autoCapitalize="words" maxLength={80} />
-              </Field>
-            </div>
-          </>
+              <div className="cols-2">
+                <Field label="Fornavn">
+                  <input
+                    name="firstName"
+                    required
+                    autoComplete="given-name"
+                    autoCapitalize="words"
+                    maxLength={80}
+                    value={firstName}
+                    onChange={(event) => setFirstName(event.currentTarget.value)}
+                  />
+                </Field>
+                <Field label="Etternavn">
+                  <input name="lastName" autoComplete="family-name" autoCapitalize="words" maxLength={80} />
+                </Field>
+              </div>
+            </>
+          )}
+          <Field label="Brukernavn" error={usernameError}>
+            <input
+              name="username"
+              required
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete="username"
+              enterKeyHint="next"
+              minLength={2}
+              maxLength={64}
+              {...(setup && {
+                value: username ?? suggestUsername(firstName, []),
+                onChange: (event: FormEvent<HTMLInputElement>) => setUsername(event.currentTarget.value),
+              })}
+            />
+          </Field>
+          <Field label="Passord" hint={setup ? 'Minst 10 tegn.' : undefined} error={passwordError}>
+            <PasswordInput
+              name="password"
+              required
+              minLength={setup ? 10 : undefined}
+              maxLength={256}
+              autoComplete={setup ? 'new-password' : 'current-password'}
+              enterKeyHint="go"
+            />
+          </Field>
+          {!fieldError && <ErrorNote>{error}</ErrorNote>}
+          <Button type="submit" busy={busy && (setup ? 'Lager kontoen …' : 'Logger inn …')}>
+            {setup ? 'Lag kontoen' : 'Logg inn'}
+          </Button>
+        </form>
+        {!setup && (
+          <p className="muted">
+            Mangler du konto, eller har du glemt passordet? Spør den som styrer appen hos dere.
+          </p>
         )}
-        <Field label="Brukernavn" error={usernameError}>
-          <input
-            name="username"
-            required
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            autoComplete="username"
-            enterKeyHint="next"
-            minLength={2}
-            maxLength={64}
-            {...(setup && {
-              value: username ?? suggestUsername(firstName, []),
-              onChange: (event: FormEvent<HTMLInputElement>) => setUsername(event.currentTarget.value),
-            })}
-          />
-        </Field>
-        <Field label="Passord" hint={setup ? 'Minst 10 tegn.' : undefined} error={passwordError}>
-          <PasswordInput
-            name="password"
-            required
-            minLength={setup ? 10 : undefined}
-            maxLength={256}
-            autoComplete={setup ? 'new-password' : 'current-password'}
-            enterKeyHint="go"
-          />
-        </Field>
-        {!fieldError && <ErrorNote>{error}</ErrorNote>}
-        <Button type="submit" busy={busy && (setup ? 'Lager kontoen …' : 'Logger inn …')}>
-          {setup ? 'Lag kontoen' : 'Logg inn'}
-        </Button>
-      </form>
-      {!setup && (
-        <p className="auth-help muted">
-          Mangler du konto, eller har du glemt passordet? Spør den som styrer appen hos dere.
-        </p>
-      )}
+      </div>
     </div>
   )
 }
