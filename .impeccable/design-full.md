@@ -639,7 +639,7 @@ Med stor tekst på en smal skjerm står plassene under hverandre, vinneren førs
 ### Dialog, toast og meny
 Dialogen er et kort på inntil 520 px, høyst 88 % av skjermen og 720 px, med tittel og lukkeknapp, og siden bak dempes. Den vokser fram fra kontrollen som åpnet den. I en lang dialog er knappene festet nederst, og feltet med fokus stopper over dem. Et bilde av en brus åpnes over hele skjermen på svart i begge temaer. Toasten er en blekkfarget pille nederst på midten med lys tekst.
 
-**Sletting** av en kalender, en konto eller en deltaker spør i en dialog. Den sier hva som forsvinner, med antall, og at det ikke kan angres. Har kalenderen poeng, må navnet på den skrives inn. Knappen er `danger` og sier hva den sletter. Bilder og API-nøkler bekreftes i sin egen rad.
+**Sletting** av en kalender, en konto eller en deltaker spør i en dialog. Den sier hva som forsvinner, med antall. Den sier også at det ikke kan angres når en kalender, en konto eller poeng går tapt, men ikke for en deltaker uten poeng. Har kalenderen poeng, må navnet på den skrives inn. Knappen er `danger` og sier hva den sletter. Bilder av en brus i registeret og API-nøkler bekreftes i sin egen rad. «Fjern bildet» i innstillingene for kalenderen spør ikke: det tar bildet ut av skjemaet, og bildet slettes først når innstillingene lagres.
 
 ## Do's and Don'ts
 
