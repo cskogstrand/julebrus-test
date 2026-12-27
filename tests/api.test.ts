@@ -485,7 +485,8 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     const memberTest = (await member.state()).tests[0]
     assert.equal(memberTest.scores.length, 3)
     assert.equal(memberTest.scores.find((s) => s.participantId === pid)?.texture, 7.5)
-    assert.ok(memberTest.activity.some((a) => a.text.includes('på vegne av Gjest')))
+    const ownerTest = (await owner.state()).tests[0]
+    assert.ok(ownerTest.activity.some((a) => a.text.includes('på vegne av Gjest')))
     // Points stay sealed until the whole table has scored: the rest sit out, so both sodas rank.
     const leaderSeat = (await owner.state()).tests.find((t) => t.id === id)!.participants[0].id
     for (const [e, who] of [[entryId, leaderSeat], [bonusId, leaderSeat], [bonusId, pid]])
@@ -538,7 +539,7 @@ test('oppsett, to registreringsmåter, rettigheter, kalender, import, varig lagr
     const reopened = client(base)
     await reopened.ok('/login', adminAccount)
     const persisted = (await reopened.state()).tests.find((t) => t.id === id)
-    assert.deepEqual(persisted?.scores, memberTest.scores)
+    assert.deepEqual(persisted?.scores, ownerTest.scores)
     assert.equal(persisted?.entries.find((e) => e.id === bonusId)?.bonus, true)
   } finally {
     if (server.listening) await stop(server)
@@ -756,10 +757,10 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
     const seen = (await member.state()).tests[0]
     assert.deepEqual(seen.entries, [...full.entries.slice(0, 2), ...redacted])
     assert.deepEqual(
-      seen.scores,
-      full.scores.filter((s) => s.entryId !== future),
+      seen.scores.map((s) => [s.entryId, s.participantId, s.taste]),
+      [[past, guestId, 0], [current, pid, 7]],
     )
-    // The log waits until every door is open: a renamed soda is still in it under its old name.
+    // The log is for the test leader: a renamed soda is still in it under its old name.
     assert.deepEqual(seen.activity, [])
     for (const secret of ['Hemmelig', full.entries[2].photoId!]) {
       assert.ok(JSON.stringify(full).includes(secret))
@@ -845,7 +846,7 @@ test('kommende bruser holdes skjult for deltakere til dagen kommer, unntatt med 
       await member.ok(path + '/scores', { ...own, entryId: bonus })
       const all = (await owner.state()).tests[0]
       assert.equal(all.reveal, reveal)
-      assert.deepEqual((await member.state()).tests[0], all)
+      assert.deepEqual((await member.state()).tests[0], { ...all, activity: [] })
       assert.deepEqual((await member.ok(api + '/calendar', undefined, token)).calendar, whole)
       // A participant-level key keeps peek closed, since a dashboard cannot choose to peek.
       assert.deepEqual(
@@ -1080,6 +1081,41 @@ test('egne poeng kan endres til hele bordet er ferdig, og deretter bare notatet'
     await owner.ok(path + '/scores', { ...mine, taste: 9 })
     await admin.ok(path + '/scores', { ...mine, taste: 10 })
     assert.equal((await saved()).taste, 10)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('andres poeng og notater sendes ikke til deltakerne før alle er ferdige med brusen', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Forseglet', startDate: day(-1), endDate: day(1) })
+    const path = '/tests/' + id
+    const leader = (await owner.state()).tests[0].participants[0].id
+    const { id: guest } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: entryId } = await owner.ok(path + '/entries', { name: 'Brus', date: day(0) })
+    const score = { entryId, taste: 9, texture: 8, christmas: 7, smell: 6, positive: 'Kanel', negative: 'Bobler' }
+    await owner.ok(path + '/scores', { ...score, participantId: guest })
+    await member.ok(path + '/scores', { ...score, participantId: pid, taste: 3 })
+    const blank = { entryId, taste: 0, texture: 0, christmas: 0, positive: '', negative: '' }
+    const guestScore = { ...score, participantId: guest }
+    const ownScore = { ...score, participantId: pid, taste: 3 }
+    const { token } = await owner.ok('/tokens', { name: 'HA', access: 'participant' })
+    for (const reveal of ['hidden', 'peek', 'open']) {
+      await owner.ok(path, { name: 'Forseglet', startDate: day(-1), endDate: day(1), reveal })
+      const seen = (await member.state()).tests[0]
+      assert.deepEqual(seen.scores, [{ ...blank, participantId: guest }, ownScore])
+      assert.deepEqual(seen.activity, [])
+      assert.deepEqual((await owner.state()).tests[0].scores, [guestScore, ownScore])
+      const board = await owner.ok('/v1' + path, undefined, token)
+      assert.deepEqual([board.scoreCount, board.leaderboard], [2, []])
+    }
+    await owner.ok(path + '/scores', { ...score, participantId: leader })
+    assert.deepEqual((await member.state()).tests[0].scores.slice(0, 2), [guestScore, ownScore])
+    const board = await owner.ok('/v1' + path, undefined, token)
+    assert.deepEqual([board.scoreCount, board.leaderboard[0].average], [3, 7])
   } finally {
     await stop(server)
   }
