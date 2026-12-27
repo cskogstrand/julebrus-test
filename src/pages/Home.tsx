@@ -33,6 +33,7 @@ import {
   useRequest,
 } from '../ui'
 import { useUnsaved } from '../unsaved'
+import { movedEnd, suggestedPeriod } from './setup-data'
 import './home.css'
 
 export const statusChip = {
@@ -120,16 +121,16 @@ function CalendarCard({
 
 // `first` is the form inside the empty Kalendere page, with nowhere to cancel to.
 function CalendarForm({ p, first }: { p: PageProps; first?: boolean }) {
-  // This December, or the next one when it is over.
-  const year = Number(p.today.slice(0, 4)) + (p.today.slice(5) > '12-24' ? 1 : 0)
-  const [start, setStart] = useState(year + '-12-01')
-  const [end, setEnd] = useState(year + '-12-24')
+  // Kept from when the form opened, so a new day does not make an untouched form look changed.
+  const [suggested] = useState(() => suggestedPeriod(p.today))
+  const [start, setStart] = useState(suggested.startDate)
+  const [end, setEnd] = useState(suggested.endDate)
   // The suggested name follows the year until the leader writes one.
   const [typed, setTyped] = useState<string>()
-  const name = typed ?? 'Julebrus ' + (start.slice(0, 4) || year)
+  const name = typed ?? 'Julebrus ' + (start || suggested.startDate).slice(0, 4)
   const { busy, error, run } = useRequest()
   useUnsaved(
-    (typed !== undefined || start !== year + '-12-01' || end !== year + '-12-24') &&
+    (typed !== undefined || start !== suggested.startDate || end !== suggested.endDate) &&
       'Kalenderen er ikke lagret.',
   )
   const doors = start && end && start <= end ? doorCount({ startDate: start, endDate: end }) : 0
@@ -168,8 +169,7 @@ function CalendarForm({ p, first }: { p: PageProps; first?: boolean }) {
             value={start}
             onChange={(event) => {
               const date = event.currentTarget.value
-              // The last day follows, so the number of doors stays.
-              if (date && doors) setEnd(addDays(date, doors - 1))
+              if (date && doors) setEnd(movedEnd({ startDate: start, endDate: end }, date))
               setStart(date)
             }}
           />
@@ -185,7 +185,8 @@ function CalendarForm({ p, first }: { p: PageProps; first?: boolean }) {
         </Field>
       </div>
       <p className="field-hint">
-        {doors > 0 && count(doors, 'luke', 'luker') + ', én per dag. Har dere færre bruser, kan luker stå tomme. '}
+        {doors === 1 && '1 luke. '}
+        {doors > 1 && doors + ' luker, én per dag. Har dere færre bruser, kan luker stå tomme. '}
         {start > addDays(p.today, 30) && 'Vil dere prøve før jul? Velg i dag som første dag. '}
         Du blir testleder og første deltaker.
       </p>

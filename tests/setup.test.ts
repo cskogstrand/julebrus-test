@@ -6,12 +6,14 @@ import { defaultSodaOptions } from '../shared/options.ts'
 import {
   filled,
   guestsNamed,
+  movedEnd,
   namesakes,
   nextStep,
   parseList,
   randomPassword,
   rearranged,
   suggestUsername,
+  suggestedPeriod,
 } from '../src/pages/setup-data.ts'
 
 const soda = (id: string, brand: string, date: string, bonus = false): Entry => ({
@@ -49,6 +51,24 @@ const values = (brand: string) => ({
   color: 'Rød',
   sugar: 'Ja',
   container: 'Boks',
+})
+
+test('a new calendar runs to Christmas Eve, from today when December has begun', () => {
+  const days = (today: string) => Object.values(suggestedPeriod(today))
+  assert.deepEqual(days('2030-11-30'), ['2030-12-01', '2030-12-24'])
+  assert.deepEqual(days('2030-12-01'), ['2030-12-01', '2030-12-24'])
+  assert.deepEqual(days('2030-12-02'), ['2030-12-02', '2030-12-24'])
+  assert.deepEqual(days('2030-12-24'), ['2030-12-24', '2030-12-24'])
+  assert.deepEqual(days('2030-12-25'), ['2031-12-01', '2031-12-24'])
+})
+
+test('a new first day keeps Christmas Eve in the same December, and otherwise the number of doors', () => {
+  const december = { startDate: '2030-12-10', endDate: '2030-12-24' }
+  assert.equal(movedEnd(december, '2030-12-01'), '2030-12-24')
+  assert.equal(movedEnd(december, '2030-12-24'), '2030-12-24')
+  assert.equal(movedEnd(december, '2030-11-10'), '2030-11-24')
+  assert.equal(movedEnd(december, '2030-12-26'), '2031-01-09')
+  assert.equal(movedEnd({ startDate: '2030-12-01', endDate: '2030-12-05' }, '2030-12-10'), '2030-12-14')
 })
 
 test('a soda moved to a taken day trades places with its soda, and nothing else moves', () => {

@@ -7,6 +7,29 @@ import {
   splitSodaName,
   tidy,
 } from '../../shared/products.ts'
+import { addDays, doorCount } from '../model.ts'
+
+type Period = Pick<TasteTest, 'startDate' | 'endDate'>
+
+// ---- A new calendar's days ----
+
+// 1 to 24 December, from today once December has begun, and next year's when this one is over.
+export function suggestedPeriod(today: string) {
+  const day = today.slice(5)
+  const year = Number(today.slice(0, 4)) + (day > '12-24' ? 1 : 0)
+  return {
+    startDate: day > '12-01' && day <= '12-24' ? today : year + '-12-01',
+    endDate: year + '-12-24',
+  }
+}
+
+// The last day when the first day moves: Christmas Eve stays for a start in the same December, otherwise the
+// number of doors does.
+export function movedEnd({ startDate, endDate }: Period, start: string) {
+  const christmasEve = start.slice(0, 4) + '-12-24'
+  if (endDate === christmasEve && start >= start.slice(0, 4) + '-12-01' && start <= christmasEve) return endDate
+  return addDays(start, doorCount({ startDate, endDate }) - 1)
+}
 
 // A soda in the calendar, as the server takes it.
 export type Fields = Pick<Entry, 'date' | 'bonus' | 'color' | 'sugar' | 'container'> & {
