@@ -428,7 +428,7 @@ button.door:active {
 .door-portrait .medal {
   position: absolute;
   bottom: -3px;
-  left: -11px;
+  left: -5px;
   outline: 2px solid var(--pastel);
 }
 .door-value {
@@ -688,7 +688,7 @@ button.door:active {
     font-size: var(--t-13);
   }
   .door-portrait .medal {
-    left: -14px;
+    left: -7px;
   }
   .door-cue {
     padding: 4px 9px;
