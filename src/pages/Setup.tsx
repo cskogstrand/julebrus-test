@@ -423,18 +423,20 @@ function AddPerson({
           </div>
         </Dialog>
       )}
-      {login && <Login {...login} onClose={() => setLogin(undefined)} />}
+      {login && <Login calendar={p.test.name} {...login} onClose={() => setLogin(undefined)} />}
     </form>
   )
 }
 
 // The new person's login, kept only here: the server stores the password scrambled, so it cannot be shown again.
 function Login({
+  calendar,
   name,
   username,
   password,
   onClose,
 }: {
+  calendar: string
   name: string
   username: string
   password: string
@@ -442,7 +444,7 @@ function Login({
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
   const [state, setState] = useState<'' | 'copied' | 'manual'>('')
-  const text = `Brusklubben\nAdresse: ${location.origin}${location.pathname}\nBrukernavn: ${username.toLocaleLowerCase('nb')}\nPassord: ${password}`
+  const text = `Hei! Du er med på julebrussmaking i ${calendar}.\n\nAdresse: ${location.origin}${location.pathname}\nBrukernavn: ${username.toLocaleLowerCase('nb')}\nPassord: ${password}`
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
@@ -474,7 +476,7 @@ function Login({
         ref={field}
         className="login-text"
         readOnly
-        rows={4}
+        rows={7}
         aria-label={'Innloggingen til ' + name}
         value={text}
         onFocus={(event) => event.currentTarget.select()}
