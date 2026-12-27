@@ -16,10 +16,10 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { samePoints, tenHolders } from '../../shared/ranking'
+import { criteriaOf, samePoints, tenHolders } from '../../shared/ranking'
 import type { Entry, Lowered, Participant, Score } from '../../shared/types'
 import { ApiError, post } from '../api'
-import { count, criteria, longDate, points } from '../format'
+import { count, longDate, points } from '../format'
 import type { Criterion } from '../format'
 import {
   aheadText,
@@ -264,6 +264,7 @@ function Sheet({
   // Present while the person's points can change: they may sit the soda out, which clears saved points.
   onSkip?: (previous: Score | null) => Promise<void>
 }) {
+  const criteria = criteriaOf(p.test)
   // Until something is changed the sheet follows what is saved, also when that comes from another phone.
   const [edited, setEdited] = useState(draft)
   const state = edited ?? fromScore(existing)
@@ -379,9 +380,10 @@ function Sheet({
             texture: existing.texture,
             christmas: existing.christmas,
           }
-        : smell == null || taste == null || texture == null || christmas == null
+        : left > 0 || smell == null || taste == null || texture == null
           ? null
-          : { smell, taste, texture, christmas }
+          : // The server refuses a julescore where the calendar has none, also from a draft begun before that.
+            { smell, taste, texture, ...(p.test.christmasScore !== false && { christmas: christmas! }) }
     if (!values) return
     const [ask] = unsettled(chosen)
     if (ask) return setMoving({ key: ask, saving: { previous } })
@@ -813,6 +815,7 @@ function Scoring({
   onDone: (message: string, changed: boolean) => void
 }) {
   const { test, me } = p
+  const criteria = criteriaOf(test)
   const table = mineFirst(test, entry.id, me?.id)
   const at = table.findIndex((row) => row.participant.id === person.id)
   const existing = table[at]?.score
@@ -976,6 +979,7 @@ function Soda({
   onShow: (person: Participant) => void
 }) {
   const { test, me, today } = p
+  const criteria = criteriaOf(test)
   const id = useId()
   const Name = first ? 'h1' : 'h2'
   const Sub = first ? 'h2' : 'h3'
@@ -1089,7 +1093,7 @@ function Soda({
       <div className="round">
         <Sub>Rundt bordet</Sub>
         {table.length ? (
-          <div className="round-list">
+          <div className="round-list" style={{ '--criteria': criteria.length } as CSSProperties}>
             <div className="round-cols" aria-hidden="true">
               <span>Deltaker</span>
               {criteria.map(([key, label]) => (

@@ -120,6 +120,15 @@ test('når poengene er låst, er bare et endret notat igjen å lagre', () => {
   assert.deepEqual(found(leader, locked), ['cola/kari'])
 })
 
+test('en julescore alene er ikke et utkast i en kalender uten julescore', () => {
+  const none = { smell: null, taste: null, texture: null, christmas: 8 }
+  keepDraft('u1/t/cola/kari', draft({ values: { ...none, smell: 7 } }))
+  assert.deepEqual(found(kari, { christmasScore: false }), ['cola/kari'])
+  keepDraft('u1/t/cola/kari', draft({ values: none }))
+  assert.deepEqual(found(kari), ['cola/kari'])
+  assert.deepEqual(found(kari, { christmasScore: false }), [])
+})
+
 test('nyere lagrede poeng sletter ikke utkastet, så arket kan spørre', () => {
   keepDraft('u1/t/cola/kari', draft())
   const kept = loadDrafts(kari, [calendar({ scores: [score('kari')] })], 't').get('cola/kari')
