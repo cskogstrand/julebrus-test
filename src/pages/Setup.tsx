@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Check, Copy, Eye, ImagePlus, Plus } from 'lucide-react'
+import { Check, Copy, Eye, ImagePlus, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { photoUrl } from '../../shared/photo'
 import { sameText, tidy } from '../../shared/products'
-import { criteriaOf } from '../../shared/ranking'
+import { criteriaOf, missing } from '../../shared/ranking'
 import { readPhoto } from '../photo'
 import type { Participant, Reveal, TasteTest } from '../../shared/types'
-import { post } from '../api'
+import { ApiError, post } from '../api'
 import { count, dateLabel } from '../format'
-import { doorCount, links } from '../model'
+import { doorCount, links, scoresFor } from '../model'
 import type { TestPageProps } from '../model'
 import { Avatar, Button, Dialog, ErrorNote, Field, Fold, SubTabs, useRequest } from '../ui'
 import { useUnsaved } from '../unsaved'
@@ -16,15 +16,15 @@ import { listed } from './left'
 import { christmasHint, guestsNamed, nextStep, randomPassword, suggestUsername } from './setup-data'
 import { Sodas } from './setup-sodas'
 import './setup.css'
+// The row with the red button, as under Admin.
+import './account.css'
 
 function People({ p }: { p: TestPageProps }) {
   const { test } = p
   const path = 'tests/' + encodeURIComponent(test.id) + '/participants'
   const [editing, setEditing] = useState<{ id: string; mode: 'name' | 'account' } | null>(null)
   const [removing, setRemoving] = useState<Participant | null>(null)
-  // One request state per place an error can show: a row, the remove dialog.
   const row = useRequest()
-  const removal = useRequest()
 
   const accounts = p.state.users
   const available = accounts.filter(
@@ -33,9 +33,8 @@ function People({ p }: { p: TestPageProps }) {
   const given = (person: Participant) =>
     test.scores.filter((score) => score.participantId === person.id).length
   // Tells two with the same name apart.
-  const about = (person: Participant) => {
+  const about = (person: Participant, scores = given(person)) => {
     const username = accounts.find((user) => user.id === person.userId)?.username
-    const scores = given(person)
     return [
       person.userId === test.ownerId && 'Testleder',
       person.userId ? 'Konto' + (username ? ' @' + username : '') : 'Gjest',
@@ -81,7 +80,6 @@ function People({ p }: { p: TestPageProps }) {
       <ul className="card people-list">
         {test.participants.map((person) => {
           const mode = editing?.id === person.id ? editing.mode : null
-          const scores = given(person)
           return (
             <li key={person.id}>
               <Avatar name={person.name} userId={person.userId} />
@@ -113,19 +111,14 @@ function People({ p }: { p: TestPageProps }) {
                       )}
                     </>
                   )}
-                  {!scores && (
-                    <Button
-                      variant="quiet"
-                      compact
-                      aria-label={'Fjern: ' + person.name}
-                      onClick={() => {
-                        removal.setError('')
-                        setRemoving(person)
-                      }}
-                    >
-                      Fjern
-                    </Button>
-                  )}
+                  <Button
+                    variant="quiet"
+                    compact
+                    aria-label={'Fjern: ' + person.name}
+                    onClick={() => setRemoving(person)}
+                  >
+                    Fjern
+                  </Button>
                 </div>
               )}
               {mode && (
@@ -177,34 +170,99 @@ function People({ p }: { p: TestPageProps }) {
         })}
       </ul>
       {removing && (
-        <Dialog title={`Fjerne ${removing.name}?`} onClose={() => setRemoving(null)}>
-          <p>
-            {removing.name} tas ut av {test.name}.
-          </p>
-          <p className="muted small">{about(removing)}</p>
-          <ErrorNote>{removal.error}</ErrorNote>
-          <div className="row end">
-            <Button variant="secondary" data-autofocus onClick={() => setRemoving(null)}>
-              Avbryt
-            </Button>
-            <Button
-              variant="danger"
-              busy={removal.busy && 'Fjerner …'}
-              onClick={() =>
-                void removal.run(async () => {
-                  await post(path, { id: removing.id, remove: true })
-                  await p.reload()
-                  setRemoving(null)
-                  p.notify(removing.name + ' er fjernet.')
-                })
-              }
-            >
-              Fjern deltakeren
-            </Button>
-          </div>
-        </Dialog>
+        <RemovePerson
+          p={p}
+          path={path}
+          person={removing}
+          scores={given(removing)}
+          about={about}
+          onClose={() => setRemoving(null)}
+        />
       )}
     </section>
+  )
+}
+
+// Deletes something with points. The number warned about stands still while the dialog is open: if someone gives
+// points in the meantime the server refuses, and the new number is shown before the next try.
+function useRemoval(scores: number, reload: () => Promise<void>) {
+  const latest = useRef(scores)
+  latest.current = scores
+  const [seen, setSeen] = useState(scores)
+  const { busy, error, run } = useRequest()
+  const remove = (path: string, body: object, done: () => Promise<void> | void) =>
+    void run(async () => {
+      try {
+        await post(path, { ...body, remove: true, scores: seen })
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.status === 409) {
+          await reload()
+          setSeen(latest.current)
+        }
+        // Someone else has deleted it already, so there is nothing left to do.
+        if (!(cause instanceof ApiError && cause.status === 404)) throw cause
+      }
+      await done()
+    })
+  return { busy, error, seen, remove }
+}
+
+function RemovePerson({
+  p,
+  path,
+  person,
+  scores,
+  about,
+  onClose,
+}: {
+  p: TestPageProps
+  path: string
+  person: Participant
+  scores: number
+  about: (person: Participant, scores: number) => string
+  onClose: () => void
+}) {
+  const { test } = p
+  const { busy, error, seen, remove } = useRemoval(scores, p.reload)
+  // Sodas the others are done with: without this person their points are no longer hidden.
+  const waiting = test.entries.filter((entry) => {
+    const left = missing(test, entry.id)
+    return left.length === 1 && left[0].id === person.id && scoresFor(test, entry.id).length > 0
+  }).length
+  return (
+    <Dialog title={`Fjerne ${person.name}?`} onClose={() => !busy && onClose()}>
+      <p>
+        {person.name} tas ut av {test.name}
+        {seen > 0 && `, og poengene og notatene for ${count(seen, 'brus', 'bruser')} slettes`}.
+        {seen > 0 && ' Stillingen regnes ut på nytt. Det kan ikke angres.'}
+      </p>
+      {waiting > 0 && (
+        <p>
+          {count(waiting, 'brus', 'bruser')} venter bare på {person.name}. Poengene de andre har gitt, blir
+          synlige for alle.
+        </p>
+      )}
+      <p className="muted small">{about(person, seen)}</p>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="row end">
+        <Button variant="secondary" data-autofocus disabled={busy} onClick={onClose}>
+          Avbryt
+        </Button>
+        <Button
+          variant="danger"
+          busy={busy && 'Fjerner …'}
+          onClick={() =>
+            remove(path, { id: person.id }, async () => {
+              await p.reload()
+              onClose()
+              p.notify(person.name + ' er fjernet.')
+            })
+          }
+        >
+          Fjern deltakeren
+        </Button>
+      </div>
+    </Dialog>
   )
 }
 
@@ -525,6 +583,7 @@ function TestSettings({ p }: { p: TestPageProps }) {
   const { busy, error, run } = useRequest()
   // The switches save at once, like the picks under Bruser, and leave what is typed above alone.
   const toggling = useRequest()
+  const [deleting, setDeleting] = useState(false)
   const [photoError, setPhotoError] = useState('')
   const file = useRef<HTMLInputElement>(null)
   const values: Settings = { ...now, photo: undefined, ...draft }
@@ -716,7 +775,105 @@ function TestSettings({ p }: { p: TestPageProps }) {
         </div>
       </div>
       <Log p={p} />
+      <div className="card danger-zone">
+        <div className="setting-row">
+          <div className="stack tight">
+            <h3>
+              <TriangleAlert size={20} aria-hidden="true" />
+              Slett kalenderen
+            </h3>
+            <p className="muted">
+              Sletter lukene, deltakerne og poengene for godt. Brusene og kontoene blir igjen.
+            </p>
+          </div>
+          <Button variant="danger" onClick={() => setDeleting(true)}>
+            <Trash2 size={18} aria-hidden="true" />
+            Slett kalenderen
+          </Button>
+        </div>
+      </div>
+      {deleting && <DeleteCalendar p={p} onClose={() => setDeleting(false)} />}
     </section>
+  )
+}
+
+function DeleteCalendar({ p, onClose }: { p: TestPageProps; onClose: () => void }) {
+  const { test } = p
+  const { busy, error, seen, remove } = useRemoval(test.scores.length, p.reload)
+  const [typed, setTyped] = useState('')
+  const [mismatch, setMismatch] = useState(false)
+  const lost = [
+    test.entries.length > 0 && 'lukene med ' + count(test.entries.length, 'brus', 'bruser'),
+    test.participants.length > 0 && count(test.participants.length, 'deltaker', 'deltakere'),
+    !!test.photoId && 'bildet av kalenderen',
+    'aktiviteten',
+    seen > 0 && 'notatene',
+    seen > 0 && 'poengene fra ' + count(seen, 'smaking', 'smakinger'),
+  ].filter((part) => part !== false)
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (seen && !sameText(typed, test.name)) {
+      setMismatch(true)
+      event.currentTarget.querySelector('input')?.focus()
+      return
+    }
+    remove('tests/' + encodeURIComponent(test.id), {}, () => {
+      // Away before the calendar is gone from the list, or the app would say that it cannot find it.
+      p.go(links.home, true)
+      p.notify(test.name + ' er slettet.')
+      return p.reload()
+    })
+  }
+
+  return (
+    <Dialog title={`Slette ${test.name}?`} onClose={() => !busy && onClose()}>
+      <p>
+        Dette slettes for godt: {listed.format(lost)}. Det kan ikke angres.
+      </p>
+      <p>
+        Brusene og bildene av dem kan brukes i andre kalendere, og kontoene blir igjen. Home Assistant får
+        ikke lenger noe fra denne kalenderen.
+      </p>
+      {p.state.user?.role === 'admin' && (
+        <p>
+          Vil du ta vare på den?{' '}
+          <a className="link" href={links.admin('database')}>
+            Last ned kalenderne først
+          </a>
+        </p>
+      )}
+      <form className="stack" onSubmit={submit}>
+        {seen > 0 && (
+          <Field
+            label={`Skriv ${test.name} for å bekrefte`}
+            error={mismatch ? `Navnet stemmer ikke. Skriv ${test.name}.` : undefined}
+          >
+            <input
+              data-autofocus
+              autoComplete="off"
+              autoCorrect="off"
+              enterKeyHint="done"
+              spellCheck={false}
+              value={typed}
+              onChange={(event) => {
+                setTyped(event.currentTarget.value)
+                setMismatch(false)
+              }}
+            />
+          </Field>
+        )}
+        <ErrorNote>{error}</ErrorNote>
+        <div className="row end">
+          <Button variant="secondary" data-autofocus={!seen || undefined} disabled={busy} onClick={onClose}>
+            Avbryt
+          </Button>
+          <Button type="submit" variant="danger" busy={busy && 'Sletter …'}>
+            Slett kalenderen
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   )
 }
 
