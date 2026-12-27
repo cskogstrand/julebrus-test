@@ -1724,7 +1724,10 @@ img.bottle-l {
 .dialog-head .icon-button {
   margin: -6px -8px -6px 0;
 }
-/* A long dialog's buttons stay in view at its bottom edge while the fields scroll. */
+/* A long dialog's buttons stay in view at its bottom edge while the fields scroll, clear of the one in focus. */
+.dialog:has(.dialog-actions) {
+  scroll-padding-bottom: 96px;
+}
 .dialog-actions {
   position: sticky;
   bottom: 0;
