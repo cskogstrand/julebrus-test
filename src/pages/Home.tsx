@@ -117,7 +117,8 @@ function CalendarCard({
   )
 }
 
-function NewCalendar(p: PageProps) {
+// `first` is the form inside the empty Kalendere page, with nowhere to cancel to.
+function CalendarForm({ p, first }: { p: PageProps; first?: boolean }) {
   // This December, or the next one when it is over.
   const year = Number(p.today.slice(0, 4)) + (p.today.slice(5) > '12-24' ? 1 : 0)
   const [start, setStart] = useState(year + '-12-01')
@@ -147,67 +148,89 @@ function NewCalendar(p: PageProps) {
   }
 
   return (
-    <div className="narrow stack">
-      <a className="back-link" href={links.home}>
-        <ArrowLeft size={18} aria-hidden="true" />
-        Kalendere
-      </a>
-      <h1>Ny kalender</h1>
-      <form className="card stack" onSubmit={submit}>
-        <Field label="Navn">
+    <form className="card stack" onSubmit={submit}>
+      <Field label="Navn">
+        <input
+          required
+          maxLength={160}
+          autoComplete="off"
+          enterKeyHint="done"
+          value={name}
+          onChange={(event) => setTyped(event.currentTarget.value)}
+        />
+      </Field>
+      <div className="cols-2">
+        <Field label="Første dag">
           <input
+            type="date"
             required
-            maxLength={160}
-            autoComplete="off"
-            enterKeyHint="done"
-            value={name}
-            onChange={(event) => setTyped(event.currentTarget.value)}
+            value={start}
+            onChange={(event) => {
+              const date = event.currentTarget.value
+              // The last day follows, so the number of doors stays.
+              if (date && doors) setEnd(addDays(date, doors - 1))
+              setStart(date)
+            }}
           />
         </Field>
-        <div className="cols-2">
-          <Field label="Første dag">
-            <input
-              type="date"
-              required
-              value={start}
-              onChange={(event) => {
-                const date = event.currentTarget.value
-                // The last day follows, so the number of doors stays.
-                if (date && doors) setEnd(addDays(date, doors - 1))
-                setStart(date)
-              }}
-            />
-          </Field>
-          <Field label="Siste dag">
-            <input
-              type="date"
-              required
-              min={start}
-              value={end}
-              onChange={(event) => setEnd(event.currentTarget.value)}
-            />
-          </Field>
-        </div>
-        <p className="field-hint">
-          {doors > 0 && count(doors, 'luke', 'luker') + ', én per dag. '}
-          Du blir testleder og første deltaker.
-        </p>
-        <ErrorNote>{error}</ErrorNote>
-        <div className="row">
-          <Button type="submit" busy={busy && 'Lager …'}>
-            Lag kalenderen
-          </Button>
+        <Field label="Siste dag">
+          <input
+            type="date"
+            required
+            min={start}
+            value={end}
+            onChange={(event) => setEnd(event.currentTarget.value)}
+          />
+        </Field>
+      </div>
+      <p className="field-hint">
+        {doors > 0 && count(doors, 'luke', 'luker') + ', én per dag. Har dere færre bruser, kan luker stå tomme. '}
+        {start > addDays(p.today, 30) && 'Vil dere prøve før jul? Velg i dag som første dag. '}
+        Du blir testleder og første deltaker.
+      </p>
+      <ErrorNote>{error}</ErrorNote>
+      <div className="row">
+        <Button type="submit" busy={busy && 'Lager …'}>
+          Lag kalenderen
+        </Button>
+        {!first && (
           <a className="button quiet" href={links.home}>
             Avbryt
           </a>
-        </div>
-      </form>
-    </div>
+        )}
+      </div>
+    </form>
   )
 }
 
 export default function Home(p: PageProps) {
-  if (p.route.page === 'new') return <NewCalendar {...p} />
+  if (p.route.page === 'new')
+    return (
+      <div className="narrow stack">
+        <a className="back-link" href={links.home}>
+          <ArrowLeft size={18} aria-hidden="true" />
+          Kalendere
+        </a>
+        <h1>Ny kalender</h1>
+        <CalendarForm p={p} />
+      </div>
+    )
+  if (!p.tests.length && p.state.user?.role === 'admin')
+    return (
+      <div className="narrow stack">
+        <h1>Lag den første kalenderen</h1>
+        <p className="muted">
+          Én luke per dag, med en brus bak hver. Etterpå legger du inn brusene og dem som skal smake.
+        </p>
+        <CalendarForm p={p} first />
+        <p className="muted">
+          Har du kalendere i en fil?{' '}
+          <a className="link" href={links.admin('database')}>
+            Hent dem inn
+          </a>
+        </p>
+      </div>
+    )
 
   const ended = p.tests.filter((test) => finished(test, p.today))
   // The running calendar first, then those past their last day with sodas left, then the planned ones.
@@ -255,7 +278,7 @@ export default function Home(p: PageProps) {
             </section>
           )}
         </div>
-      ) : p.state.user?.role !== 'admin' ? (
+      ) : (
         <EmptyState
           title="Du er ikke med i noen kalender ennå"
           action={
@@ -265,28 +288,7 @@ export default function Home(p: PageProps) {
             </a>
           }
         >
-          <p>Be testlederen legge deg til. Du kan også lage din egen kalender.</p>
-        </EmptyState>
-      ) : (
-        <EmptyState
-          title="Lag den første kalenderen"
-          action={create}
-        >
-          <p>
-            En kalender har én luke per dag. Bak hver luke er det en brus som dere smaker og gir
-            poeng.
-          </p>
-          <ol className="steps">
-            <li>
-              <b>Lag kalender.</b> Velg navn og datoer.
-            </li>
-            <li>
-              <b>Legg inn brus.</b> Én per luke. Du kan lime inn en hel liste.
-            </li>
-            <li>
-              <b>Legg til deltakerne.</b> Med konto eller bare navn.
-            </li>
-          </ol>
+          <p>Når testlederen legger deg til, dukker kalenderen opp her. Du kan også lage din egen.</p>
         </EmptyState>
       )}
     </div>
