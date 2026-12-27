@@ -1027,15 +1027,16 @@ function Soda({
                     ? 'Alle står over'
                     : 'Venter på ' + names(waiting)}
               </b>
-              {standing?.why && <span className="soda-result-state">{standing.why}</span>}
               <span className="soda-result-state">
                 {!complete
                   ? carrier && me && !next
                     ? 'Du mangler ingen bruser'
                     : 'Poengene vises når alle er ferdige'
-                  : carrier && !left
-                    ? allTasted
-                    : [standing && 'Alle er ferdige', carrier && (me && !next ? 'Du er ferdig' : left + ' igjen')]
+                  : // One line, so the button under it stays where it was when the points turn over.
+                    [
+                      standing?.why ?? (standing && (!carrier || left > 0) && 'Alle er ferdige'),
+                      carrier && (!left ? allTasted : me && !next ? 'Du er ferdig' : left + ' igjen'),
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
               </span>
