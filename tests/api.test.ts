@@ -1180,6 +1180,68 @@ test('en valgt vinner teller ikke når en fjernet deltaker avgjør førsteplasse
   }
 })
 
+test('en slettet kalender tar med seg alt sitt, og brusbildene blir uten å røpe en lukket luke', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const picture = (n: number) =>
+      jpegPrefix + Buffer.concat([bytes.subarray(0, 2), Buffer.from([0xff, 0xfe, 0, 3, n]), bytes.subarray(2)]).toString('base64')
+    const dates = { name: 'Slettes', startDate: day(-3), endDate: day(3) }
+    const { id } = await owner.ok('/tests', { ...dates, reveal: 'open' })
+    const path = '/tests/' + id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const soda = (name: string, offset: number, n: number) =>
+      ({ brand: 'Test', productName: name, date: day(offset), photo: picture(n) })
+    const { id: opened } = await owner.ok(path + '/entries', soda('Åpen', -2, 1))
+    // Photographed while its door was today, then moved to a later one: the photo keeps its first date.
+    const { id: closed } = await owner.ok(path + '/entries', soda('Lukket', 0, 2))
+    await owner.ok(path + '/entries', { id: closed, brand: 'Test', productName: 'Lukket', date: day(2) })
+    await owner.ok(path, { ...dates, photo: picture(3) })
+    await owner.ok(path + '/scores', { entryId: opened, participantId: pid, taste: 5, texture: 5, christmas: 5 })
+    const header = (await owner.state()).tests[0].photoId!
+    // The member has both sodas in a calendar of their own, without photos there.
+    const { id: ownId } = await member.ok('/tests', { ...dates, name: 'Min egen' })
+    for (const [productName, offset] of [['Åpen', -2], ['Lukket', -1]])
+      await member.ok('/tests/' + ownId + '/entries', { brand: 'Test', productName, date: day(Number(offset)) })
+    const untouched = async () => JSON.stringify((await admin.state()).tests.find((t) => t.id === ownId))
+    const before = await untouched()
+    const { token } = await owner.ok('/tokens', { name: 'HA' })
+    const backup = await admin.ok('/admin/export')
+
+    const remove = (who: typeof owner, body: object) => who.send(path, { remove: true, ...body })
+    assert.equal((await remove(member, { scores: 1 })).status, 403)
+    assert.match((await remove(owner, {})).value.error, /har poeng/)
+    assert.equal((await remove(owner, { scores: 2 })).status, 409)
+    assert.equal((await admin.state()).tests.length, 2)
+    assert.deepEqual(await remove(owner, { scores: 1 }), { status: 200, value: { id, removed: true } })
+    assert.equal((await remove(owner, { scores: 1 })).status, 404)
+    assert.deepEqual((await admin.state()).tests.map((t) => t.id), [ownId])
+    assert.equal(await untouched(), before)
+    assert.equal((await admin.photo(id, header)).status, 404)
+    assert.equal((await member.send(path + '/scores', { entryId: opened, participantId: pid, skip: true })).status, 404)
+    assert.equal((await owner.send('/v1' + path, undefined, token)).status, 404)
+
+    // The register keeps both sodas. The closed door's photo waits for its date for everyone but administrators.
+    const photosOf = async (who: typeof owner, name: string) =>
+      (await who.state()).products.find((p) => p.name === name)!.photos ?? []
+    const [late] = await photosOf(admin, 'Lukket')
+    assert.deepEqual(late, { id: late.id, date: day(2) })
+    const product = (await admin.state()).products.find((p) => p.name === 'Lukket')!.id
+    assert.equal((await admin.productPhoto(product, late.id)).status, 200)
+    assert.equal((await photosOf(member, 'Åpen')).length, 1)
+    assert.deepEqual(await photosOf(member, 'Lukket'), [])
+    for (const who of [owner, member]) assert.equal((await who.productPhoto(product, late.id)).status, 404)
+
+    // A backup brings the calendar back, with the photos tied to its doors again.
+    assert.deepEqual(await admin.ok('/admin/import', backup), { importedTests: 1, skippedTests: 1 })
+    assert.equal((await owner.state()).tests.find((t) => t.id === id)!.scores.length, 1)
+    assert.deepEqual(await photosOf(admin, 'Lukket'), [{ id: late.id, date: day(2), testId: id, entryId: closed }])
+    assert.equal((await remove(admin, { scores: 1 })).status, 200)
+  } finally {
+    await stop(server)
+  }
+})
+
 test('egne poeng kan endres til hele bordet er ferdig, og deretter bare notatet', async () => {
   const { server, base } = await start(':memory:')
   try {

@@ -317,8 +317,10 @@ export function catalog(db: DatabaseSync): Map<string, Product> {
 
 // Each product's photos that a viewer of `tests` (as forViewer gives them) may see, newest first. A
 // photo from a soda is left out while that soda is hidden from the viewer, or sits in a test the
-// viewer cannot read, unless one of the viewer's own sodas shows it.
-export function productPhotos(db: DatabaseSync, tests: TasteTest[]) {
+// viewer cannot read, unless one of the viewer's own sodas shows it. One from a deleted test waits for
+// its date, except for administrators (`admin`), who see every photo.
+export function productPhotos(db: DatabaseSync, tests: TasteTest[], admin = false) {
+  const today = osloToday()
   const readable = new Set(tests.map((test) => test.id))
   const hidden = new Set<string>()
   const shown = new Set<string>()
@@ -341,9 +343,9 @@ export function productPhotos(db: DatabaseSync, tests: TasteTest[]) {
     const id = String(row.id)
     const testId = row.live ? String(row.testId) : undefined
     const secret =
-      testId &&
-      (!readable.has(testId) || hidden.has(testId + '/' + row.entryId)) &&
-      !shown.has(productId + '/' + id)
+      (testId
+        ? !readable.has(testId) || hidden.has(testId + '/' + row.entryId)
+        : !admin && String(row.date) > today) && !shown.has(productId + '/' + id)
     if (secret) continue
     const photo: ProductPhoto = { id, date: String(row.date) }
     if (testId) Object.assign(photo, { testId, entryId: String(row.entryId) })
@@ -588,6 +590,14 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
     let skipped: number | undefined
     switch (action) {
       case '': {
+        if (data.remove === true) {
+          requireSeen(data.scores, test.scores.length, 'Kalenderen har poeng. Last siden på nytt før du sletter den.')
+          // The sodas' photos stay with their products, dated by the door, so none shows before it would have opened.
+          const redate = db.prepare('UPDATE product_photos SET date=? WHERE testId=? AND entryId=?')
+          for (const e of test.entries) if (e.date > osloToday()) redate.run(e.date, id, e.id)
+          db.prepare('DELETE FROM tests WHERE id=?').run(id)
+          return { id, removed: true }
+        }
         const name = field(data.name, 'navnet på kalenderen', 160)
         const startDate = dateField(data.startDate)
         const endDate = dateField(data.endDate)
