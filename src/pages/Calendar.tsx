@@ -255,11 +255,11 @@ export default function Calendar(p: TestPageProps) {
           <span className="door-plan">
             <span>
               <Bottle entry={main} testId={test.id} size="s" />
-              <span className="door-plan-name">
-                <SodaTitle soda={main} stack />
-              </span>
+              {bonus()}
             </span>
-            {bonus()}
+            <span className="door-plan-name">
+              <SodaTitle soda={main} stack />
+            </span>
           </span>
           {peeked && (
             <span className="door-peeked">

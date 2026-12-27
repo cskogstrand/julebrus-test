@@ -298,28 +298,37 @@ button.door:active {
   right: 6px;
   display: grid;
 }
+/* The figure stands over its name, which gets the whole width of the door. */
 .door-plan,
 .door-plan > span:first-child {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px 4px;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
 }
 .door-plan {
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
 }
 .door-plan .bottle {
   --bottle: 24px;
 }
 .door-plan-name {
   min-width: 0;
+  max-width: 100%;
   color: var(--ink);
   font-size: var(--t-12);
   font-weight: 700;
   line-height: 1.25;
-  text-align: left;
+}
+.door-plan-name .stack > .soda-brand {
+  display: -webkit-box;
+  overflow: hidden;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .door-plan-name .soda-product,
 .door-today-name .soda-product {
