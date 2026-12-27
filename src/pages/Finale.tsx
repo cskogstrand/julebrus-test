@@ -67,13 +67,13 @@ export function Finale({
                 // The medal's colour: a shared place shares its cell.
                 data-pastel={(['butter', 'silver', 'bronze'] as const)[row.rank - 1]}
               >
-                <Bottle entry={entry} testId={test.id} size={place ? 'm' : 'l'} zoom />
+                <Bottle entry={entry} testId={test.id} size={row.rank > 1 ? 'm' : 'l'} zoom />
               </span>
               <RankMedal rank={row.rank} />
               <a href={links.day(test.id, entry.date)}>
                 <SodaTitle soda={entry} stack />
               </a>
-              <ScoreBadge value={row.average} color={entry.color} small={place > 0} />
+              <ScoreBadge value={row.average} color={entry.color} small={row.rank > 1} />
               {ahead && <small className="ahead">{ahead}</small>}
             </li>
           )

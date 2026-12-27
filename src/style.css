@@ -1803,7 +1803,6 @@ img.bottle-l {
   display: grid;
   grid-template-areas: 'second first third';
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
   gap: 8px;
   width: 100%;
   max-width: 560px;
@@ -1811,7 +1810,7 @@ img.bottle-l {
 .podium > li {
   display: grid;
   justify-items: center;
-  align-content: end;
+  align-content: start;
   gap: 6px;
   min-width: 0;
 }
@@ -1828,21 +1827,32 @@ img.bottle-l {
   display: grid;
   place-items: end center;
   width: 100%;
-  height: 112px;
+  /* The step follows the place, and every step stands on the same floor whatever the name below takes. */
+  height: calc(var(--top) - var(--down, 0px));
+  margin-top: var(--down, 0px);
   padding-bottom: 12px;
   border-radius: var(--r-card);
+}
+.podium {
+  --top: 160px;
+}
+.podium [data-pastel='silver'] {
+  --down: calc(var(--top) * 0.2);
+}
+.podium [data-pastel='bronze'] {
+  --down: calc(var(--top) * 0.35);
 }
 .podium-cell .bottle {
   --bottle: 64px;
 }
-.podium-1 .podium-cell {
-  height: 160px;
-}
-.podium-1 .podium-cell .bottle {
+.podium-cell[data-pastel='butter'] .bottle {
   --bottle: 112px;
 }
 .podium a {
+  display: grid;
+  align-content: start;
   max-width: 100%;
+  min-height: 44px;
   font-size: var(--t-14);
   font-weight: 700;
   overflow-wrap: break-word;
@@ -1866,10 +1876,8 @@ img.bottle-l {
     font-size: var(--t-36);
   }
   .podium {
+    --top: 200px;
     gap: 16px;
-  }
-  .podium-cell {
-    height: 140px;
   }
   .podium-cell .bottle {
     --bottle: 88px;
@@ -1877,10 +1885,7 @@ img.bottle-l {
   .podium-1 a {
     font-size: var(--t-18);
   }
-  .podium-1 .podium-cell {
-    height: 200px;
-  }
-  .podium-1 .podium-cell .bottle {
+  .podium-cell[data-pastel='butter'] .bottle {
     --bottle: 136px;
   }
 }
