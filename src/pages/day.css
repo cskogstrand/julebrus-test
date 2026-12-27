@@ -297,8 +297,10 @@
 .criterion.open .criterion-toggle svg:last-child {
   transform: rotate(180deg);
 }
-.criterion-toggle:hover {
-  box-shadow: inset 0 0 0 1px var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  .criterion-toggle:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+  }
 }
 .criterion-value {
   font-size: var(--t-18);
@@ -323,8 +325,6 @@
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   cursor: pointer;
-  -webkit-user-select: none;
-  user-select: none;
   transition:
     background-color 150ms ease-out,
     color 150ms ease-out;
@@ -334,14 +334,17 @@
   flex: none;
   width: 56px;
 }
-.pad-numbers label:hover,
-.criterion-half:hover {
-  box-shadow: inset 0 0 0 1px var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  .pad-numbers label:hover,
+  .criterion-half:hover {
+    box-shadow: inset 0 0 0 1px var(--ink-3);
+  }
 }
 .pad-numbers label:has(:checked),
 .criterion-half[aria-pressed='true'] {
   background: var(--ink);
   color: var(--ground);
+  --press: color-mix(in srgb, var(--ground) 20%, transparent);
 }
 .pad-numbers label:has(:focus-visible) {
   z-index: 1;
@@ -391,8 +394,10 @@
   font-weight: 700;
   cursor: pointer;
 }
-.sheet-note-button:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .sheet-note-button:hover {
+    color: var(--ink);
+  }
 }
 /* The save button stays within reach above the tab bar. */
 .sheet-actions {
@@ -431,10 +436,12 @@
   min-width: 0;
   font-weight: 700;
 }
-.table-now button:hover .table-now-name {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .table-now button:hover .table-now-name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
 }
 .table-now svg {
   color: var(--ink-2);
@@ -485,9 +492,11 @@
   background: var(--surface);
   font-weight: 700;
 }
-.day-nav a:hover {
-  border-color: var(--ink-3);
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .day-nav a:hover {
+    border-color: var(--ink-3);
+    background: var(--surface-2);
+  }
 }
 .day-nav a > span:not(.door-tab, .sr-only) {
   overflow: hidden;

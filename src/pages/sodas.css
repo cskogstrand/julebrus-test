@@ -51,8 +51,10 @@
 .sd-pop > summary::-webkit-details-marker {
   display: none;
 }
-.sd-pop > summary:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  .sd-pop > summary:hover {
+    border-color: var(--ink-3);
+  }
 }
 .sd-pop-panel {
   position: absolute;
@@ -79,8 +81,10 @@
   border-radius: var(--r-control);
   cursor: pointer;
 }
-.sd-check:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .sd-check:hover {
+    background: var(--surface-2);
+  }
 }
 
 /* The table */
@@ -90,8 +94,10 @@
 .sd-table tbody tr.sd-row {
   position: relative;
 }
-.sd-table tbody tr.sd-row:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .sd-table tbody tr.sd-row:hover {
+    background: var(--surface-2);
+  }
 }
 .sd-table tbody tr.sd-first {
   background: var(--butter);
@@ -116,7 +122,11 @@
 .sd-table thead th.num button {
   flex-direction: row-reverse;
 }
-.sd-table thead th button:hover,
+@media (hover: hover) and (pointer: fine) {
+  .sd-table thead th button:hover {
+    color: var(--ink);
+  }
+}
 .sd-table thead th[aria-sort] button {
   color: var(--ink);
 }
@@ -176,10 +186,12 @@
 .sd-name[aria-expanded='true'] .sd-chevron {
   transform: rotate(180deg);
 }
-.sd-row:hover .sd-name > span {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .sd-row:hover .sd-name > span {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
 }
 .sd-sub {
   color: var(--ink-2);
@@ -196,8 +208,10 @@
   border-radius: var(--r-pill);
   cursor: pointer;
 }
-.sd-pick:hover {
-  background: var(--surface);
+@media (hover: hover) and (pointer: fine) {
+  .sd-pick:hover {
+    background: var(--surface);
+  }
 }
 .sd-pick:has(:focus-visible) {
   outline: 2px solid var(--focus);
@@ -407,7 +421,9 @@
   border-radius: var(--r-pill);
   vertical-align: middle;
 }
-.sd-compare thead button:hover {
-  background: var(--surface);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .sd-compare thead button:hover {
+    background: var(--surface);
+    color: var(--ink);
+  }
 }

@@ -45,6 +45,8 @@
 
   --band-tab: color-mix(in srgb, var(--ground) 45%, var(--band));
   --primary-hover: color-mix(in srgb, var(--primary) 88%, var(--ink));
+  /* Laid over a control while it is pressed. */
+  --press: color-mix(in srgb, var(--ink) 10%, transparent);
 
   --font: 'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif;
   --t-12: 0.75rem;
@@ -63,8 +65,9 @@
   /* Small things under 32px tall: door tabs, thumbnails, colour swatches. */
   --r-tight: 8px;
   --gutter: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
-  /* Height of the fixed mobile tab bar; 0 where there is none. Offset fixed and sticky bottoms by it. */
-  --tabbar: 0px;
+  /* What the bottom of the screen takes: the fixed mobile tab bar, or only the home indicator where there is
+     none. Offset fixed and sticky bottoms by it. */
+  --tabbar: env(safe-area-inset-bottom, 0px);
   /* Compact controls: 36px under a mouse, 44px on touch screens. */
   --compact: 36px;
 }
@@ -224,6 +227,7 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
   scrollbar-color: var(--numeral) transparent;
 }
 body {
@@ -322,7 +326,23 @@ select,
 summary,
 label {
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
+}
+/* Holding a control never selects its label or opens the link preview. Links in running content still do. */
+button,
+summary,
+label:has(input),
+.brand,
+.bar-link,
+.back-link,
+.menu-item,
+.button,
+.tabs a,
+.segmented a,
+.day-nav a,
+a.door {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 a,
 button,
@@ -334,6 +354,45 @@ summary {
     background-color 150ms ease-out,
     border-color 150ms ease-out,
     color 150ms ease-out;
+}
+/* Press feedback for every control, in place of the browser's tap highlight. It lies on top of the control's own
+   fill, so it has to win over each component's `background`. */
+:is(a[href], button, summary:not(.sd-pop > *), label:has(input)):active {
+  background-image: linear-gradient(var(--press) 0 0) !important;
+}
+:where(a:active, button:active, summary:active, label:active) {
+  border-radius: var(--r-tight);
+}
+/* Fields that open a picker. The selects draw their chevron as a background image. */
+:is(select, .sd-pop > summary, input[type='date'], input[type='color']):active {
+  background-color: color-mix(in srgb, var(--ink) 10%, var(--surface-2));
+}
+/* A link that covers a whole card or row tints all of it, not just the name. */
+:is(.calendar-info :is(h2, h3) a, .res-name, .sd-name):active {
+  background-image: none !important;
+}
+:is(.calendar-info :is(h2, h3) a, .res-name, .sd-name):active::after {
+  background: var(--press);
+}
+/* Controls that run to the edge of their text get some air around it. */
+:is(
+  .checklist a,
+  .standing a,
+  .left li > a,
+  .table-now button,
+  .fold > summary,
+  .back-link,
+  .sheet-note-button,
+  .check,
+  .option-check
+):active {
+  box-shadow:
+    -8px 0 var(--press),
+    8px 0 var(--press);
+}
+/* The picture covers the button's own fill. */
+.bottle-zoom:active {
+  opacity: 0.7;
 }
 :focus-visible {
   outline: 2px solid var(--focus);
@@ -370,8 +429,10 @@ summary {
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
-.link:hover {
-  text-decoration-color: currentColor;
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
 }
 .sr-only,
 .skip:not(:focus) {
@@ -465,8 +526,10 @@ summary {
   color: var(--ink-2);
   font-weight: 700;
 }
-.back-link:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .back-link:hover {
+    color: var(--ink);
+  }
 }
 
 main:focus {
@@ -475,6 +538,7 @@ main:focus {
 
 /* Global bar */
 .bar {
+  padding-top: env(safe-area-inset-top, 0px);
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
@@ -509,7 +573,11 @@ main:focus {
   color: var(--ink-2);
   font-weight: 700;
 }
-.bar-link:hover,
+@media (hover: hover) and (pointer: fine) {
+  .bar-link:hover {
+    color: var(--ink);
+  }
+}
 .bar-link[aria-current] {
   color: var(--ink);
 }
@@ -528,10 +596,12 @@ main:focus {
   border-radius: var(--r-pill);
   color: var(--ink-2);
 }
-.search-trigger:hover,
-.icon-button:hover {
-  background: var(--surface-2);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .search-trigger:hover,
+  .icon-button:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
 }
 .search-trigger span,
 .search-trigger kbd {
@@ -574,7 +644,11 @@ kbd {
   color: var(--ink);
   font-weight: 700;
 }
-.menu-trigger:hover,
+@media (hover: hover) and (pointer: fine) {
+  .menu-trigger:hover {
+    background: var(--surface-2);
+  }
+}
 .menu-trigger[aria-expanded='true'] {
   background: var(--surface-2);
 }
@@ -607,8 +681,10 @@ kbd {
   font-weight: 700;
   text-align: left;
 }
-.menu-item:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover {
+    background: var(--surface-2);
+  }
 }
 .menu-item small {
   margin-left: auto;
@@ -720,7 +796,11 @@ kbd {
   padding: 3px 18px;
   border-radius: var(--r-pill);
 }
-.tabs a:hover,
+@media (hover: hover) and (pointer: fine) {
+  .tabs a:hover {
+    color: var(--ink);
+  }
+}
 .tabs [aria-current] {
   color: var(--ink);
 }
@@ -740,6 +820,13 @@ kbd {
     scroll-padding-bottom: calc(73px + env(safe-area-inset-bottom));
   }
 }
+/* Android shrinks the page when the keyboard opens; without this the tab bar would ride on top of the keyboard.
+   --tabbar keeps its height, so nothing moves under a finger on its way to a button. */
+@media (max-width: 759px) and (pointer: coarse) and (min-aspect-ratio: 2/3) {
+  .in-test:has(textarea:focus, input:focus:not([type='checkbox'], [type='radio'], [type='file'])) .tabs {
+    visibility: hidden;
+  }
+}
 
 /* Buttons */
 .button {
@@ -757,8 +844,10 @@ kbd {
   line-height: 1.2;
   text-align: center;
 }
-.button:hover {
-  background: var(--primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    background: var(--primary-hover);
+  }
 }
 .button:active {
   transform: translateY(1px);
@@ -768,28 +857,34 @@ kbd {
   background: var(--surface);
   color: var(--ink);
 }
-.button.secondary:hover {
-  border-color: var(--ink-3);
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .button.secondary:hover {
+    border-color: var(--ink-3);
+    background: var(--surface-2);
+  }
 }
 .button.quiet {
   padding-inline: 12px;
   background: none;
   color: var(--ink);
 }
-.button.quiet:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .button.quiet:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
 }
 .button.danger {
   border-color: var(--danger);
   background: var(--surface);
   color: var(--danger);
 }
-.button.danger:hover {
-  background: var(--danger);
-  color: var(--on-primary);
+@media (hover: hover) and (pointer: fine) {
+  .button.danger:hover {
+    background: var(--danger);
+    color: var(--on-primary);
+  }
 }
 .button.compact {
   min-height: var(--compact);
@@ -812,10 +907,12 @@ textarea {
   background-color: var(--surface-2);
   color: var(--ink);
 }
-input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']):hover,
-select:hover,
-textarea:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']):hover,
+  select:hover,
+  textarea:hover {
+    border-color: var(--ink-3);
+  }
 }
 textarea {
   min-height: 88px;
@@ -917,8 +1014,10 @@ input[type='date'] {
   background: var(--surface);
   cursor: pointer;
 }
-.choice:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  .choice:hover {
+    border-color: var(--ink-3);
+  }
 }
 .choice:has(:checked) {
   border-color: var(--ink);
@@ -967,8 +1066,10 @@ input[type='date'] {
   white-space: nowrap;
   cursor: pointer;
 }
-.segmented > :hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .segmented > :hover {
+    color: var(--ink);
+  }
 }
 .segmented > [aria-current],
 .segmented > [aria-pressed='true'],
@@ -1227,6 +1328,7 @@ img.bottle {
   border-radius: 0;
   background: #000;
   color: #fff;
+  --press: rgb(255 255 255 / 0.2);
 }
 .photo-view .dialog-body {
   height: 100%;
@@ -1395,6 +1497,8 @@ img.bottle-l {
   /* Positioned, so visually hidden labels inside scroll with the table instead of widening the page. */
   position: relative;
   overflow-x: auto;
+  /* Sideways only: a drag up or down on the table still scrolls the page. */
+  overscroll-behavior-x: contain;
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--surface);
@@ -1553,6 +1657,7 @@ img.bottle-l {
   background: var(--ink);
   box-shadow: var(--shadow);
   color: var(--ground);
+  --press: color-mix(in srgb, var(--ground) 20%, transparent);
   font-size: var(--t-14);
   font-weight: 700;
   pointer-events: auto;
@@ -1573,6 +1678,7 @@ img.bottle-l {
   max-height: min(88dvh, 720px);
   padding: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--surface);
@@ -1585,8 +1691,10 @@ img.bottle-l {
 .dialog::backdrop {
   background: none;
 }
-body:has(dialog[open]) {
+/* The page behind a dialog stays put, and a pull does not reload it and lose what was typed. */
+:root:has(dialog[open]) {
   overflow: hidden;
+  overscroll-behavior: none;
 }
 .dialog-body {
   display: grid;
@@ -1632,6 +1740,7 @@ body:has(dialog[open]) {
   max-height: min(50dvh, 420px);
   margin: 0 -8px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 .search-results a {
@@ -1642,7 +1751,11 @@ body:has(dialog[open]) {
   padding: 6px 8px;
   border-radius: var(--r-control);
 }
-.search-results a:hover,
+@media (hover: hover) and (pointer: fine) {
+  .search-results a:hover {
+    background: var(--surface-2);
+  }
+}
 .search-results a:focus-visible {
   background: var(--surface-2);
 }
@@ -1723,10 +1836,12 @@ body:has(dialog[open]) {
 .podium-1 a {
   font-size: var(--t-16);
 }
-.podium a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .podium a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
 }
 .finale-tally {
   color: var(--ink-2);
@@ -1826,8 +1941,10 @@ body:has(dialog[open]) {
     background: var(--surface-2);
     text-align: left;
   }
-  .search-trigger:hover {
-    border-color: var(--ink-3);
+  @media (hover: hover) and (pointer: fine) {
+    .search-trigger:hover {
+      border-color: var(--ink-3);
+    }
   }
   .search-trigger span {
     display: block;
@@ -1879,9 +1996,11 @@ body:has(dialog[open]) {
     background: var(--band-tab);
     font-size: var(--t-16);
   }
-  .tabs a:hover {
-    background: color-mix(in srgb, var(--ground) 70%, var(--band));
-    color: var(--band-ink);
+  @media (hover: hover) and (pointer: fine) {
+    .tabs a:hover {
+      background: color-mix(in srgb, var(--ground) 70%, var(--band));
+      color: var(--band-ink);
+    }
   }
   .tabs [aria-current] {
     background: var(--ground);

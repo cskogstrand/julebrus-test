@@ -113,6 +113,12 @@
 .code {
   font-size: var(--t-14);
 }
+/* iOS zooms the page into a field with text under 16px. */
+@media (pointer: coarse) {
+  .code {
+    font-size: var(--t-16);
+  }
+}
 .copy-row:has(.code) {
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;

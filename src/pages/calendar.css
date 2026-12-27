@@ -32,13 +32,15 @@
   display: grid;
   gap: 4px;
 }
-.today-title :is(h2, h3) a:hover,
-.standing a:hover,
-.today-bonus-name:hover b,
-.checklist a:hover b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .today-title :is(h2, h3) a:hover,
+  .standing a:hover,
+  .today-bonus-name:hover b,
+  .checklist a:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
 }
 .today-title h3 {
   font-size: var(--t-22);
@@ -75,8 +77,13 @@
   display: block;
   border-radius: var(--r-pill);
 }
-.today-people a:hover .person {
-  border-color: var(--ink-3);
+.today-people a:active .person {
+  background-image: linear-gradient(var(--press) 0 0);
+}
+@media (hover: hover) and (pointer: fine) {
+  .today-people a:hover .person {
+    border-color: var(--ink-3);
+  }
 }
 .today-bonus {
   display: grid;
@@ -201,9 +208,11 @@
   border-radius: var(--r-control);
   text-align: center;
 }
-a.door[href]:hover,
-button.door:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  a.door[href]:hover,
+  button.door:hover {
+    border-color: var(--ink-3);
+  }
 }
 a.door[href]:active,
 button.door:active {
@@ -249,8 +258,10 @@ button.door:active {
   pointer-events: auto;
   cursor: default;
 }
-button.door.closed:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  button.door.closed:hover {
+    border-color: var(--ink-3);
+  }
 }
 .door-eye,
 .door-peeked {
@@ -337,9 +348,11 @@ button.door.closed:hover {
 .blank .door-flag {
   border: 1px solid var(--line);
 }
-a.door.blank:hover {
-  border-style: solid;
-  background: var(--surface);
+@media (hover: hover) and (pointer: fine) {
+  a.door.blank:hover {
+    border-style: solid;
+    background: var(--surface);
+  }
 }
 .door-add {
   display: inline-flex;
@@ -469,8 +482,10 @@ a.door.blank:hover {
   box-shadow: none;
   color: var(--on-ribbon-small);
 }
-a.door.today:hover {
-  border-color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  a.door.today:hover {
+    border-color: var(--ink);
+  }
 }
 .today .door-numeral {
   color: inherit;

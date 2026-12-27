@@ -3,16 +3,16 @@
   display: grid;
   gap: 16px;
 }
-.calendar-card:hover {
-  border-color: var(--ink-3);
+@media (hover: hover) and (pointer: fine) {
+  .calendar-card:hover {
+    border-color: var(--ink-3);
+  }
 }
 .calendar-card:has(:is(h2, h3) a:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .calendar-info {
-  position: relative;
-  isolation: isolate;
   display: grid;
   align-content: center;
   gap: 4px;

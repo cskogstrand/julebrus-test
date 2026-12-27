@@ -82,10 +82,12 @@
   color: var(--ink-2);
   font-size: var(--t-14);
 }
-.res-missing li:hover .res-name {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .res-missing li:hover .res-name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
 }
 /* Above the link that covers the row. */
 .res-missing .link {
@@ -149,13 +151,15 @@
 .res-table tbody tr {
   position: relative;
 }
-.res-table tbody tr:hover {
-  background: var(--surface-2);
-}
-.res-table tbody tr:hover .res-name {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .res-table tbody tr:hover {
+    background: var(--surface-2);
+  }
+  .res-table tbody tr:hover .res-name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
 }
 .res-table tbody tr.res-top-1 {
   background: var(--butter);
@@ -187,7 +191,11 @@
 .res-table thead th.num button {
   flex-direction: row-reverse;
 }
-.res-table thead th button:hover,
+@media (hover: hover) and (pointer: fine) {
+  .res-table thead th button:hover {
+    color: var(--ink);
+  }
+}
 .res-table thead th[aria-sort] button {
   color: var(--ink);
 }
@@ -390,10 +398,12 @@
   height: 24px;
   font-size: var(--t-12);
 }
-.res-matrix thead a:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .res-matrix thead a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 .res-matrix.table tbody :is(th, td) {
   height: 44px;
@@ -421,8 +431,10 @@
   z-index: 3;
   background: var(--surface-2);
 }
-.res-matrix tbody tr:hover > * {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .res-matrix tbody tr:hover > * {
+    background: var(--surface-2);
+  }
 }
 .res-matrix tbody .col-points {
   color: var(--ink);

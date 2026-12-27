@@ -34,9 +34,11 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.row-action:hover {
-  border-color: var(--ink-3);
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .row-action:hover {
+    border-color: var(--ink-3);
+    background: var(--surface-2);
+  }
 }
 .row-action:active {
   transform: translateY(1px);
@@ -46,14 +48,18 @@
   background: none;
   color: var(--ink-2);
 }
-.row-action.quiet:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .row-action.quiet:hover {
+    color: var(--ink);
+  }
 }
 .row-action.danger {
   color: var(--danger);
 }
-.row-action.danger:hover {
-  border-color: var(--danger);
+@media (hover: hover) and (pointer: fine) {
+  .row-action.danger:hover {
+    border-color: var(--danger);
+  }
 }
 
 
@@ -104,8 +110,10 @@
   font: inherit;
   text-align: left;
 }
-.soda-picker-brand button:hover:enabled {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .soda-picker-brand button:hover:enabled {
+    background: var(--surface-2);
+  }
 }
 .soda-picker-brand button:disabled {
   color: var(--ink-2);

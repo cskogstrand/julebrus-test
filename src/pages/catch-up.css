@@ -14,10 +14,12 @@
   min-height: 52px;
   padding: 4px 0;
 }
-.left li > a:hover b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .left li > a:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
 }
 .left-text {
   display: grid;

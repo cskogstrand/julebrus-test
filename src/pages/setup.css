@@ -55,13 +55,16 @@
   min-height: 56px;
   padding: 6px 16px;
   border: 0;
+  border-radius: 0;
   background: none;
   color: var(--ink);
   font: inherit;
   text-align: left;
 }
-.soda-rows button:hover {
-  background: var(--surface-2);
+@media (hover: hover) and (pointer: fine) {
+  .soda-rows button:hover {
+    background: var(--surface-2);
+  }
 }
 .soda-rows button:focus-visible {
   outline-offset: -3px;
