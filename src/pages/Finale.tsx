@@ -48,7 +48,9 @@ export function Finale({
   return (
     <section className="card finale" aria-labelledby="finale-title">
       <h2 id="finale-title" tabIndex={-1}>
-        {left.length ? listed.format(leaders) + ' leder' : first.length > 1 ? 'Delt førsteplass' : 'Vinneren er kåret'}
+        {left.length || first.length < 2
+          ? listed.format(leaders) + (left.length ? ' leder' : ' vant')
+          : 'Delt førsteplass'}
       </h2>
       {left.length > 0 && (
         <p>
