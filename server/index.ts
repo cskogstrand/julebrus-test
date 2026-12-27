@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -18,6 +19,7 @@ import {
   needsSetup,
   sameSecret,
   renewSession,
+  resetPassword,
   sessionUser,
   setSession,
   signPicture,
@@ -544,8 +546,9 @@ export function createApp(options: ServerOptions) {
         )
         transaction(db, () => {
           requireAdmin(db, request)
+          // The last password reset stays noted, or a setting left in place would act again.
           db.exec(
-            'DELETE FROM sessions; DELETE FROM tokens; DELETE FROM tests; DELETE FROM users; DELETE FROM settings; DELETE FROM products;',
+            "DELETE FROM sessions; DELETE FROM tokens; DELETE FROM tests; DELETE FROM users; DELETE FROM settings WHERE key<>'passwordReset'; DELETE FROM products;",
           )
         })
         setSession(db, request, response, null, secure)
@@ -635,7 +638,7 @@ export function createApp(options: ServerOptions) {
     for (const listener of listeners) listener.end()
     db.close()
   })
-  return { server, setupRequired: needsSetup(db), setupKey }
+  return { server, setupRequired: needsSetup(db), setupKey, resetPassword: (name: string) => resetPassword(db, name) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -648,6 +651,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         : `Oppsettsnøkkel for første administrator: ${key}`,
     )
   }
+  // The app's options in Home Assistant. Elsewhere the same choices are environment variables.
+  const optionsFile = '/data/options.json'
+  const choices: { reset_password_for?: string } = existsSync(optionsFile)
+    ? JSON.parse(readFileSync(optionsFile, 'utf8'))
+    : {}
   const app = createApp({
     databasePath: process.env.JULEBRUS_DB || resolve('data/julebrus.sqlite'),
     setupKey: process.env.JULEBRUS_SETUP_KEY,
@@ -656,6 +664,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       process.env.COOKIE_SECURE === 'true' || process.env.PUBLIC_ORIGIN?.startsWith('https://'),
     publicOrigin: process.env.PUBLIC_ORIGIN,
   })
+  const reset = await app.resetPassword(process.env.JULEBRUS_RESET_PASSWORD_FOR || choices.reset_password_for || '')
+  if (reset) console.log(reset)
   app.server.listen(port, host, () => {
     console.log(`Brusklubben lytter på http://${host}:${port}`)
     if (app.setupRequired) printSetupKey(app.setupKey)

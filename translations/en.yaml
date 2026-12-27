@@ -1,0 +1,8 @@
+configuration:
+  reset_password_for:
+    name: New password for
+    description: >-
+      Forgot the password? Enter the username, save and restart the app. The new password is in the Log tab.
+      Empty the field afterwards.
+network:
+  3000/tcp: Brusklubben on the home network (HTTP)

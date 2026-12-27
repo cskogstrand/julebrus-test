@@ -1910,6 +1910,68 @@ test('gjetting på nåværende passord teller mot innloggingsgrensen', async () 
   }
 })
 
+test('et glemt passord kan nullstilles utenfra, én gang per innstilling', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-passord-'))
+  const databasePath = join(dir, 'p.sqlite')
+  // What a start with the setting `name` prints, and the app after it.
+  const boot = async (name: string) => {
+    const app = createApp({ databasePath, setupKey: 'local-test-key' })
+    const printed = await app.resetPassword(name)
+    await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
+    return { printed, server: app.server, base: 'http://127.0.0.1:' + (app.server.address() as AddressInfo).port }
+  }
+  const login = async (base: string, password: string) =>
+    (await client(base).send('/login', { ...adminAccount, password })).status
+  try {
+    let app = await boot('')
+    assert.equal(app.printed, undefined)
+    const { owner } = await family(app.base)
+    const { id: ownerId } = (await owner.state()).user!
+    const db = openStore(databasePath)
+    const sessions = () => db.prepare('SELECT userId FROM sessions').all().map((row) => row.userId)
+    assert.equal(sessions().length, 3)
+    await stop(app.server)
+
+    app = await boot('Leder ')
+    const password = /^Nytt passord for «leder»: (\S+) /.exec(app.printed ?? '')![1]
+    assert.equal(sessions().length, 2)
+    assert.ok(sessions().includes(ownerId))
+    assert.equal(await login(app.base, adminAccount.password), 401)
+    assert.equal(await login(app.base, password), 200)
+    await stop(app.server)
+
+    // The setting is still there at the next start, also after everything was deleted and set up again.
+    app = await boot('leder')
+    assert.equal(app.printed, undefined)
+    const admin = client(app.base)
+    await admin.ok('/login', { ...adminAccount, password })
+    await admin.ok('/admin/clear', { confirmation: 'SLETT ALT' })
+    await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    await stop(app.server)
+    app = await boot('leder')
+    assert.equal(app.printed, undefined)
+    assert.equal(await login(app.base, adminAccount.password), 200)
+    await stop(app.server)
+
+    // A name nobody has changes nothing and tells who the administrators are.
+    app = await boot('ledre')
+    assert.match(app.printed ?? '', /^Fant ingen konto .*«ledre»\. Administratorer: leder\./)
+    assert.equal(await login(app.base, adminAccount.password), 200)
+    await stop(app.server)
+
+    // Emptied and filled in again, it acts again.
+    app = await boot('')
+    assert.equal(app.printed, undefined)
+    await stop(app.server)
+    app = await boot('leder')
+    assert.match(app.printed ?? '', /^Nytt passord/)
+    await stop(app.server)
+    db.close()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('administrator endrer brukere, og minst én administrator består', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'brus-brukere-'))
   const database = join(dir, 'brukere.sqlite')

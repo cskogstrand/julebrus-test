@@ -1,0 +1,8 @@
+configuration:
+  reset_password_for:
+    name: Nytt passord for
+    description: >-
+      Glemt passordet? Skriv brukernavnet, lagre og start appen på nytt. Det nye passordet står i fanen Logg.
+      Tøm feltet etterpå.
+network:
+  3000/tcp: Brusklubben på nettet hjemme (HTTP)
