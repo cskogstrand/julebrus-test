@@ -127,7 +127,7 @@ Her er adressen til kalenderen, API-nøklene og oppsettet for sensorer. Se [Home
 ### Data
 
 - **Last ned kalenderne** gir en fil med kalendere, deltakere med brukernavn, bruser, bilder, poeng, notater og aktivitet. Kontoer, passord, profilbilder, API-nøkler og valglister er ikke med.
-- **Hent inn kalendere** leser en slik fil på opptil 32 MB. Lag kontoene med samme brukernavn først, ellers blir deltakerne gjester. Poengene er med uansett. Mangler testlederen, blir du testleder. Kalendere som er like, hoppes over. Er en av dem endret her, hentes ingenting inn. Eldre filer virker også.
+- **Hent inn kalendere** leser en slik fil på opptil 64 MB. Lag kontoene med samme brukernavn først, ellers blir deltakerne gjester. Poengene er med uansett. Mangler testlederen, blir du testleder. Kalendere som er like, hoppes over. Er en av dem endret her, hentes ingenting inn. Eldre filer virker også.
 - **Slett alt** sletter kalendere, poeng, bruser, kontoer og API-nøkler, og setter valglistene tilbake til standard. Skriv `SLETT ALT` for å bekrefte. Etterpå setter du opp appen på nytt med oppsettsnøkkelen, som står i loggen eller i `JULEBRUS_SETUP_KEY`.
 
 Filen har ikke kontoer. For å ta vare på alt, bruk sikkerhetskopien i [drift og utvikling](utvikling.md#lagring-og-kontroll).

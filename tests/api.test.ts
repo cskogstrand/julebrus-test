@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -702,6 +702,43 @@ test('administrator eksporterer JSON, tømmer databasen og importerer filen ette
     assert.deepEqual(restored.scores, old.scores)
     assert.equal(standings(restored)[0].count, 1)
     assert.equal(restored.ownerId, (await admin.state()).user?.id)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('appen leser sin egen eksport også når bildene fyller mer enn 32 MB', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const admin = client(base)
+    await admin.ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    const soda = { brand: 'Merke', color: '', sugar: '', container: '' }
+    const products = Array.from({ length: 70 }, (_, i) => ({ id: 'p' + i, name: 'Brus ' + i, ...soda }))
+    const file = {
+      format: 'brusklubben',
+      version: 3,
+      exportedAt: new Date().toISOString(),
+      users: [{ id: 'gammel', username: 'noen' }],
+      products,
+      productPhotos: products.map(({ id }) => {
+        const jpeg = Buffer.concat([Buffer.from('ffd8ff', 'hex'), randomBytes(maxPhotoBytes - 5), Buffer.from('ffd9', 'hex')])
+        const hash = createHash('sha256').update(jpeg).digest('hex')
+        return { productId: id, id: hash, date: '2026-12-01', jpeg: jpegPrefix + jpeg.toString('base64') }
+      }),
+      tests: [{
+        source: null,
+        test: {
+          ...testData, id: 'stor', ownerId: 'gammel', participants: [], scores: [], activity: [],
+          entries: products.map(({ id, name }) => ({
+            id: 'e' + id, productId: id, name, date: '2026-12-01', bonus: true, color: '', sugar: '', container: '',
+          })),
+        },
+      }],
+    }
+    assert.deepEqual(await admin.ok('/admin/import', file), { importedTests: 1, skippedTests: 0 })
+    const backup = await admin.ok('/admin/export')
+    assert.ok(JSON.stringify(backup).length > 32 * 1024 * 1024)
+    assert.deepEqual(await admin.ok('/admin/import', backup), { importedTests: 0, skippedTests: 1 })
   } finally {
     await stop(server)
   }

@@ -506,7 +506,9 @@ export function createApp(options: ServerOptions) {
         'Åpne appen på den vanlige adressen og prøv igjen.',
       )
       let byteLimit
-      if (path === '/api/admin/import') byteLimit = 32 * 1024 * 1024
+      // shortcut: the whole file is held in memory, about four times its size at the peak. 64 MiB takes 360 to
+      // 420 MiB, twice that kills a process limited to 512. Read it as a stream when files get larger.
+      if (path === '/api/admin/import') byteLimit = 64 * 1024 * 1024
       if (path === '/api/admin/options') byteLimit = 64 * 1024
       // Bodies that can carry a photo: a soda, the test's header picture, an account picture, a
       // product photo.
