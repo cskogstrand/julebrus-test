@@ -17,7 +17,8 @@ import {
 } from 'lucide-react'
 import type { AppState, SodaOptions, TasteTest, User } from '../shared/types'
 import { ApiError, newestOnly, post } from './api'
-import { confirmDiscard, forgetUnsaved, onAsk, unsavedMessage } from './unsaved'
+import { confirmDiscard, discardUnsaved, forgetUnsaved, onAsk, unsavedMessage } from './unsaved'
+import { forgetDrafts } from './pages/drafts'
 import { appVersion } from './version'
 import { dateLabel, osloToday, periodLabel } from './format'
 import {
@@ -617,7 +618,13 @@ function App() {
         // Step back to the page with unsaved work and ask before leaving it.
         reverting.current = true
         const to = location.hash
-        setLeave({ message, discard: () => go(to) })
+        setLeave({
+          message,
+          discard: () => {
+            discardUnsaved()
+            go(to)
+          },
+        })
         history.go(steps)
         return
       }
@@ -717,6 +724,7 @@ function App() {
     leaving.current = true
     try {
       await post('logout')
+      if (user) forgetDrafts(user.id)
       await reload()
       // The next person to log in starts on their own page, not on this one.
       go(links.login, true)
@@ -764,7 +772,8 @@ function App() {
     const inTest = { ...props, test }
     switch (route.page) {
       case 'day':
-        return <Day key={route.date} {...inTest} />
+        // By account too: what one person has entered must not follow the page to the next.
+        return <Day key={[user!.id, test.id, route.date].join('/')} {...inTest} />
       case 'results':
         return <Results {...inTest} />
       case 'people':
