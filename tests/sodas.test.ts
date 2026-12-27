@@ -10,6 +10,7 @@ import {
   readView,
   sorted,
   tastings,
+  uses,
 } from '../src/pages/sodas-data.ts'
 
 const entry = (id: string, date: string, extra: Partial<Entry> = {}): Entry => ({
@@ -130,6 +131,26 @@ test('snittet er over alle vurderinger, ikke over smakingene', () => {
       ['now', 10, 1],
     ],
   )
+})
+
+test('julescore er snittet av kalenderne som har den, og mangler ellers', () => {
+  const plain = (entryId: string, value: number): Score => {
+    const { christmas: _, ...rest } = score(entryId, 'x', value)
+    return rest
+  }
+  const summer = calendar(
+    'summer',
+    '2027',
+    [linked('s', '2027-12-01', 'p-ringnes', 'Ringnes', 'Julebrus'), entry('t', '2027-12-02', { name: 'Solo Julebrus' })],
+    [plain('s', 3), plain('t', 5)],
+    { christmasScore: false },
+  )
+  assert.deepEqual([old, summer].map((test) => uses(test, 'christmas')), [true, false])
+  const rows = group(tastings([old, summer], () => false, '2027-12-10'), 'produkt')
+  const both = rows.find((row) => row.key === 'p.p-ringnes')!
+  assert.deepEqual([both.taste, both.christmas, both.average], [5.5, 8, 5.5])
+  const only = rows.find((row) => row.brand === 'Solo')!
+  assert.deepEqual([only.taste, only.christmas, only.average], [5, null, 5])
 })
 
 test('like poeng deler plass, og plassen regnes blant radene som vises', () => {

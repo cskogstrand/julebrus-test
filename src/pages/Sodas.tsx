@@ -7,9 +7,9 @@ import { aheadText, average, canManage, doorNumber, links, scoreAverage, testSta
 import type { PageProps } from '../model'
 import { Bottle, Button, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
 import { Podium } from './Podium'
-import { Crit, Missing, SortHeads, SortSelect } from './Results'
+import { Crit, Missing, SortHeads, SortSelect, Unused, listed } from './Results'
 import type { Column } from './Results'
-import { calendarLabels, chronological, filtered, label, readView, sortNames, sorted, tastings } from './sodas-data'
+import { calendarLabels, chronological, filtered, label, readView, sortNames, sorted, tastings, uses } from './sodas-data'
 import type { SodaRow, Sort, SortKey } from './sodas-data'
 import './sodas.css'
 
@@ -22,6 +22,7 @@ const columns: Column<SortKey>[] = [
 ]
 const mineColumn: Column<SortKey> = { key: 'mine', label: 'Du', first: 'desc', className: 'num col-mine' }
 
+const byRank: Sort = { key: 'rank', dir: 'asc' }
 const maxCompare = 6
 const filterKeys = ['q', 'kalender', 'merke', 'farge', 'sukker', 'emballasje', 'min']
 
@@ -184,7 +185,7 @@ function Detail({ row, labels, mine }: { row: SodaRow; labels: Map<string, strin
               const value = mean(t.scores, key)
               return (
                 <td className="num sd-wide" key={key}>
-                  {value == null ? <Missing /> : points(value)}
+                  {!uses(t.test, key) ? <Unused /> : value == null ? <Missing /> : points(value)}
                 </td>
               )
             })}
@@ -258,14 +259,16 @@ export default function Sodas(p: PageProps) {
   const tests = [...new Set(all.map((t) => t.test))].sort(chronological)
   const labels = calendarLabels(tests)
   const view = filtered(all, level, filters)
-  const rows = sorted(view.rows, sort)
+  const shownCriteria = criteria.filter(([key]) => view.rows.some((row) => row[key] != null))
+  // A link may sort by a criterion that none of the calendars shown here has.
+  const noSuch = criteria.some(([key]) => key === sort.key) && !shownCriteria.some(([key]) => key === sort.key)
+  const rows = sorted(view.rows, noSuch ? byRank : sort)
   const active = filterKeys.some((key) => key in query)
   // Old links may sort by the number of ratings, which no longer has a column of its own.
-  const shownSort: Sort = sort.key === 'ratings' ? { ...sort, key: 'calendars' } : sort
+  const shownSort: Sort = noSuch ? byRank : sort.key === 'ratings' ? { ...sort, key: 'calendars' } : sort
   // A column with nothing to tell the sodas apart by stays away, unless they are sorted by it.
   const told = (key: SortKey, tells: (row: SodaRow) => boolean) =>
     shownSort.key === key || view.rows.some(tells)
-  const shownCriteria = criteria.filter(([key]) => told(key, (row) => row[key] != null))
   const mine = told('mine', (row) => row.mine != null)
   const cals = told('calendars', (row) => row.calendars.length > 1)
   const shownColumns = [...columns, ...(mine ? [mineColumn] : [])].filter(({ key }) =>
@@ -376,7 +379,7 @@ export default function Sodas(p: PageProps) {
           <SortSelect columns={shownColumns} sort={shownSort} setSort={setSort} />
           <table className="table sd-table" role="table">
             <caption className="sr-only">
-              Alle bruser, etter snittet av lukt, smak, konsistens og julescore.
+              Alle bruser, etter snittet av {listed(shownCriteria)}.
             </caption>
             <thead role="rowgroup">
               <tr role="row">
@@ -436,7 +439,12 @@ export default function Sodas(p: PageProps) {
                       </td>
                     )}
                     {shownCriteria.map(([key, name]) => (
-                      <Crit key={key} label={name} value={row[key]} />
+                      <Crit
+                        key={key}
+                        label={name}
+                        value={row[key]}
+                        unused={!row.tastings.some((t) => uses(t.test, key))}
+                      />
                     ))}
                     <td role="cell" className="num col-points">
                       {row.average == null ? <Missing /> : points(row.average)}
