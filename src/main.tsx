@@ -443,6 +443,7 @@ function App() {
   const [update, setUpdate] = useState('')
   // Someone was logged in here, and the session is gone without them logging out.
   const [ended, setEnded] = useState(false)
+  const leaving = useRef(false)
   const [, setPeeks] = useState(0)
 
   const identity = useRef<string | null>(null)
@@ -476,7 +477,7 @@ function App() {
       // On screen before the caller goes on: a route change right after would otherwise render first,
       // without the calendar it leads to.
       flushSync(() => {
-        if (identity.current !== userId) setEnded(!userId && !!identity.current)
+        if (identity.current !== userId) setEnded(!userId && !!identity.current && !leaving.current)
         identity.current = userId
         setState(json)
         setReady(true)
@@ -713,15 +714,17 @@ function App() {
   }, [title])
 
   async function logOut() {
+    leaving.current = true
     try {
       await post('logout')
       await reload()
-      setEnded(false)
       // The next person to log in starts on their own page, not on this one.
       go(links.login, true)
       notify('Du er logget ut.')
     } catch (cause) {
       notify(cause instanceof Error ? cause.message : 'Kunne ikke logge ut. Prøv igjen.', true)
+    } finally {
+      leaving.current = false
     }
   }
 

@@ -85,7 +85,7 @@ export default function Auth(p: PageProps & { ended: boolean }) {
         </p>
       </div>
       <div className="stack">
-        {p.ended && (
+        {p.ended && !setup && (
           <p className="banner" role="status">
             Du er logget ut. Logg inn, så fortsetter du der du var.
           </p>
