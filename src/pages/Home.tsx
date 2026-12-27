@@ -128,7 +128,7 @@ function CalendarForm({ p, first }: { p: PageProps; first?: boolean }) {
   const [christmas, setChristmas] = useState(true)
   // The suggested name follows the year until the leader writes one.
   const [typed, setTyped] = useState<string>()
-  const name = typed ?? 'Julebrus ' + (start || suggested.startDate).slice(0, 4)
+  const name = typed ?? (christmas ? 'Julebrus ' : 'Brussmaking ') + (start || suggested.startDate).slice(0, 4)
   const { busy, error, run } = useRequest()
   useUnsaved(
     (typed !== undefined ||
