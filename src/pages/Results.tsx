@@ -109,6 +109,12 @@ export const columns: Column<SortKey>[] = [
   { key: 'average', label: 'Snitt', first: 'desc', className: 'num col-points' },
 ]
 
+// Calendars from before "Lukt" have no points for it: a criterion nobody has scored gets no column.
+export const criteriaIn = (test: TasteTest) =>
+  criteria.filter(([key]) => test.scores.some((score) => score[key] != null))
+export const columnsIn = (test: TasteTest, all: Column<SortKey>[]) =>
+  all.filter(({ key }) => criteriaIn(test).some(([k]) => k === key) || !criteria.some(([k]) => k === key))
+
 interface Row {
   entry: Entry
   // Position in the calendar.
@@ -337,6 +343,8 @@ export default function Results(p: TestPageProps) {
   // Your own column first, so it is in view on a phone.
   const people = [...test.participants].sort((a, b) => Number(b.id === p.me?.id) - Number(a.id === p.me?.id))
   const matrix = p.route.query.visning === 'deltakere'
+  const shown = criteriaIn(test)
+  const shownColumns = columnsIn(test, columns)
 
   return (
     <div className="stack">
@@ -414,14 +422,14 @@ export default function Results(p: TestPageProps) {
         <>
           {standing.size ? (
             <div className="table-wrap res-wrap">
-              <SortSelect columns={columns} sort={sort} setSort={setSort} />
+              <SortSelect columns={shownColumns} sort={sort} setSort={setSort} />
               <table className="table res-table res-standings" role="table">
                 <caption className="sr-only">
                   Stillingen, etter snittet av lukt, smak, konsistens og julescore. Ved likt snitt teller smak først.
                 </caption>
                 <thead role="rowgroup">
                   <tr role="row">
-                    <SortHeads columns={columns} sort={sort} setSort={setSort} />
+                    <SortHeads columns={shownColumns} sort={sort} setSort={setSort} />
                   </tr>
                 </thead>
                 <tbody role="rowgroup">
@@ -436,7 +444,7 @@ export default function Results(p: TestPageProps) {
                       <th role="rowheader" scope="row" className="col-soda">
                         <Soda test={test} entry={row.entry} meta ahead={row.ahead} />
                       </th>
-                      {criteria.map(([key, label]) => (
+                      {shown.map(([key, label]) => (
                         <Crit key={key} label={label} value={row[key]} />
                       ))}
                       <td role="cell" className="num col-points">

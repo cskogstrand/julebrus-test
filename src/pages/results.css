@@ -261,14 +261,14 @@
     font-weight: 500;
   }
 
-  /* Standings rows: rank over door, then the portrait, in a 96px block on the left (32 + 10 + 44 + 10).
-     The name and the four criteria start at the same edge after it. */
+  /* Standings rows: rank over door, then the portrait, in a block on the left (2rem + 10 + 44 + 10).
+     The name and the criteria start at the same edge after it. The block follows the text size. */
   .res-standings.table tbody tr {
     display: grid;
     grid-template-columns: repeat(4, minmax(min-content, 1fr));
     gap: 4px 10px;
-    min-height: 78px;
-    padding-left: 108px;
+    min-height: calc(4rem + 14px);
+    padding-left: calc(2rem + 76px);
   }
   .res-standings.table tbody tr::after {
     content: none;
@@ -279,11 +279,11 @@
   }
   .res-standings.table tbody :is(.col-rank, .col-door) {
     left: 12px;
-    width: 32px;
+    width: 2rem;
     text-align: center;
   }
   .res-standings.table tbody .col-door {
-    top: 42px;
+    top: calc(2rem + 10px);
   }
   .res-standings.table tbody .col-points {
     right: 12px;
@@ -294,7 +294,7 @@
   .res-standings .res-soda > :is(.bottle, .bottle-zoom) {
     position: absolute;
     top: 17px;
-    left: 54px;
+    left: calc(2rem + 22px);
   }
   .res-standings.table tbody .col-soda {
     grid-column: 1 / -1;
@@ -351,14 +351,23 @@
     background-color: var(--surface);
   }
 }
-@container (max-width: 325px) {
+@container (max-width: 20.3rem) {
   /* Too narrow for four columns beside the portrait: the criteria take the full row under it. */
   .res-standings.table tbody tr {
     padding-left: 12px;
   }
   .res-standings.table tbody .col-soda {
-    min-height: 58px;
-    padding-left: 96px;
+    min-height: calc(4rem - 6px);
+    padding-left: calc(2rem + 64px);
+  }
+}
+/* Very large text: the criteria take two lines. */
+@container (max-width: 13.5rem) {
+  .res-standings.table tbody tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .res-name {
+    hyphens: auto;
   }
 }
 
