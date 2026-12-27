@@ -1896,7 +1896,6 @@ img.bottle-l {
   min-height: 44px;
   font-size: var(--t-14);
   font-weight: 700;
-  hyphens: auto;
   overflow-wrap: anywhere;
 }
 .podium-1 a {
@@ -1907,6 +1906,12 @@ img.bottle-l {
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 4px;
+  }
+}
+/* Narrow steps, or larger text on a phone: a long name gets a hyphen. */
+@container (max-width: 19rem) {
+  .podium a {
+    hyphens: auto;
   }
 }
 /* Large text on a phone: one place per row, the winner first. */
