@@ -35,7 +35,8 @@ Before editing, read the documents relevant to the task and follow their links a
 | UI, layout, styling, accessibility or motion | [DESIGN.md](DESIGN.md) and any matching surface notes in [.impeccable/surfaces/](.impeccable/surfaces/) |
 | Calendars, sodas, participants, hidden doors, accounts, export or import | [docs/bruk.md](docs/bruk.md) |
 | Read API, API keys or Home Assistant sensors and calendar | [docs/home-assistant.md](docs/home-assistant.md) |
-| Home Assistant installation, network or backups | [DOCS.md](DOCS.md) |
+| Home Assistant installation, its network or its backups | [DOCS.md](DOCS.md) |
+| Running without Home Assistant (Docker or Node.js), settings, forgotten password, backups, updates or a reverse proxy | [docs/drift.md](docs/drift.md) |
 | Local development, storage, tests, builds or deployment | [docs/utvikling.md](docs/utvikling.md) |
 | Versioning, releases or release notes | [docs/utvikling.md](docs/utvikling.md), [deploy.sh](deploy.sh) and [scripts/release.mjs](scripts/release.mjs) |
 
