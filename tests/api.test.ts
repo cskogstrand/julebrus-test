@@ -2025,10 +2025,11 @@ test('videresendte adresser teller bare fra en proxy husstanden har oppgitt', as
     return { server, login }
   }
   // Without the setting, or with one that is not an address or names someone else, a made-up address gives no
-  // new attempts.
+  // new attempts and the cookie works over HTTP.
   for (const proxies of [undefined, ['tull', '', '127.0.0.0/', '127.0.0.0/99', '10.0.0.0/8']]) {
     const { server, login } = await run(proxies)
     try {
+      assert.doesNotMatch((await login('192.0.2.1')).headers.get('set-cookie')!, /Secure/)
       const guesses = await Promise.all(Array.from({ length: 12 }, (_, i) => login('192.0.2.' + i, 'feil')))
       assert.ok(guesses.every(({ status }) => status === 401))
       assert.equal((await login('192.0.2.99')).status, 429)
@@ -2047,6 +2048,7 @@ test('videresendte adresser teller bare fra en proxy husstanden har oppgitt', as
       assert.equal((await login('198.51.100.99, 192.0.2.1')).status, 429)
       const other = await login('192.0.2.2')
       assert.equal(other.status, 200)
+      assert.match(other.headers.get('set-cookie')!, /; Secure$/)
     } finally {
       await stop(server)
     }

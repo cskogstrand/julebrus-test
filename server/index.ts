@@ -398,11 +398,12 @@ function requestOrigins(proxies: string[]) {
   return (request: IncomingMessage) => {
     // An IPv6 socket gives IPv4 addresses as ::ffff:192.0.2.1.
     const peer = (request.socket.remoteAddress ?? '').replace(/^::ffff:(?=\d+\.)/, '')
-    if (!isIP(peer) || !isProxy(peer)) return { ip: peer || 'local', proxy: null }
+    if (!isIP(peer) || !isProxy(peer)) return { ip: peer || 'local', proxy: null, https: false }
     const hops = String(request.headers['x-forwarded-for'] ?? '').split(',').map((hop) => hop.trim())
     return {
       ip: hops.findLast((hop) => isIP(hop) && !isProxy(hop)) ?? peer,
       proxy: peer,
+      https: request.headers['x-forwarded-proto'] === 'https',
     }
   }
 }
@@ -423,8 +424,8 @@ export function createApp(options: ServerOptions) {
     for (const listener of listeners) listener.write(': ping\n\n')
   }, 25_000).unref()
   const server = createServer(async (request, response) => {
-    const { ip, proxy } = originOf(request)
-    const secure = options.secureCookies ?? false
+    const { ip, proxy, https } = originOf(request)
+    const secure = options.secureCookies || https
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'same-origin')
     if (request.method === 'POST')
