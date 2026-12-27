@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import type { Entry, Score, TasteTest } from '../../shared/types'
-import { criteria, dateLabel, mean, points } from '../format'
+import { criteria, criteriaOf, dateLabel, mean, points } from '../format'
 import type { Criterion } from '../format'
 import {
   aheadText,
@@ -40,6 +40,8 @@ export function Missing({ text = 'ingen poeng' }: { text?: string }) {
   )
 }
 
+export const Unused = () => <span className="sr-only">brukes ikke</span>
+
 // The soda as its character: portrait and name, linking to its day page. The link covers the
 // whole row. `meta` is the standings row: the larger portrait and the soda's facts.
 export function Soda({
@@ -74,8 +76,23 @@ export function Soda({
   )
 }
 
-// One criterion value. The label only shows where the table folds its rows into two lines.
-export function Crit({ label, value }: { label: string; value: number | null | undefined }) {
+// One criterion value. The label only shows where the table folds its rows into two lines. `unused`: the soda's
+// calendars do not have the criterion, which is not the same as nobody having scored it.
+export function Crit({
+  label,
+  value,
+  unused,
+}: {
+  label: string
+  value: number | null | undefined
+  unused?: boolean
+}) {
+  if (unused)
+    return (
+      <td role="cell" className="num res-crit">
+        <Unused />
+      </td>
+    )
   return (
     <td role="cell" className="num res-crit">
       <span className="res-crit-label" aria-hidden="true">
@@ -109,9 +126,10 @@ export const columns: Column<SortKey>[] = [
   { key: 'average', label: 'Snitt', first: 'desc', className: 'num col-points' },
 ]
 
-// Calendars from before "Lukt" have no points for it: a criterion nobody has scored gets no column.
+// The calendar's own criteria. Calendars from before "Lukt" have no points for it: one nobody has scored gets no
+// column.
 export const criteriaIn = (test: TasteTest) =>
-  criteria.filter(([key]) => test.scores.some((score) => score[key] != null))
+  criteriaOf(test).filter(([key]) => test.scores.some((score) => score[key] != null))
 export const columnsIn = (test: TasteTest, all: Column<SortKey>[]) =>
   all.filter(({ key }) => criteriaIn(test).some(([k]) => k === key) || !criteria.some(([k]) => k === key))
 
@@ -212,6 +230,11 @@ export function SortHeads<K extends string>({ columns, sort, setSort }: SortProp
   })
 }
 
+const names = new Intl.ListFormat('nb')
+// "lukt, smak og konsistens"
+export const listed = (list: readonly (readonly [Criterion, string])[]) =>
+  names.format(list.map(([, label]) => label.toLowerCase()))
+
 function NoResults(p: TestPageProps) {
   const { test } = p
   const todays = visibleEntries(test, p.canManage, p.today).find((entry) => entry.date === p.today)
@@ -247,12 +270,11 @@ function NoResults(p: TestPageProps) {
     >
       {empty && !p.canManage
         ? 'Testlederen legger inn brusene.'
-        : 'En brus får plass når alle rundt bordet er ferdige med den. Plassen går etter snittet av lukt, smak, konsistens og julescore.'}
+        : `En brus får plass når alle rundt bordet er ferdige med den. Plassen går etter snittet av ${listed(criteriaOf(test))}.`}
     </EmptyState>
   )
 }
 
-const names = new Intl.ListFormat('nb')
 
 // The sodas without a place yet, oldest first, with who the table is waiting for. Never their points.
 function Unscored({ p }: { p: TestPageProps }) {
@@ -425,7 +447,7 @@ export default function Results(p: TestPageProps) {
               <SortSelect columns={shownColumns} sort={sort} setSort={setSort} />
               <table className="table res-table res-standings" role="table">
                 <caption className="sr-only">
-                  Stillingen, etter snittet av lukt, smak, konsistens og julescore. Ved likt snitt teller smak først.
+                  Stillingen, etter snittet av {listed(shown)}. Ved likt snitt teller smak først.
                 </caption>
                 <thead role="rowgroup">
                   <tr role="row">

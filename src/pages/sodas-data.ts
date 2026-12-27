@@ -1,6 +1,7 @@
 import type { Entry, Score, TasteTest } from '../../shared/types.ts'
 import { sameText } from '../../shared/products.ts'
-import { mean } from '../format.ts'
+import { criteriaOf, mean } from '../format.ts'
+import type { Criterion } from '../format.ts'
 import { placed } from '../../shared/ranking.ts'
 import type { Ahead } from '../../shared/ranking.ts'
 import { scoreAverage, splitName, unsealed, visibleEntries } from '../model.ts'
@@ -48,6 +49,9 @@ export interface SodaRow {
 }
 
 const fold = (text: string) => text.replace(/\s+/g, ' ').trim().toLocaleLowerCase('nb')
+
+// Whether a calendar's sodas are scored on this criterion.
+export const uses = (test: TasteTest, key: Criterion) => criteriaOf(test).some(([own]) => own === key)
 
 export const chronological = (a: TasteTest, b: TasteTest) =>
   a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name, 'nb')

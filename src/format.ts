@@ -1,7 +1,7 @@
 import type { TasteTest } from '../shared/types.ts'
 
 export { osloToday } from '../shared/date.ts'
-export { criteria, mean } from '../shared/ranking.ts'
+export { criteria, criteriaOf, mean } from '../shared/ranking.ts'
 export type { Criterion } from '../shared/ranking.ts'
 export const dateLabel = (
   date: string,

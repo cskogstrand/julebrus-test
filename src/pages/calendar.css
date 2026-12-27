@@ -31,6 +31,7 @@
 .today-title {
   display: grid;
   gap: 4px;
+  container-type: inline-size;
 }
 @media (hover: hover) and (pointer: fine) {
   .today-title :is(h2, h3) a:hover,
@@ -47,10 +48,15 @@
   font-weight: 800;
   letter-spacing: -0.01em;
 }
+/* Very large text on a narrow phone: the name keeps to its column, beside the pencil. */
+@container (max-width: 9rem) {
+  .today-title :is(h2, h3) {
+    font-size: min(var(--t-22), 8vw);
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+}
 .today-when {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
   font-size: var(--t-14);
   font-weight: 700;
 }
@@ -152,11 +158,15 @@
 /* Standings */
 .cal-standings {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
 }
 .cal-standings h2 {
   font-size: var(--t-18);
+}
+.standing {
+  container-type: inline-size;
 }
 .standing li {
   display: flex;
@@ -176,8 +186,18 @@
   font-weight: 700;
 }
 .standing b {
-  font-size: var(--t-22);
+  font-size: min(var(--t-22), 8vw);
   font-weight: 800;
+}
+.standing .medal {
+  width: min(max(28px, 1.75rem), 10vw);
+  height: min(max(28px, 1.75rem), 10vw);
+}
+@container (max-width: 17rem) {
+  .standing a {
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
 }
 .cal-standings .link {
   display: inline-flex;
