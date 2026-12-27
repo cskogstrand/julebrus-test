@@ -2,7 +2,7 @@
 
 ## Finn fram
 
-Appen åpner kalenderen som pågår. Navnet på kalenderen står øverst, og under det er fanene:
+Appen åpner kalenderen som pågår. Navnet på kalenderen står øverst. Fanene er rett under, og på mobil nederst på skjermen:
 
 - **Luker** viser hva du skal gjøre nå, alle lukene og stillingen. Når alle er ferdige med dagens brus, ser du plassen, snittet og når neste luke åpner.
 - **Resultater** viser stillingen og poengene til hver deltaker.
@@ -12,7 +12,7 @@ Appen åpner kalenderen som pågår. Navnet på kalenderen står øverst, og und
 
 ## Fra ny kalender til første poeng
 
-1. **Lag kalenderen.** Velg **Ny kalender**. Navn og datoer er fylt ut med årets jul, og du kan endre dem. Den som lager kalenderen, blir testleder og første deltaker.
+1. **Lag kalenderen.** Er du administrator og ingen har laget en kalender ennå, står skjemaet rett på **Kalendere**. Ellers velger du **Ny kalender**. Navn og datoer er fylt ut for 1. til 24. desember, og du kan endre dem. Den som lager kalenderen, blir testleder og første deltaker.
 2. **Legg inn brusene.** Se [Bruser](#bruser).
 3. **Legg til deltakerne.** Se [Deltakere](#deltakere).
 4. **Smak og gi poeng.** Se [Gi poeng](#gi-poeng).
@@ -24,7 +24,7 @@ Innloggingen varer i 14 dager og fornyes når appen brukes.
 **Oppsett → Bruser** har én rad per luke. Brusen du velger, lagres med en gang.
 
 - Trykk på en tom luke og velg fra listen. Etter hvert valg åpnes neste tomme luke. **Ny brus** legger til en brus som ikke står der.
-- **Lim inn liste** tar én brus per linje, eller kolonnene Merke, Navn, Farge, Sukker og Emballasje kopiert fra et regneark. Du ser hva som havner i hver luke før du lagrer. Brus uten ledig luke blir stående i feltet.
+- **Lim inn liste** tar én brus per linje, eller kolonnene Merke, Navn, Farge, Sukker og Emballasje kopiert fra et regneark. Du ser hva som havner i hver luke før du lagrer. Brus uten ledig luke blir stående i feltet. I en tom kalender er feltet alt åpent og heter **Skriv eller lim inn brusene**.
 - **Legg til bonusbrus** gir en luke en brus til, med egne poeng.
 - Med mus kan du dra en brus til en annen luke.
 
@@ -104,7 +104,7 @@ Huk av under **Sammenlign** på to til seks rader for å se snittene deres side 
 
 ## Konto
 
-Under **Konto** endrer du navn, brukernavn, profilbilde, passord og utseende (lyst, mørkt eller som enheten). Et nytt navn gjelder i alle kalendere du er med i. Et nytt passord logger deg ut på de andre enhetene. API-nøkler lages i [Admin → Home Assistant](#home-assistant). Har du en gammel nøkkel uten å være administrator, kan du slette den her.
+Under **Konto** endrer du navn, brukernavn, profilbilde, passord og utseende (lyst, mørkt eller som enheten). Et nytt navn gjelder i alle kalendere du er med i. Et nytt passord logger deg ut på de andre enhetene. Under **På mobilen** legger du appen på hjemskjermen, og på mobil og nettbrett kan tipset om det også stå nederst på **Luker**. API-nøkler lages i [Admin → Home Assistant](#home-assistant). Har du en gammel nøkkel uten å være administrator, kan du slette den her.
 
 ## Admin
 
