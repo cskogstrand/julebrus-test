@@ -4,5 +4,8 @@ configuration:
     description: >-
       Glemt passordet? Skriv brukernavnet, lagre og start appen på nytt. Det nye passordet står i fanen Logg.
       Tøm feltet etterpå.
-network:
-  3000/tcp: Brusklubben på nettet hjemme (HTTP)
+  trusted_proxies:
+    name: Egen HTTPS-proxy
+    description: >-
+      Bare hvis dere åpner appen gjennom en proxy. Skriv adressen til proxyen, eller nettet den er på.
+      172.30.33.0/24 dekker de andre appene i Home Assistant.

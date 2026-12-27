@@ -326,25 +326,31 @@ function setCookie(response: ServerResponse, secret: string, secure: boolean) {
   )
 }
 
-// Bound scrypt work before hashing, including concurrent attempts with the same source address.
+// Bound scrypt work before hashing, including concurrent attempts with the same source address. Behind a `proxy`
+// all its visitors together have a limit too, since some proxies pass on an address the visitor made up.
 export function loginLimiter() {
   const attempts = new Map<string, { count: number; until: number }>()
   let lastSweep = 0
-  return (ip: string) => {
+  return (ip: string, proxy: string | null) => {
     const now = Date.now()
     if (now - lastSweep > 60_000) {
       for (const [address, attempt] of attempts) if (attempt.until <= now) attempts.delete(address)
       lastSweep = now
     }
-    let attempt = attempts.get(ip)
-    if (!attempt || attempt.until <= now) {
-      attempt = { count: 0, until: now + 15 * 60_000 }
-      attempts.set(ip, attempt)
-    }
-    requireValue(attempt.count < 12, 429, 'For mange innloggingsforsøk. Prøv igjen om 15 minutter.')
-    attempt.count++
+    const limits: [string, number][] = [[ip, 12]]
+    if (proxy) limits.push(['proxy ' + proxy, 60])
+    const counted = limits.map(([key, max]) => {
+      let attempt = attempts.get(key)
+      if (!attempt || attempt.until <= now) {
+        attempt = { count: 0, until: now + 15 * 60_000 }
+        attempts.set(key, attempt)
+      }
+      requireValue(attempt.count < max, 429, 'For mange innloggingsforsøk. Prøv igjen om 15 minutter.')
+      return attempt
+    })
+    for (const attempt of counted) attempt.count++
     return () => {
-      attempt.count = Math.max(0, attempt.count - 1)
+      for (const attempt of counted) attempt.count = Math.max(0, attempt.count - 1)
     }
   }
 }

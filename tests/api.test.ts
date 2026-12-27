@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
-import { signPicture } from '../server/auth.ts'
+import { loginLimiter, signPicture } from '../server/auth.ts'
 import { createApp } from '../server/index.ts'
 import { openStore } from '../server/store.ts'
 import type { AppState, TasteTest } from '../shared/types.ts'
@@ -2007,6 +2007,60 @@ test('et glemt passord kan nullstilles utenfra, én gang per innstilling', async
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('videresendte adresser teller bare fra en proxy husstanden har oppgitt', async () => {
+  // Every test request comes from 127.0.0.1, so that is the proxy.
+  const run = async (trustedProxies?: string[]) => {
+    const { server } = createApp({ databasePath: ':memory:', setupKey: 'local-test-key', trustedProxies })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+    await client(base).ok('/setup', { ...adminAccount, setupKey: 'local-test-key' })
+    const login = (forwarded: string, password: string = adminAccount.password) =>
+      fetch(base + '/api/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': forwarded, 'x-forwarded-proto': 'https' },
+        body: JSON.stringify({ ...adminAccount, password }),
+      })
+    return { server, login }
+  }
+  // Without the setting, or with one that is not an address or names someone else, a made-up address gives no
+  // new attempts.
+  for (const proxies of [undefined, ['tull', '', '127.0.0.0/', '127.0.0.0/99', '10.0.0.0/8']]) {
+    const { server, login } = await run(proxies)
+    try {
+      const guesses = await Promise.all(Array.from({ length: 12 }, (_, i) => login('192.0.2.' + i, 'feil')))
+      assert.ok(guesses.every(({ status }) => status === 401))
+      assert.equal((await login('192.0.2.99')).status, 429)
+    } finally {
+      await stop(server)
+    }
+  }
+  for (const proxies of [['127.0.0.1'], ['172.30.33.0/24', '127.0.0.0/8']]) {
+    const { server, login } = await run(proxies)
+    try {
+      // The proxy adds the address it saw last. What the sender wrote before it does not count.
+      const guesses = await Promise.all(
+        Array.from({ length: 12 }, (_, i) => login(`198.51.100.${i}, 192.0.2.1`, 'feil')),
+      )
+      assert.ok(guesses.every(({ status }) => status === 401))
+      assert.equal((await login('198.51.100.99, 192.0.2.1')).status, 429)
+      const other = await login('192.0.2.2')
+      assert.equal(other.status, 200)
+    } finally {
+      await stop(server)
+    }
+  }
+})
+
+test('oppdiktede adresser gjennom en proxy gir ikke flere forsøk enn proxyens egen grense', () => {
+  const limit = loginLimiter()
+  for (let i = 0; i < 60; i++) limit('203.0.113.' + i, '172.30.33.5')
+  assert.throws(() => limit('203.0.113.99', '172.30.33.5'), /For mange innloggingsforsøk/)
+  // A login that succeeds gives its attempt back, and those not coming through the proxy are not affected.
+  const other = loginLimiter()
+  for (let i = 0; i < 70; i++) other('203.0.113.' + i, '172.30.33.5')()
+  limit('192.0.2.1', null)
 })
 
 test('administrator endrer brukere, og minst én administrator består', async () => {

@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { BlockList, isIP } from 'node:net'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
@@ -367,6 +368,8 @@ interface ServerOptions {
   setupKey?: string
   secureCookies?: boolean
   publicOrigin?: string
+  // Addresses or networks, such as 172.30.33.0/24, whose X-Forwarded headers count.
+  trustedProxies?: string[]
   onSetupRequired?: (key: string) => void
 }
 
@@ -377,12 +380,39 @@ function requireAdmin(db: DatabaseSync, request: IncomingMessage) {
   return user
 }
 
+// Tells who a request came from. Forwarded headers count only from the household's own proxy, since anyone else
+// can write what they like in them. The last address not a proxy's is the one the proxy itself saw.
+function requestOrigins(proxies: string[]) {
+  const trusted = new BlockList()
+  for (const proxy of proxies) {
+    const [address, bits] = proxy.trim().split('/')
+    const family = isIP(address) === 6 ? 'ipv6' : 'ipv4'
+    try {
+      if (bits === undefined) trusted.addAddress(address, family)
+      else trusted.addSubnet(address, Number(bits || NaN), family)
+    } catch {
+      console.error(`«${proxy}» i trusted_proxies er ikke en IP-adresse eller et nett, og brukes ikke.`)
+    }
+  }
+  const isProxy = (ip: string) => trusted.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4')
+  return (request: IncomingMessage) => {
+    // An IPv6 socket gives IPv4 addresses as ::ffff:192.0.2.1.
+    const peer = (request.socket.remoteAddress ?? '').replace(/^::ffff:(?=\d+\.)/, '')
+    if (!isIP(peer) || !isProxy(peer)) return { ip: peer || 'local', proxy: null }
+    const hops = String(request.headers['x-forwarded-for'] ?? '').split(',').map((hop) => hop.trim())
+    return {
+      ip: hops.findLast((hop) => isIP(hop) && !isProxy(hop)) ?? peer,
+      proxy: peer,
+    }
+  }
+}
+
 export function createApp(options: ServerOptions) {
   const db = openStore(options.databasePath)
   linkAllEntries(db)
   let setupKey = options.setupKey || randomBytes(24).toString('base64url')
   const limit = loginLimiter()
-  const secure = options.secureCookies ?? false
+  const originOf = requestOrigins(options.trustedProxies ?? [])
   // Open screens listening for changes. They only hear that something changed and fetch their own state.
   const listeners = new Set<ServerResponse>()
   const notify = () => {
@@ -393,6 +423,8 @@ export function createApp(options: ServerOptions) {
     for (const listener of listeners) listener.write(': ping\n\n')
   }, 25_000).unref()
   const server = createServer(async (request, response) => {
+    const { ip, proxy } = originOf(request)
+    const secure = options.secureCookies ?? false
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Referrer-Policy', 'same-origin')
     if (request.method === 'POST')
@@ -523,7 +555,7 @@ export function createApp(options: ServerOptions) {
       const body = await requestBody(request, byteLimit)
       const user = adminOperation ? requireAdmin(db, request) : sessionUser(db, request)
       if (path === '/api/login' || path === '/api/setup') {
-        const succeeded = limit(request.socket.remoteAddress ?? 'local')
+        const succeeded = limit(ip, proxy)
         let account
         if (path === '/api/setup') {
           requireValue(needsSetup(db), 409, 'Appen er allerede satt opp. Logg inn.')
@@ -574,7 +606,7 @@ export function createApp(options: ServerOptions) {
       } else if (path === '/api/account') {
         // The current password is a guess like a login, and counts against the same limit.
         const succeeded =
-          body.password === undefined ? null : limit(request.socket.remoteAddress ?? 'local')
+          body.password === undefined ? null : limit(ip, proxy)
         const result = await updateAccount(db, request, user.id, body, false, () =>
           requireValue(sessionUser(db, request)?.id === user.id, 401, 'Logg inn for å fortsette.'),
         )
@@ -655,7 +687,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   }
   // The app's options in Home Assistant. Elsewhere the same choices are environment variables.
   const optionsFile = '/data/options.json'
-  const choices: { reset_password_for?: string } = existsSync(optionsFile)
+  const choices: { reset_password_for?: string; trusted_proxies?: string[] } = existsSync(optionsFile)
     ? JSON.parse(readFileSync(optionsFile, 'utf8'))
     : {}
   const app = createApp({
@@ -665,6 +697,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     secureCookies:
       process.env.COOKIE_SECURE === 'true' || process.env.PUBLIC_ORIGIN?.startsWith('https://'),
     publicOrigin: process.env.PUBLIC_ORIGIN,
+    trustedProxies: process.env.TRUSTED_PROXIES ? process.env.TRUSTED_PROXIES.split(',') : choices.trusted_proxies,
   })
   const reset = await app.resetPassword(process.env.JULEBRUS_RESET_PASSWORD_FOR || choices.reset_password_for || '')
   if (reset) console.log(reset)
