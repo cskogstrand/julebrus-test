@@ -193,13 +193,11 @@
 .danger-zone h3 svg {
   color: var(--danger);
 }
-/* A 44px target inside the sentence, without pushing its lines apart. */
-.support-line .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  margin-block: -12px;
+/* Set apart from the tab, so its button is not taken for one of the tab's own. */
+.support-line {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 /* Under the form, away from its buttons. */
 .delete-account {

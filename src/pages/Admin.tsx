@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Check,
   ChevronsUpDown,
+  CupSoda,
   Download,
   ExternalLink,
   Eye,
@@ -1268,15 +1269,15 @@ export default function Admin(p: PageProps) {
         </section>
       )}
 
-      <p className="support-line muted small">
-        Brusklubben er gratis. Vil du støtte utviklingen, kan du spandere en julebrus på{' '}
-        <a className="link" href={support.href} target="_blank" rel="noreferrer">
-          {support.name}
+      <div className="support-line row">
+        <p className="muted small">Brusklubben er gratis. Vil du støtte utviklingen?</p>
+        <a className="button" href={support.href} target="_blank" rel="noreferrer">
+          <CupSoda size={18} aria-hidden="true" />
+          Spander en julebrus
           <ExternalLink size={16} aria-hidden="true" />
-          <span className="sr-only">(åpnes i ny fane)</span>
+          <span className="sr-only">({support.name}, åpnes i ny fane)</span>
         </a>
-        .
-      </p>
+      </div>
 
       {editing && (
         <EditUser key={editing.id} p={p} user={editing} onClose={() => setEditingId('')} />

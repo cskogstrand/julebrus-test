@@ -52,7 +52,9 @@ Mobilen viser hva du skal smake nå, og hvilke bruser som er igjen. Når alle er
 
 ## Støtt prosjektet
 
-Brusklubben er gratis og uten reklame. Vil du støtte utviklingen, kan du spandere en julebrus på [Ko-fi](https://ko-fi.com/cskogstrand). Det er frivillig og låser ikke opp noe: alle har den samme appen.
+Brusklubben er gratis og uten reklame. Du kan støtte utviklingen hvis du vil. Det er frivillig og låser ikke opp noe: alle har den samme appen.
+
+[![Spander en julebrus på Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/cskogstrand)
 
 ## Lisens
 
