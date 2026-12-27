@@ -77,8 +77,8 @@ with the soda, not only right after a save, so a phone that slept shows the same
 - The button keeps its place and size when it turns red, so a thumb on its way down never hits something else.
 - Label: door number and name. A long name is cut with an ellipsis, never the number; the full name stays in the
   accessible name. A bonus soda behind the same door: "Neste: bonusbrus Nordlys".
-- The turn arrives through the live update, without a reload. Use the existing `settle` once, no other motion. Announce
-  it politely ("Alle er ferdige. Snittet er 6,5.") and leave the focus where it is.
+- The turn arrives through the live update, without a reload. The average turns over, then the others' points row by row
+  (see Bevegelse in `design-full.md`). Announce it politely ("Alle er ferdige. Snittet er 6,5.") and leave the focus where it is.
 - Waiting names: up to three, then "Ola, Bestemor og 2 til". Sitting out counts as done.
 - While someone is missing I may change my points, and the field never shows an average or anyone else's points.
 - If I am still missing this soda, "Gi poeng" is the red button and "Neste" is not shown.
@@ -102,8 +102,10 @@ under the open sheet. "Neste" is the leader's own next soda. A leader who is not
 - Sodas left and no standings yet: no podium. The card and the list as when behind.
 - The test leader also gets "Avslutt kalenderen", secondary and last, with a dialog that says how many sodas are affected and
   that everyone missing will sit them out.
-- `finished` with standings: "Vinneren er kåret", as now. Shared first place: "Delt førsteplass", and the leader gets
+- `finished` with standings: "Tindebrus vant", and the podium rises the first time a device shows it. Shared first place:
+  "Delt førsteplass", and the leader gets
   "Velg vinneren", then "Angre valget av vinner". `finished` without any: no winner is named.
+- From 1000px the sodas left stand beside the podium, not under it.
 - The podium has three steps. Anyone else sharing the last place is named under it: "Delt 3. plass med Nordlys".
 
 ## Boundaries
@@ -114,4 +116,6 @@ under the open sheet. "Neste" is the leader's own next soda. A leader who is not
 - "Forrige/neste luke" at the bottom of the door stays for browsing.
 - One red button per screen. A door with a bonus soda shows "Neste" once, at the last soda I am done with, and
   "Gi poeng" on the other turns quiet while "Neste" is red.
+- One question before a save: when the test leader or an administrator scores the last person missing, since that shows
+  everyone's points and locks them for the others.
 - My own new points give no message: the door shows them, and a message would cover the next sheet.
