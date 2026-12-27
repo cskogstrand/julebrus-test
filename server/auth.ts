@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqua
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TokenAccess, User } from '../shared/types.ts'
-import { decodePhoto, field, nameFields, renameParticipants, requireValue, transaction } from './store.ts'
+import { changeTestsOf, decodePhoto, field, nameFields, record, requireValue, transaction } from './store.ts'
 import type { Body } from './store.ts'
 
 const sessionLifetime = 14 * 24 * 60 * 60
@@ -181,7 +181,11 @@ export async function updateAccount(
       `UPDATE users SET name=COALESCE(?,name), firstName=COALESCE(?,firstName), lastName=COALESCE(?,lastName),
         username=COALESCE(?,username), role=COALESCE(?,role), passwordHash=COALESCE(?,passwordHash) WHERE id=?`,
     ).run(names?.name ?? null, names?.firstName ?? null, names?.lastName ?? null, username, role, hash, id)
-    if (names && names.name !== account.name) renameParticipants(db, id, names.name)
+    // Participants store a copy of their account's name.
+    if (names && names.name !== account.name)
+      changeTestsOf(db, id, (test) => {
+        for (const person of test.participants) if (person.userId === id) person.name = names.name
+      })
     // A new password ends the account's sessions. The one making the change stays logged in.
     if (hash) {
       db.prepare('DELETE FROM sessions WHERE userId=? AND hash<>?').run(id, sessionHash(request))
@@ -194,6 +198,29 @@ export async function updateAccount(
       ).run(id, avatar.id, avatar.bytes)
     }
     return { id }
+  })
+}
+
+// Deletes an account with its login, API keys and picture. In the calendars the person becomes a guest with the
+// same name and points, and the administrator who deletes takes over those the account led. That administrator,
+// given by `authorize`, is never the one deleted, so there is always one left.
+export function deleteAccount(db: DatabaseSync, id: string, authorize: () => User) {
+  return transaction(db, () => {
+    const admin = authorize()
+    const account = db.prepare('SELECT name FROM users WHERE id=?').get(id)
+    requireValue(account, 404, 'Fant ikke kontoen. Last siden på nytt.')
+    requireValue(id !== admin.id, 409, 'Du kan ikke slette din egen konto.')
+    changeTestsOf(db, id, (test) => {
+      const person = test.participants.find((p) => p.userId === id)
+      const led = test.ownerId === id
+      if (person) person.userId = null
+      if (led) test.ownerId = admin.id
+      const now = [person && 'personen er nå gjest', led && `${admin.name} er ny testleder`].filter(Boolean)
+      record(test, `${admin.name} slettet kontoen til ${account.name}: ${now.join(', og ')}.`)
+    })
+    for (const table of ['sessions', 'tokens', 'avatars']) db.prepare(`DELETE FROM ${table} WHERE userId=?`).run(id)
+    db.prepare('DELETE FROM users WHERE id=?').run(id)
+    return { id, removed: true }
   })
 }
 

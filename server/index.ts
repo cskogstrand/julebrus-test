@@ -14,6 +14,7 @@ import { osloToday } from '../shared/date.ts'
 import {
   checkPassword,
   createAccount,
+  deleteAccount,
   digest,
   findKey,
   loginLimiter,
@@ -68,6 +69,7 @@ const mime: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.avif': 'image/avif',
+  '.txt': 'text/plain; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
 }
 
@@ -160,7 +162,8 @@ function state(db: DatabaseSync, user: User | undefined): AppState {
   if (!user)
     return { user: null, setupRequired, options, products: [], tests: [], users: [], tokens: [] }
   const columns =
-    'u.id, name, firstName, lastName, username' + (user.role === 'admin' ? ', role' : '')
+    'u.id, name, firstName, lastName, username' +
+    (user.role === 'admin' ? ', role, (SELECT count(*) FROM tokens t WHERE t.userId=u.id) AS apiKeys' : '')
   const users = db
     .prepare(
       `SELECT ${columns}, a.id AS avatar FROM users u LEFT JOIN avatars a ON a.userId=u.id ORDER BY firstName, lastName`,
@@ -501,7 +504,9 @@ export function createApp(options: ServerOptions) {
         const user = sessionUser(db, request)
         requireValue(user, 401, 'Logg inn for å fortsette.')
         const tests = visibleTests(db, user).map((test) => forViewer(test, user))
-        const seen = productPhotos(db, tests).get(shot[1])?.some((photo) => photo.id === shot[2])
+        const seen = productPhotos(db, tests, user.role === 'admin')
+          .get(shot[1])
+          ?.some((photo) => photo.id === shot[2])
         const bytes = seen && productPhoto(db, shot[1], shot[2])
         requireValue(bytes, 404, 'Fant ikke bildet.')
         jpeg(response, bytes, true)
@@ -645,7 +650,8 @@ export function createApp(options: ServerOptions) {
         if (edited) {
           requireValue(user.role === 'admin', 403, 'Bare en administrator kan endre kontoer.')
           const authorize = () => requireAdmin(db, request)
-          json(response, await updateAccount(db, request, edited[1], body, true, authorize))
+          if (body.remove === true) json(response, deleteAccount(db, edited[1], authorize))
+          else json(response, await updateAccount(db, request, edited[1], body, true, authorize))
           return
         }
         const corrected = /^\/api\/tests\/([^/]+)\/correct$/.exec(path)

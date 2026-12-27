@@ -317,8 +317,10 @@ export function catalog(db: DatabaseSync): Map<string, Product> {
 
 // Each product's photos that a viewer of `tests` (as forViewer gives them) may see, newest first. A
 // photo from a soda is left out while that soda is hidden from the viewer, or sits in a test the
-// viewer cannot read, unless one of the viewer's own sodas shows it.
-export function productPhotos(db: DatabaseSync, tests: TasteTest[]) {
+// viewer cannot read, unless one of the viewer's own sodas shows it. One from a deleted test waits for
+// its date, except for administrators (`admin`), who see every photo.
+export function productPhotos(db: DatabaseSync, tests: TasteTest[], admin = false) {
+  const today = osloToday()
   const readable = new Set(tests.map((test) => test.id))
   const hidden = new Set<string>()
   const shown = new Set<string>()
@@ -341,9 +343,9 @@ export function productPhotos(db: DatabaseSync, tests: TasteTest[]) {
     const id = String(row.id)
     const testId = row.live ? String(row.testId) : undefined
     const secret =
-      testId &&
-      (!readable.has(testId) || hidden.has(testId + '/' + row.entryId)) &&
-      !shown.has(productId + '/' + id)
+      (testId
+        ? !readable.has(testId) || hidden.has(testId + '/' + row.entryId)
+        : !admin && String(row.date) > today) && !shown.has(productId + '/' + id)
     if (secret) continue
     const photo: ProductPhoto = { id, date: String(row.date) }
     if (testId) Object.assign(photo, { testId, entryId: String(row.entryId) })
@@ -519,19 +521,19 @@ export function readTest(db: DatabaseSync, user: User, id: string): TasteTest {
   return test
 }
 
-// Participants store a copy of their account's name.
-export function renameParticipants(db: DatabaseSync, userId: string, name: string) {
+// Changes every calendar the account leads or takes part in.
+export function changeTestsOf(db: DatabaseSync, userId: string, change: (test: TasteTest) => void) {
   const update = db.prepare('UPDATE tests SET document = ? WHERE id = ?')
   const rows = db
     .prepare(
-      `SELECT id, document FROM tests WHERE EXISTS (
+      `SELECT id, document FROM tests WHERE json_extract(document,'$.ownerId') = ? OR EXISTS (
         SELECT 1 FROM json_each(tests.document,'$.participants') AS p WHERE json_extract(p.value,'$.userId') = ?)`,
     )
-    .all(userId)
+    .all(userId, userId)
   const products = catalog(db)
   for (const row of rows) {
     const test = storedTest(row.document, products)
-    for (const person of test.participants) if (person.userId === userId) person.name = name
+    change(test)
     update.run(JSON.stringify(test), row.id)
   }
 }
@@ -564,6 +566,16 @@ export function createTest(user: User, data: Body): TasteTest {
   }
 }
 
+// Points go for good along with what is deleted, so the request names how many the sender was warned about.
+// `unnamed` answers a client that does not know of any.
+function requireSeen(scores: unknown, count: number, unnamed: string) {
+  requireValue(
+    count === (scores ?? 0),
+    409,
+    scores == null ? unnamed : 'Poengene er endret i mellomtiden. Se over før du sletter.',
+  )
+}
+
 export function updateTest(db: DatabaseSync, user: User, id: string, action: string, data: Body) {
   return transaction(db, () => {
     const test = readTest(db, user, id)
@@ -578,6 +590,14 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
     let skipped: number | undefined
     switch (action) {
       case '': {
+        if (data.remove === true) {
+          requireSeen(data.scores, test.scores.length, 'Kalenderen har poeng. Last siden på nytt før du sletter den.')
+          // The sodas' photos stay with their products, dated by the door, so none shows before it would have opened.
+          const redate = db.prepare('UPDATE product_photos SET date=? WHERE testId=? AND entryId=?')
+          for (const e of test.entries) if (e.date > osloToday()) redate.run(e.date, id, e.id)
+          db.prepare('DELETE FROM tests WHERE id=?').run(id)
+          return { id, removed: true }
+        }
         const name = field(data.name, 'navnet på kalenderen', 160)
         const startDate = dateField(data.startDate)
         const endDate = dateField(data.endDate)
@@ -728,14 +748,14 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         requireValue(data.id == null || previous, 404, 'Fant ikke deltakeren. Last siden på nytt.')
         if (data.remove === true) {
           requireValue(previous, 404, 'Fant ikke deltakeren. Last siden på nytt.')
-          requireValue(
-            !test.scores.some((s) => s.participantId === previous.id),
-            409,
-            `${previous.name} har gitt poeng og kan ikke fjernes.`,
-          )
+          const others = test.scores.filter((s) => s.participantId !== previous.id)
+          const count = test.scores.length - others.length
+          requireSeen(data.scores, count, `${previous.name} har gitt poeng og kan ikke fjernes.`)
+          test.scores = others
           test.participants.splice(test.participants.indexOf(previous), 1)
           test.skips = test.skips?.filter((s) => s.participantId !== previous.id)
-          record(test, `${user.name} fjernet deltakeren ${previous.name}.`)
+          const points = count ? ` og poengene for ${count} ${count === 1 ? 'brus' : 'bruser'}` : ''
+          record(test, `${user.name} fjernet deltakeren ${previous.name}${points}.`)
           resultId = previous.id
           break
         }

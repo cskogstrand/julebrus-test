@@ -2,7 +2,7 @@
 
 ## Lese-API
 
-En administrator lager API-nøkler under **Admin → Home Assistant**. Kopier nøkkelen med en gang, for den vises bare én gang. Send `Authorization: Bearer <nøkkel>` ved hvert kall. Klienter som bare støtter Basic auth, kan sende nøkkelen som passord med et vilkårlig brukernavn. Et avvist kall svarer 401 med `WWW-Authenticate: Basic`. I API-et heter en kalender `test`. Nøkler fra en administrator kan lese alle kalendere. En vanlig konto kan ikke lage nye nøkler i appen, men de den har fra før, virker og leser kalenderne kontoen er med i. Eieren kan slette en nøkkel i appen, og da slutter den å virke med en gang.
+En administrator lager API-nøkler under **Admin → Home Assistant**. Kopier nøkkelen med en gang, for den vises bare én gang. Send `Authorization: Bearer <nøkkel>` ved hvert kall. Klienter som bare støtter Basic auth, kan sende nøkkelen som passord med et vilkårlig brukernavn. Et avvist kall svarer 401 med `WWW-Authenticate: Basic`. I API-et heter en kalender `test`. Nøkler fra en administrator kan lese alle kalendere. En vanlig konto kan ikke lage nye nøkler i appen, men de den har fra før, virker og leser kalenderne kontoen er med i. Eieren kan slette en nøkkel i appen, og da slutter den å virke med en gang. Sletter en administrator kontoen, gjelder det samme alle nøklene dens. Adressene til en slettet kalender svarer 404.
 
 Hver nøkkel har et tilgangsnivå, som heter `access` i API-et.
 

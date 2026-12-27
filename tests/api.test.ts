@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
-import { loginLimiter, signPicture } from '../server/auth.ts'
+import { createAccount, loginLimiter, signPicture } from '../server/auth.ts'
+import { importDatabase } from '../server/database-transfer.ts'
 import { createApp } from '../server/index.ts'
 import { openStore } from '../server/store.ts'
 import type { AppState, TasteTest } from '../shared/types.ts'
@@ -1086,6 +1087,254 @@ test('testlederen kan fjerne deltakere som ikke har gitt poeng', async () => {
     assert.equal(after.activity[0].text, 'Arrangør fjernet deltakeren Deltaker.')
     assert.equal((await member.state()).tests.length, 0)
     assert.equal((await remove(pid)).status, 404)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('en deltaker med poeng fjernes bare når avsenderen oppgir hvor mange poeng som slettes', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Brus', startDate: day(-3), endDate: day(2) })
+    const { id: otherId } = await admin.ok('/tests', { name: 'Annen', startDate: day(-3), endDate: day(2) })
+    const path = '/tests/' + id
+    const find = async (who = owner, testId = id) => (await who.state()).tests.find((t) => t.id === testId)!
+    const leader = (await find()).participants[0].id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: guest } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const add = async (name: string, offset: number, to = path): Promise<string> =>
+      (await owner.ok(to + '/entries', { name, date: day(offset) })).id
+    const [waiting, alone, closed] = [await add('Venter', -3), await add('Alene', -2), await add('Lukket', 2)]
+    const give = (entryId: string, participantId: string, n: number) =>
+      owner.ok(path + '/scores', { entryId, participantId, taste: n, texture: n, christmas: n })
+    // The table waits for the guest on one soda, the guest is the only one with points on another, and a
+    // closed door has everyone's points.
+    await give(waiting, leader, 9)
+    await give(waiting, pid, 5)
+    await give(alone, guest, 10)
+    for (const who of [leader, pid]) await owner.ok(path + '/scores', { entryId: alone, participantId: who, skip: true })
+    for (const who of [leader, pid, guest]) await give(closed, who, 7)
+    // The same person has points in another calendar.
+    const there = '/tests/' + otherId
+    const { id: seat } = await admin.ok(there + '/participants', { userId: memberId })
+    const { id: soda } = await admin.ok(there + '/entries', { name: 'Der', date: day(-1) })
+    await admin.ok(there + '/scores', { entryId: soda, participantId: seat, taste: 1, texture: 1, christmas: 1 })
+    const other = JSON.stringify(await find(admin, otherId))
+    assert.equal((await find(member)).scores[0].taste, 0)
+
+    const remove = (who: typeof owner, participantId: string, body: object) =>
+      who.send(path + '/participants', { id: participantId, remove: true, ...body })
+    assert.equal((await remove(member, guest, { scores: 2 })).status, 403)
+    for (const body of [{}, { scores: 0 }, { scores: 1 }, { scores: '2' }, { scores: true }])
+      assert.equal((await remove(owner, guest, body)).status, 409)
+    assert.equal((await find()).scores.length, 6)
+    assert.equal((await remove(owner, guest, { scores: 2 })).status, 200)
+    const after = await find()
+    assert.deepEqual(after.participants.map((p) => p.id), [leader, pid])
+    assert.equal(after.scores.length, 4)
+    assert.ok(after.scores.every((s) => s.participantId !== guest))
+    assert.equal(after.activity[0].text, 'Arrangør fjernet deltakeren Gjest og poengene for 2 bruser.')
+
+    // Nobody is missing on the waiting soda now, so its points show. The closed door stays closed, and the soda
+    // only the guest had scored has no place.
+    const seen = await find(member)
+    assert.deepEqual(seen.scores.map((s) => [s.entryId, s.taste]), [[waiting, 9], [waiting, 5]])
+    assert.deepEqual(seen.entries.find((e) => e.id === closed), {
+      id: closed, date: day(2), bonus: false, name: '', color: '', sugar: '', container: '', hidden: true,
+    })
+    const { token } = await owner.ok('/tokens', { name: 'HA', access: 'participant' })
+    const { leaderboard } = await owner.ok('/v1' + path + '/leaderboard', undefined, token)
+    assert.deepEqual(leaderboard, [{ entryId: waiting, name: 'Venter Julebrus', average: 7, count: 2, rank: 1 }])
+
+    // An administrator may too. The account loses this calendar, and keeps the other as it was.
+    assert.equal((await remove(admin, pid, { scores: 2 })).status, 200)
+    assert.deepEqual((await member.state()).tests.map((t) => t.id), [otherId])
+    assert.equal(JSON.stringify(await find(admin, otherId)), other)
+    assert.deepEqual((await find()).skips, [{ entryId: alone, participantId: leader }])
+  } finally {
+    await stop(server)
+  }
+})
+
+test('en valgt vinner teller ikke når en fjernet deltaker avgjør førsteplassen', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Brus', startDate: day(-3), endDate: day(-1) })
+    const path = '/tests/' + id
+    const leader = (await owner.state()).tests[0].participants[0].id
+    const { id: guest } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const { id: a } = await owner.ok(path + '/entries', { name: 'Brus A', date: day(-3) })
+    const { id: b } = await owner.ok(path + '/entries', { name: 'Brus B', date: day(-2) })
+    for (const [entryId, participantId, n] of [[a, leader, 8], [a, guest, 6], [b, leader, 6], [b, guest, 8]])
+      await owner.ok(path + '/scores', { entryId, participantId, taste: n, texture: n, christmas: n })
+    await owner.ok(path + '/winner', { entryId: b })
+    const { token } = await owner.ok('/tokens', { name: 'HA' })
+    const winners = async () =>
+      (await owner.ok('/v1' + path + '/leaderboard', undefined, token)).winners.map((w: { entryId: string }) => w.entryId)
+    assert.deepEqual(await winners(), [b])
+    await owner.ok(path + '/participants', { id: guest, remove: true, scores: 2 })
+    assert.deepEqual(await winners(), [a])
+  } finally {
+    await stop(server)
+  }
+})
+
+test('en slettet kalender tar med seg alt sitt, og brusbildene blir uten å røpe en lukket luke', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const picture = (n: number) =>
+      jpegPrefix + Buffer.concat([bytes.subarray(0, 2), Buffer.from([0xff, 0xfe, 0, 3, n]), bytes.subarray(2)]).toString('base64')
+    const dates = { name: 'Slettes', startDate: day(-3), endDate: day(3) }
+    const { id } = await owner.ok('/tests', { ...dates, reveal: 'open' })
+    const path = '/tests/' + id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const soda = (name: string, offset: number, n: number) =>
+      ({ brand: 'Test', productName: name, date: day(offset), photo: picture(n) })
+    const { id: opened } = await owner.ok(path + '/entries', soda('Åpen', -2, 1))
+    // Photographed while its door was today, then moved to a later one: the photo keeps its first date.
+    const { id: closed } = await owner.ok(path + '/entries', soda('Lukket', 0, 2))
+    await owner.ok(path + '/entries', { id: closed, brand: 'Test', productName: 'Lukket', date: day(2) })
+    await owner.ok(path, { ...dates, photo: picture(3) })
+    await owner.ok(path + '/scores', { entryId: opened, participantId: pid, taste: 5, texture: 5, christmas: 5 })
+    const header = (await owner.state()).tests[0].photoId!
+    // The member has both sodas in a calendar of their own, without photos there.
+    const { id: ownId } = await member.ok('/tests', { ...dates, name: 'Min egen' })
+    for (const [productName, offset] of [['Åpen', -2], ['Lukket', -1]])
+      await member.ok('/tests/' + ownId + '/entries', { brand: 'Test', productName, date: day(Number(offset)) })
+    const untouched = async () => JSON.stringify((await admin.state()).tests.find((t) => t.id === ownId))
+    const before = await untouched()
+    const { token } = await owner.ok('/tokens', { name: 'HA' })
+    const backup = await admin.ok('/admin/export')
+
+    const remove = (who: typeof owner, body: object) => who.send(path, { remove: true, ...body })
+    assert.equal((await remove(member, { scores: 1 })).status, 403)
+    assert.match((await remove(owner, {})).value.error, /har poeng/)
+    assert.equal((await remove(owner, { scores: 2 })).status, 409)
+    assert.equal((await admin.state()).tests.length, 2)
+    assert.deepEqual(await remove(owner, { scores: 1 }), { status: 200, value: { id, removed: true } })
+    assert.equal((await remove(owner, { scores: 1 })).status, 404)
+    assert.deepEqual((await admin.state()).tests.map((t) => t.id), [ownId])
+    assert.equal(await untouched(), before)
+    assert.equal((await admin.photo(id, header)).status, 404)
+    assert.equal((await member.send(path + '/scores', { entryId: opened, participantId: pid, skip: true })).status, 404)
+    assert.equal((await owner.send('/v1' + path, undefined, token)).status, 404)
+
+    // The register keeps both sodas. The closed door's photo waits for its date for everyone but administrators.
+    const photosOf = async (who: typeof owner, name: string) =>
+      (await who.state()).products.find((p) => p.name === name)!.photos ?? []
+    const [late] = await photosOf(admin, 'Lukket')
+    assert.deepEqual(late, { id: late.id, date: day(2) })
+    const product = (await admin.state()).products.find((p) => p.name === 'Lukket')!.id
+    assert.equal((await admin.productPhoto(product, late.id)).status, 200)
+    assert.equal((await photosOf(member, 'Åpen')).length, 1)
+    assert.deepEqual(await photosOf(member, 'Lukket'), [])
+    for (const who of [owner, member]) assert.equal((await who.productPhoto(product, late.id)).status, 404)
+
+    // A backup brings the calendar back, with the photos tied to its doors again.
+    assert.deepEqual(await admin.ok('/admin/import', backup), { importedTests: 1, skippedTests: 1 })
+    assert.equal((await owner.state()).tests.find((t) => t.id === id)!.scores.length, 1)
+    assert.deepEqual(await photosOf(admin, 'Lukket'), [{ id: late.id, date: day(2), testId: id, entryId: closed }])
+    assert.equal((await remove(admin, { scores: 1 })).status, 200)
+  } finally {
+    await stop(server)
+  }
+})
+
+test('en slettet konto mister all tilgang, og personen blir gjest med navn og poeng', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-konto-'))
+  const databasePath = join(dir, 'konto.sqlite')
+  const { server, base } = await start(databasePath)
+  const db = new DatabaseSync(databasePath)
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const ids = { owner: (await owner.state()).user!.id, admin: (await admin.state()).user!.id }
+    const dates = { startDate: day(-2), endDate: day(2) }
+    // One calendar the account leads and takes part in, one it only takes part in, and one it has no part in.
+    const { id: led } = await owner.ok('/tests', { ...dates, name: 'Ledet' })
+    const { id: joined } = await member.ok('/tests', { ...dates, name: 'Med' })
+    const { id: apart } = await member.ok('/tests', { ...dates, name: 'Uten' })
+    await member.ok('/tests/' + joined + '/participants', { userId: ids.owner })
+    for (const [id, who] of [[led, owner], [joined, member]] as const) {
+      const { id: entryId } = await who.ok(`/tests/${id}/entries`, { name: 'Brus', date: day(-1) })
+      const participantId = (await owner.state()).tests.find((t) => t.id === id)!.participants.find((p) => p.userId === ids.owner)!.id
+      await owner.ok(`/tests/${id}/scores`, { entryId, participantId, taste: 8, texture: 8, christmas: 8 })
+    }
+    await owner.ok('/account', { avatar: photo })
+    const { token } = await owner.ok('/tokens', { name: 'HA', access: 'full' })
+    await owner.ok('/v1/tests', undefined, token)
+    const all = async () => new Map((await admin.state()).tests.map((t) => [t.id, t]))
+    const before = await all()
+    const row = (await admin.state()).users.find((u) => u.id === ids.owner)
+    assert.equal(row?.apiKeys, 1)
+    assert.ok((await member.state()).users.every((u) => !('apiKeys' in u)))
+
+    const remove = (who: typeof owner, id: string) => who.send('/users/' + id, { remove: true })
+    assert.equal((await remove(member, ids.owner)).status, 403)
+    assert.equal((await remove(client(base), ids.owner)).status, 401)
+    assert.equal((await remove(admin, 'ukjent')).status, 404)
+    assert.deepEqual(await remove(admin, ids.admin), {
+      status: 409,
+      value: { error: 'Du kan ikke slette din egen konto.' },
+    })
+    assert.deepEqual(await remove(admin, ids.owner), { status: 200, value: { id: ids.owner, removed: true } })
+    assert.equal((await remove(admin, ids.owner)).status, 404)
+
+    // Nothing of the login is left.
+    assert.equal((await owner.state()).user, null)
+    assert.equal((await owner.send('/login', organizer)).status, 401)
+    assert.equal((await owner.send('/v1/tests', undefined, token)).status, 401)
+    for (const table of ['sessions', 'tokens', 'avatars'])
+      assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE userId=?`).get(ids.owner)!.n, 0)
+    assert.ok((await admin.state()).users.every((u) => u.id !== ids.owner))
+
+    const after = await all()
+    for (const id of [led, joined]) {
+      const [was, is] = [before.get(id)!, after.get(id)!]
+      assert.deepEqual(is.scores, was.scores)
+      assert.deepEqual(is.participants, was.participants.map((p) => (p.userId === ids.owner ? { ...p, userId: null } : p)))
+    }
+    assert.equal(after.get(led)!.ownerId, ids.admin)
+    assert.equal(after.get(joined)!.ownerId, memberId)
+    assert.deepEqual(after.get(apart), before.get(apart))
+    assert.equal(
+      after.get(led)!.activity[0].text,
+      'Testleder slettet kontoen til Arrangør: personen er nå gjest, og Testleder er ny testleder.',
+    )
+    assert.equal(after.get(joined)!.activity[0].text, 'Testleder slettet kontoen til Arrangør: personen er nå gjest.')
+
+    // A new account can take the guest's seat, with the points, and the export still imports.
+    const { id: again } = await admin.ok('/users', organizer)
+    const seat = after.get(joined)!.participants.find((p) => p.name === 'Arrangør')!
+    await member.ok('/tests/' + joined + '/participants', { id: seat.id, userId: again })
+    const other = openStore(':memory:')
+    const boss = await createAccount(other, adminAccount, true)
+    assert.equal(importDatabase(other, await admin.ok('/admin/export'), boss).importedTests, 3)
+    other.close()
+  } finally {
+    db.close()
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('to administratorer som sletter hverandre samtidig, etterlater én', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin } = await family(base)
+    const { id: secondId } = await admin.ok('/users', { ...account, username: 'andre', role: 'admin' })
+    const second = client(base)
+    await second.ok('/login', { username: 'andre', password: account.password })
+    const firstId = (await admin.state()).user!.id
+    const answers = await Promise.all([
+      admin.send('/users/' + secondId, { remove: true }),
+      second.send('/users/' + firstId, { remove: true }),
+    ])
+    assert.deepEqual(answers.map((a) => a.status).sort(), [200, 401])
+    const left = answers[0].status === 200 ? admin : second
+    assert.equal((await left.state()).users.filter((u) => u.role === 'admin').length, 1)
   } finally {
     await stop(server)
   }
@@ -2188,6 +2437,7 @@ test('administrator endrer brukere, og minst én administrator består', async (
       lastName: '',
       username: account.username,
       role: 'user',
+      apiKeys: 0,
     })
 
     assert.deepEqual(

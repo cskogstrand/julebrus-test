@@ -67,7 +67,7 @@ export function linkAllEntries(db: DatabaseSync) {
 // sodas they can see. So the catalog never tells what a hidden calendar holds.
 export function productsFor(db: DatabaseSync, user: User | undefined, tests: TasteTest[]) {
   if (!user) return []
-  const photos = productPhotos(db, tests)
+  const photos = productPhotos(db, tests, user.role === 'admin')
   const all = [...catalog(db).values()]
     .map((product) => {
       const seen = photos.get(product.id)
