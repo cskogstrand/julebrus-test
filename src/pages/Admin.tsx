@@ -6,6 +6,7 @@ import {
   Check,
   ChevronsUpDown,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   Plus,
@@ -32,6 +33,9 @@ import type { OptionDraft } from './register'
 import './account.css'
 
 const clearPhrase = 'SLETT ALT'
+// The only place in the app that knows where support goes. Change .github/FUNDING.yml, README.md
+// and docs/bruk.md with it.
+const support = { name: 'Ko-fi', href: 'https://ko-fi.com/cskogstrand' }
 const maxFileSize = 64 * 1024 * 1024
 const blankUser = { firstName: '', lastName: '', username: '', password: '', role: 'user' }
 
@@ -1263,6 +1267,16 @@ export default function Admin(p: PageProps) {
           </div>
         </section>
       )}
+
+      <p className="support-line muted small">
+        Brusklubben er gratis. Vil du støtte utviklingen, kan du spandere en julebrus på{' '}
+        <a className="link" href={support.href} target="_blank" rel="noreferrer">
+          {support.name}
+          <ExternalLink size={16} aria-hidden="true" />
+          <span className="sr-only">(åpnes i ny fane)</span>
+        </a>
+        .
+      </p>
 
       {editing && (
         <EditUser key={editing.id} p={p} user={editing} onClose={() => setEditingId('')} />

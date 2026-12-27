@@ -50,6 +50,10 @@ Mobilen viser hva du skal smake nå, og hvilke bruser som er igjen. Når alle er
 | [Utvikling](https://github.com/cskogstrand/julebrus-test/blob/main/docs/utvikling.md) | Kjør fra kildekoden, tester og publisering |
 | [Appdokumentasjon](https://github.com/cskogstrand/julebrus-test/blob/main/DOCS.md) | Innstillinger, sikkerhetskopi og oppdatering i Home Assistant |
 
+## Støtt prosjektet
+
+Brusklubben er gratis og uten reklame. Vil du støtte utviklingen, kan du spandere en julebrus på [Ko-fi](https://ko-fi.com/cskogstrand). Det er frivillig og låser ikke opp noe: alle har den samme appen.
+
 ## Lisens
 
 Brusklubben har [MIT-lisens](https://github.com/cskogstrand/julebrus-test/blob/main/LICENSE). Lisensene til skriften, ikonene og bibliotekene som følger med, ligger i `/licenses.txt` i appen.
