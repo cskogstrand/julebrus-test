@@ -55,6 +55,38 @@ export default function Calendar(p: TestPageProps) {
     focusDate.current = null
   })
 
+  // Today's door swings open the first time each person sees it on this device.
+  const doorKey = `brusklubben.luke.${test.id}.${p.state.user?.id}`
+  const [doorSeen] = useState(() => {
+    try {
+      return localStorage.getItem(doorKey)
+    } catch {
+      return null
+    }
+  })
+  const swings = doorSeen !== today
+  // Shut until it is on the screen: on a phone it often starts below today's panel.
+  const [doorInView, setDoorInView] = useState(false)
+  useEffect(() => {
+    const todays = grid.current?.querySelector('.door.today')
+    if (!swings || !todays) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        observer.disconnect()
+        setDoorInView(true)
+        try {
+          localStorage.setItem(doorKey, today)
+        } catch {
+          /* No storage: it swings open again next time. */
+        }
+      },
+      { threshold: 0.6 },
+    )
+    observer.observe(todays)
+    return () => observer.disconnect()
+  }, [swings, doorKey, today])
+
   const manage = p.canManage
   const seen = (entry: Entry) => isVisible(test, entry, manage, today)
   const status = testStatus(test, today)
@@ -274,7 +306,8 @@ export default function Calendar(p: TestPageProps) {
     if (isToday)
       return (
         <a
-          className="cell door today"
+          className={cls('cell door today', swings && 'opens', swings && !doorInView && 'shut')}
+          data-door={day.door}
           data-ribbon={ribbon(main.color)}
           href={href}
           title={main.name}
