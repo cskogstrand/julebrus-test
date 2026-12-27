@@ -61,7 +61,8 @@ export interface Score {
   participantId: string
   taste: number
   texture: number
-  christmas: number
+  // Absent in calendars without julescore.
+  christmas?: number
   // Lukt, added in 2026. Absent on older scores, which are averaged over the other three.
   smell?: number
   positive: string
@@ -114,6 +115,8 @@ export interface TasteTest {
   winnerId?: string
   // Each participant may give one ten per criterion. Absent, as in older calendars, means off.
   singleTen?: boolean
+  // false leaves julescore out, for tastings that are not about Christmas. Absent, as in older calendars, means on.
+  christmasScore?: boolean
   activity: Activity[]
 }
 

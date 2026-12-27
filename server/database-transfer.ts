@@ -102,7 +102,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       'activity',
     ],
     'test',
-    ['reveal', 'photoId', 'skips', 'winnerId', 'singleTen'],
+    ['reveal', 'photoId', 'skips', 'winnerId', 'singleTen', 'christmasScore'],
   )
   const ownerId = t.ownerId === null ? null : id(t.ownerId)
   checked(
@@ -163,10 +163,21 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
     'ordinære smaksdatoer',
   )
 
+  const { christmasScore } = t
+  checked(christmasScore === undefined || typeof christmasScore === 'boolean', 'Ugyldig valg for julescore.')
+
   const scores = array(t.scores, 'vurderinger').map((raw) => {
     const s = object(
       raw,
-      ['entryId', 'participantId', 'taste', 'texture', 'christmas', 'positive', 'negative'],
+      [
+        'entryId',
+        'participantId',
+        'taste',
+        'texture',
+        'positive',
+        'negative',
+        ...(christmasScore === false ? [] : ['christmas']),
+      ],
       'vurdering',
       ['smell'],
     )
@@ -181,7 +192,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
       participantId,
       taste: points(s.taste),
       texture: points(s.texture),
-      christmas: points(s.christmas),
+      ...(christmasScore === false ? {} : { christmas: points(s.christmas) }),
       ...(s.smell === undefined ? {} : { smell: points(s.smell) }),
       positive: string(s.positive, 'positiv kommentar', 1500, true),
       negative: string(s.negative, 'negativ kommentar', 1500, true),
@@ -240,6 +251,7 @@ function parseTest(raw: unknown, users: Set<string>, source: string | null): Tas
     ...(skips && { skips }),
     ...(winnerId && { winnerId }),
     ...(singleTen === undefined ? {} : { singleTen }),
+    ...(christmasScore === false && { christmasScore }),
     activity,
   }
 }
