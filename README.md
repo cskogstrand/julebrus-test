@@ -17,7 +17,7 @@
 - **Lyst og mørkt.** Brusene vises som figurer i sin egen farge og emballasje, på mobil og stor skjerm.
 - **Smakingen hjemme i Home Assistant.** Vis dagens brus med bilde, hvem som leder og hele kalenderen på dashbordet.
 
-Alt lagres hjemme hos deg, i én SQLite-database i appen, og blir med i sikkerhetskopien av Home Assistant.
+Alt lagres hjemme hos deg, i én SQLite-database. Som Home Assistant-app blir den med i sikkerhetskopien av Home Assistant. Kjører du appen med Docker eller Node.js, tar du [sikkerhetskopien selv](https://github.com/cskogstrand/julebrus-test/blob/main/docs/drift.md#sikkerhetskopi).
 
 ## Kom i gang
 
