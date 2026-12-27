@@ -120,6 +120,8 @@ Under **Konto** endrer du navn, brukernavn, profilbilde, passord og utseende (ly
 
 ## Admin
 
+Nederst på alle fanene står en lenke til GitHub Sponsors, der du kan støtte utviklingen. Det er frivillig og låser ikke opp noe. Lenken åpnes i en ny fane, og bare administratorer ser den.
+
 ### Kontoer
 
 Lag kontoer, og endre navn, brukernavn, rolle, bilde og passord. Et nytt passord logger kontoen ut overalt. Det er alltid minst én administrator.

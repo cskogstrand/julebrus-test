@@ -193,6 +193,10 @@
 .danger-zone h3 svg {
   color: var(--danger);
 }
+/* The link's own padding lines up with the text, also when it wraps below it. */
+.support-line .button {
+  margin-left: -14px;
+}
 /* Under the form, away from its buttons. */
 .delete-account {
   margin-top: 24px;
