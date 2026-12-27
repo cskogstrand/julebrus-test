@@ -84,6 +84,15 @@ const criterionIcons: Record<Criterion, LucideIcon> = {
   christmas: TreePine,
 }
 
+// What to judge, for someone who has not given points in the calendar before.
+const criterionHint = (key: Criterion, who: string) =>
+  ({
+    smell: 'Hvor godt den lukter',
+    taste: 'Hvor godt den smaker',
+    texture: 'Hvordan den føles i munnen',
+    christmas: `Hvor julete ${who} synes den er`,
+  })[key]
+
 const decimal = (n: number) => n.toLocaleString('nb-NO', { maximumFractionDigits: 2 })
 // Everyone at the table, including those sitting the soda out.
 const mineFirst = (test: TestPageProps['test'], entryId: string, meId?: string) =>
@@ -265,6 +274,8 @@ function Sheet({
   onSkip?: (previous: Score | null) => Promise<void>
 }) {
   const criteria = criteriaOf(p.test)
+  // Settled when the sheet opens, so the lines do not vanish under the finger that saves.
+  const [explain] = useState(() => !p.test.scores.some((s) => s.participantId === person.id))
   // Until something is changed the sheet follows what is saved, also when that comes from another phone.
   const [edited, setEdited] = useState(draft)
   const state = edited ?? fromScore(existing)
@@ -481,6 +492,7 @@ function Sheet({
                     className="criterion-toggle"
                     aria-expanded={expanded}
                     aria-controls={id + key + 'pad'}
+                    aria-describedby={explain ? id + key + 'hint' : undefined}
                     onClick={() => setOpen(expanded ? null : key)}
                   >
                     <Icon size={18} aria-hidden="true" />
@@ -500,12 +512,19 @@ function Sheet({
                     </button>
                   )}
                 </div>
+                {/* Shown for the open one only, to keep the sheet short, but read out for them all. */}
+                {explain && (
+                  <p className="criterion-hint" id={id + key + 'hint'} hidden={!expanded}>
+                    {criterionHint(key, mine ? 'du' : person.name)}
+                  </p>
+                )}
                 {expanded && (
                   <div
                     className="pad-numbers"
                     id={id + key + 'pad'}
                     role="radiogroup"
                     aria-labelledby={id + key}
+                    aria-describedby={explain ? id + key + 'hint' : undefined}
                     // The pad opens under the finger that just tapped: a double tap must not score this one too.
                     onClickCapture={(event) => {
                       if (event.timeStamp - picked.current > 250) return
