@@ -120,7 +120,7 @@ Under **Konto** endrer du navn, brukernavn, profilbilde, passord og utseende (ly
 
 ## Admin
 
-Nederst på alle fanene står en lenke til GitHub Sponsors, der du kan støtte utviklingen. Det er frivillig og låser ikke opp noe. Lenken åpnes i en ny fane, og bare administratorer ser den.
+Nederst på alle fanene står en lenke til Ko-fi, der du kan støtte utviklingen ved å spandere en julebrus. Det er frivillig og låser ikke opp noe. Lenken åpnes i en ny fane, og bare administratorer ser den.
 
 ### Kontoer
 
