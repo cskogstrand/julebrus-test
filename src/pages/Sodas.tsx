@@ -304,6 +304,9 @@ export default function Sodas(p: PageProps) {
             type="search"
             aria-label="Søk etter merke eller brus"
             placeholder="Søk"
+            autoComplete="off"
+            autoCorrect="off"
+            enterKeyHint="search"
             value={filters.query}
             onChange={(event) => update({ q: event.target.value || null }, true)}
           />

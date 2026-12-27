@@ -63,6 +63,7 @@ function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: 
             autoFocus
             maxLength={80}
             autoComplete="given-name"
+            autoCapitalize="words"
             value={firstName}
             onChange={(event) => setFirstName(event.currentTarget.value)}
           />
@@ -71,6 +72,7 @@ function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: 
           <input
             maxLength={80}
             autoComplete="family-name"
+            autoCapitalize="words"
             value={lastName}
             onChange={(event) => setLastName(event.currentTarget.value)}
           />
@@ -85,6 +87,7 @@ function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: 
             minLength={2}
             maxLength={64}
             autoCapitalize="none"
+            autoCorrect="off"
             autoComplete="username"
             spellCheck={false}
             value={username}

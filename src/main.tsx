@@ -309,6 +309,9 @@ function Search({
             type="search"
             aria-label="Søk etter brus, kalendere og deltakere"
             placeholder="Søk etter brus, kalendere og deltakere"
+            autoComplete="off"
+            autoCorrect="off"
+            enterKeyHint="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             // A search field eats the first Escape to clear itself; here one Escape closes.

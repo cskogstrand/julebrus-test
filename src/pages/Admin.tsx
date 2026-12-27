@@ -43,7 +43,13 @@ function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
   const [shown, setShown] = useState(false)
   return (
     <div className="reveal">
-      <input {...props} type={shown ? 'text' : 'password'} />
+      <input
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        {...props}
+        type={shown ? 'text' : 'password'}
+      />
       <button
         type="button"
         className="icon-button"
@@ -120,12 +126,19 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
               required
               maxLength={80}
               autoComplete="off"
+              autoCapitalize="words"
               value={draft.firstName}
               onChange={edit('firstName')}
             />
           </Field>
           <Field label="Etternavn">
-            <input maxLength={80} autoComplete="off" value={draft.lastName} onChange={edit('lastName')} />
+            <input
+              maxLength={80}
+              autoComplete="off"
+              autoCapitalize="words"
+              value={draft.lastName}
+              onChange={edit('lastName')}
+            />
           </Field>
         </div>
         <Field
@@ -138,6 +151,7 @@ function EditUser({ p, user, onClose }: { p: PageProps; user: Account; onClose: 
             minLength={2}
             maxLength={64}
             autoCapitalize="none"
+            autoCorrect="off"
             autoComplete="off"
             spellCheck={false}
             value={draft.username}
@@ -593,6 +607,9 @@ function RenameBrand({
             required
             maxLength={80}
             autoComplete="off"
+            autoCapitalize="words"
+            autoCorrect="off"
+            enterKeyHint="done"
             value={to}
             onChange={(event) => setTo(event.currentTarget.value)}
           />
@@ -691,6 +708,9 @@ function Products({ p, send }: { p: PageProps; send: Send }) {
             type="search"
             aria-label="Søk i brusene"
             placeholder="Søk etter brus"
+            autoComplete="off"
+            autoCorrect="off"
+            enterKeyHint="search"
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
           />
@@ -1021,6 +1041,7 @@ export default function Admin(p: PageProps) {
                   required
                   maxLength={80}
                   autoComplete="off"
+                  autoCapitalize="words"
                   value={draft.firstName}
                   onChange={edit('firstName')}
                 />
@@ -1029,6 +1050,7 @@ export default function Admin(p: PageProps) {
                 <input
                   maxLength={80}
                   autoComplete="off"
+                  autoCapitalize="words"
                   value={draft.lastName}
                   onChange={edit('lastName')}
                 />
@@ -1042,6 +1064,7 @@ export default function Admin(p: PageProps) {
                   required
                   maxLength={64}
                   autoCapitalize="none"
+                  autoCorrect="off"
                   autoComplete="off"
                   spellCheck={false}
                   value={draft.username}
@@ -1192,6 +1215,8 @@ export default function Admin(p: PageProps) {
                 data-autofocus
                 autoComplete="off"
                 autoCapitalize="characters"
+                autoCorrect="off"
+                enterKeyHint="done"
                 spellCheck={false}
                 value={confirmation}
                 onChange={(event) => {

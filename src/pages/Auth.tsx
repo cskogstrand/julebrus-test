@@ -30,10 +30,10 @@ export default function Auth(p: PageProps) {
         {setup && (
           <div className="cols-2">
             <Field label="Fornavn">
-              <input name="firstName" required autoComplete="given-name" maxLength={80} />
+              <input name="firstName" required autoComplete="given-name" autoCapitalize="words" maxLength={80} />
             </Field>
             <Field label="Etternavn">
-              <input name="lastName" autoComplete="family-name" maxLength={80} />
+              <input name="lastName" autoComplete="family-name" autoCapitalize="words" maxLength={80} />
             </Field>
           </div>
         )}
@@ -42,8 +42,10 @@ export default function Auth(p: PageProps) {
             name="username"
             required
             autoCapitalize="none"
+            autoCorrect="off"
             spellCheck={false}
             autoComplete="username"
+            enterKeyHint="next"
             minLength={2}
             maxLength={64}
           />
@@ -56,6 +58,7 @@ export default function Auth(p: PageProps) {
             minLength={setup ? 10 : undefined}
             maxLength={256}
             autoComplete={setup ? 'new-password' : 'current-password'}
+            enterKeyHint={setup ? 'next' : 'go'}
           />
         </Field>
         {setup && (
@@ -63,7 +66,7 @@ export default function Auth(p: PageProps) {
             label="Oppsettsnøkkel"
             hint="Du finner nøkkelen i loggen til appen, eller i JULEBRUS_SETUP_KEY hvis du har satt den selv."
           >
-            <input name="setupKey" type="password" required autoComplete="off" />
+            <input name="setupKey" type="password" required autoComplete="off" enterKeyHint="go" />
           </Field>
         )}
         <ErrorNote>{error}</ErrorNote>

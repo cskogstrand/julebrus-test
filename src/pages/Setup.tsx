@@ -132,6 +132,9 @@ function People({ p }: { p: TestPageProps }) {
                         name="name"
                         required
                         maxLength={80}
+                        autoComplete="off"
+                        autoCapitalize="words"
+                        enterKeyHint="done"
                         defaultValue={person.name}
                         autoFocus
                       />
@@ -346,6 +349,7 @@ function AddPerson({
           required
           maxLength={80}
           autoComplete="off"
+          autoCapitalize="words"
           enterKeyHint="done"
           placeholder="Navn"
           value={name}
@@ -370,6 +374,7 @@ function AddPerson({
               maxLength={64}
               autoComplete="off"
               autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               value={chosen}
               onChange={(event) => setUsername(event.currentTarget.value)}
@@ -382,6 +387,7 @@ function AddPerson({
               maxLength={256}
               autoComplete="off"
               autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               value={password}
               onChange={(event) => setPassword(event.currentTarget.value)}
@@ -555,6 +561,8 @@ function TestSettings({ p }: { p: TestPageProps }) {
           <input
             required
             maxLength={160}
+            autoComplete="off"
+            enterKeyHint="done"
             value={values.name}
             onChange={(event) => set({ name: event.currentTarget.value })}
           />

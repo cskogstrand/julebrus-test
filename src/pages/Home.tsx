@@ -159,6 +159,7 @@ function NewCalendar(p: PageProps) {
             required
             maxLength={160}
             autoComplete="off"
+            enterKeyHint="done"
             value={name}
             onChange={(event) => setTyped(event.currentTarget.value)}
           />

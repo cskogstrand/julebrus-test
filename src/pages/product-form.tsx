@@ -157,6 +157,7 @@ function NewColor({ onAdd, onClose }: { onAdd: (color: Color) => Promise<void>; 
           autoFocus
           maxLength={80}
           autoComplete="off"
+          enterKeyHint="done"
           placeholder="Navn på fargen"
           aria-label="Navn på ny farge"
           value={name}
@@ -232,6 +233,8 @@ export function ProductFields({
           required
           maxLength={80}
           autoComplete="off"
+          autoCapitalize="words"
+          autoCorrect="off"
           value={value.brand}
           onChange={(event) => onChange({ brand: event.currentTarget.value })}
         />
@@ -242,6 +245,7 @@ export function ProductFields({
           required
           maxLength={80}
           autoComplete="off"
+          autoCorrect="off"
           value={value.name}
           onChange={(event) => onChange({ name: event.currentTarget.value })}
         />
@@ -467,6 +471,8 @@ export function SodaPicker({
           aria-label="Søk etter brus"
           placeholder="Søk etter brus"
           autoComplete="off"
+          autoCorrect="off"
+          enterKeyHint="search"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />

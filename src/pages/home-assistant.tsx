@@ -310,6 +310,7 @@ export function HomeAssistant({ p }: { p: PageProps }) {
               required
               maxLength={80}
               autoComplete="off"
+              enterKeyHint="done"
               value={name}
               onChange={(event) => setName(event.currentTarget.value)}
             />

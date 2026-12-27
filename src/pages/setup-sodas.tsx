@@ -93,6 +93,9 @@ function PasteList({
         <textarea
           autoFocus={!!onClose}
           rows={onClose || text ? 6 : 3}
+          autoCapitalize="words"
+          autoCorrect="off"
+          spellCheck={false}
           value={text}
           placeholder={'Ringnes Julebrus\nHansa Julebrus'}
           onChange={(event) => onText(event.currentTarget.value)}
