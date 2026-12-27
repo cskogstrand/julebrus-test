@@ -642,6 +642,7 @@ function TestSettings({ p }: { p: TestPageProps }) {
         </div>
       </form>
       <div className="card stack">
+        <p className="field-hint">Disse valgene lagres med en gang.</p>
         <label className="choice">
           <input
             type="checkbox"
