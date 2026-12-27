@@ -1823,12 +1823,14 @@ img.bottle-l {
 /* The finale: the top three on a podium, second and third either side of the winner. */
 .finale {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 16px;
   text-align: center;
 }
 .finale h2 {
   max-width: 100%;
+  hyphens: auto;
   overflow-wrap: break-word;
   font-size: var(--t-28);
   font-weight: 800;
@@ -1841,6 +1843,7 @@ img.bottle-l {
   gap: 8px;
   width: 100%;
   max-width: 560px;
+  container-type: inline-size;
 }
 .podium > li {
   display: grid;
@@ -1862,6 +1865,8 @@ img.bottle-l {
 .podium-cell {
   display: grid;
   place-items: end center;
+  /* A figure wider than a narrow step still stands in the middle of it. */
+  justify-content: center;
   width: 100%;
   /* The step follows the place, and every step stands on the same floor whatever the name below takes. */
   height: calc(var(--top) - var(--down, 0px));
@@ -1891,6 +1896,7 @@ img.bottle-l {
   min-height: 44px;
   font-size: var(--t-14);
   font-weight: 700;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 .podium-1 a {
@@ -1903,11 +1909,18 @@ img.bottle-l {
     text-underline-offset: 4px;
   }
 }
-/* Large text on a small phone: one place per row, the winner first. */
-@media (max-width: 17rem) {
-  .podium {
-    grid-template: 'first' 'second' 'third' / minmax(0, 1fr);
-    gap: 20px;
+/* Large text on a phone: one place per row, the winner first. */
+@container (max-width: 15rem) {
+  .podium-1 {
+    grid-area: 1 / 1 / auto / -1;
+  }
+  .podium-2 {
+    grid-area: 2 / 1 / auto / -1;
+    margin-top: 12px;
+  }
+  .podium-3 {
+    grid-area: 3 / 1 / auto / -1;
+    margin-top: 12px;
   }
 }
 .finale-tally {
