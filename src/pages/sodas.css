@@ -379,7 +379,7 @@
     display: none;
   }
 }
-@container (max-width: 340px) {
+@container (max-width: 340px) or (max-width: 21rem) {
   /* Too narrow for the portrait in the left column: it floats beside the name instead. */
   .sd-table.table tbody tr.sd-row {
     padding-left: 56px;
@@ -391,6 +391,17 @@
   }
   .sd-table.table tbody .col-soda {
     min-height: 48px;
+  }
+}
+
+/* Very large text: the criteria take two lines. */
+@container (max-width: 17.8rem) {
+  .sd-table.table tbody tr.sd-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sd-name {
+    hyphens: auto;
+    overflow-wrap: anywhere;
   }
 }
 
