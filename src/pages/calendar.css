@@ -201,13 +201,18 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
+/* Up to six doors share the page between them. */
+.doors:not(:has(> :nth-child(7))) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 /* Each door adapts to its own width: below 100px a thumb-sized cell, from 124px the full portrait cell. */
 .doors > li {
   display: grid;
   container-type: inline-size;
 }
 .door {
-  --bottle: 32px;
+  /* The figure follows the width of its door. */
+  --bottle: min(62cqi, 116px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -248,14 +253,13 @@ button.door:active {
 .door-flag,
 .door-bonus {
   flex: none;
-  height: 20px;
   padding: 0 8px;
   border-radius: var(--r-pill);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--t-12);
   font-weight: 700;
-  line-height: 20px;
+  line-height: 1.67;
   white-space: nowrap;
 }
 
@@ -305,27 +309,8 @@ button.door:active {
   background: var(--lilac);
 }
 .door-peeked {
-  position: absolute;
-  top: 6px;
-  right: 6px;
   display: grid;
-}
-/* The figure stands over its name, which gets the whole width of the door. */
-.door-plan,
-.door-plan > span:first-child {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-}
-.door-plan {
-  flex-direction: column;
-  gap: 2px;
-}
-.door-plan .bottle {
-  --bottle: 24px;
+  margin-left: auto;
 }
 .door-plan-name {
   min-width: 0;
@@ -352,19 +337,12 @@ button.door:active {
   font-size: var(--t-12);
   font-weight: 500;
 }
-.door .door-bonus {
-  height: 18px;
-  padding: 0 6px;
-  box-shadow: inset 0 0 0 1px var(--line);
-  line-height: 18px;
-}
 /* A bonus soda the viewer has not scored: the small version of the "Gi poeng" cue. */
 .door .door-bonus.waiting {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   background: var(--ink);
-  box-shadow: none;
   color: var(--ground);
 }
 .door.blank {
@@ -388,26 +366,25 @@ button.door:active {
   line-height: 1.2;
 }
 
-/* Opened doors: the portrait cell */
-.door.opened,
-.door.today {
+/* Doors with a figure: the number on top, the figure in the middle, the name at the bottom */
+.door:is(.opened, .today, .planned) {
+  align-items: stretch;
   justify-content: space-between;
 }
 .door-top {
   display: flex;
   align-items: center;
-  align-self: stretch;
   gap: 4px;
   min-height: 22px;
 }
 .door-top .door-tab {
   min-width: 22px;
-  height: 22px;
+  height: max(22px, 1.375rem);
   padding: 0 4px;
   font-size: var(--t-13);
 }
-.door-top .door-date {
-  display: none;
+.planned .door-numeral {
+  font-size: min(var(--t-22), 24cqi);
 }
 .door-state {
   display: inline-flex;
@@ -415,7 +392,7 @@ button.door:active {
   justify-content: center;
   gap: 3px;
   min-width: 20px;
-  height: 20px;
+  min-height: 20px;
   margin-left: auto;
   padding: 0 5px;
   border-radius: var(--r-pill);
@@ -431,77 +408,85 @@ button.door:active {
 }
 .door-mid {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-}
-.door-portrait {
-  position: relative;
   display: grid;
+  flex: 1;
+  place-items: center;
+}
+.door.planned {
+  --bottle: min(44cqi, 88px);
+}
+/* On the corners of the figure: a bonus soda, the medal, and the points or the pencil. */
+.door-bonus,
+.door .medal,
+.door-value,
+.door-cue {
+  position: absolute;
+}
+.door-bonus {
+  top: 0;
+  left: 0;
 }
 .door .medal {
-  width: 20px;
-  height: 20px;
-  font-size: var(--t-12);
-}
-.door-portrait .medal {
-  position: absolute;
-  bottom: -3px;
-  left: -5px;
+  bottom: 0;
+  left: 0;
+  width: max(20px, 1.25rem);
+  height: max(20px, 1.25rem);
   outline: 2px solid var(--pastel);
 }
-.door-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 0;
-  max-width: 100%;
+.door-value,
+.door-cue {
+  right: 0;
+  bottom: 0;
 }
-/* The bonus chip sits under the score. */
-.opened .door-value {
-  flex-direction: column;
+.door-value {
+  display: grid;
 }
 .door .score {
-  min-width: 40px;
-  height: 24px;
-  padding: 0 8px;
-  background: var(--ribbon-small, var(--surface));
-  color: var(--on-ribbon-small, var(--ink-2));
-  font-size: var(--t-14);
-  font-weight: 700;
+  min-width: 0;
+  min-height: 22px;
+  padding: 2px 7px;
+  outline: 2px solid var(--pastel);
+  /* Grows with the reader's text size, but never over the figure's face. */
+  font-size: min(var(--t-14), 16cqi);
+}
+.door .starred svg {
+  display: none;
 }
 .door-cue {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 7px;
+  padding: 5px 9px;
   border-radius: var(--r-control);
+  outline: 2px solid var(--pastel);
   background: var(--ink);
   color: var(--ground);
-  font-size: var(--t-12);
+  font-size: min(var(--t-12), 9cqi);
   font-weight: 700;
   line-height: 1.15;
+  white-space: nowrap;
 }
-/* Past doors are too narrow for the word; the pencil alone matches the bonus chip. */
-.opened .door-cue {
-  padding: 5px 9px;
+.opened > .plate {
+  padding: 3px 6px;
 }
-.opened .door-cue-word {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+.opened .plate b {
+  display: -webkit-box;
   overflow: hidden;
-  clip-path: inset(50%);
+  font-size: min(var(--t-13), 16cqi);
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.opened .plate span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Today's door wears its soda's ribbon colour */
+/* Today's door wears its soda's ribbon colour, with the figure on a light cell */
 .door.today {
-  align-items: stretch;
+  --bottle: min(54cqi, 116px);
   border-color: transparent;
   background: var(--ribbon-small);
   box-shadow: none;
@@ -514,21 +499,35 @@ button.door:active {
 }
 .today .door-numeral {
   color: inherit;
+  font-size: min(var(--t-28), 25cqi);
 }
-.door.today .score {
-  background: var(--surface);
+.today .door-flag {
+  margin-left: auto;
+  font-size: min(var(--t-12), 14cqi);
+}
+.today .door-mid {
+  padding: 4px;
+  border-radius: var(--r-control);
+  background: var(--pastel);
   color: var(--ink);
 }
-/* The mascot is drawn in the door's own ribbon colour, so it needs an outline to show. */
-.door.today svg.bottle {
-  --ribbon-edge: var(--on-ribbon-small);
+.today .door-bonus {
+  top: 4px;
+  left: 4px;
+}
+.today .medal {
+  bottom: 4px;
+  left: 4px;
+}
+.today :is(.door-value, .door-cue) {
+  right: 4px;
+  bottom: 4px;
 }
 .door-today-name {
   min-width: 0;
   font-size: var(--t-14);
   font-weight: 800;
   line-height: 1.25;
-  text-align: left;
 }
 .door-today-name .soda-product {
   color: inherit;
@@ -537,7 +536,7 @@ button.door:active {
 }
 
 @container (max-width: 99.98px) {
-  /* Thumb-sized: the name plate keeps one line with the short name; "Julebrus" is left to the day page. */
+  /* Thumb-sized: only the short name; "Julebrus" is left to the day page. */
   .opened .plate span,
   .door-today-name .soda-product,
   .door-plan-name,
@@ -553,56 +552,50 @@ button.door:active {
     white-space: nowrap;
   }
   .opened > .plate {
-    align-self: stretch;
     padding: 2px 3px;
   }
   .opened .plate b {
-    overflow: hidden;
     font-size: var(--t-12);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .door-today-name {
     font-size: var(--t-12);
-    text-align: center;
-  }
-  /* No keyline on today's door, so its name may use the width down to the edge. */
-  .door.today {
-    padding-inline: 3px;
-  }
-  .today .door-top {
-    flex-direction: column;
-    gap: 2px;
-  }
-  .today .door-flag {
-    height: auto;
-    padding: 0;
-    background: none;
-    color: inherit;
-    line-height: 1.2;
-  }
-  .today .door-mid {
-    flex-flow: row wrap;
-    justify-content: center;
-    gap: 3px;
-  }
-  .today .door-value {
-    display: contents;
   }
 }
 @container (max-width: 123.98px) {
-  .door-bonus-word {
+  /* The number and the state stand on either side of the figure's neck. */
+  .opened .door-top {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    inset: 6px 6px auto;
+    z-index: 1;
+  }
+  .opened .door-top .door-date,
+  .door-state:not(.all) svg {
+    display: none;
+  }
+  .opened .door-bonus {
+    top: calc(max(22px, 1.375rem) + 4px);
+  }
+  /* Number, bonus and medal below each other */
+  .opened .door-mid:has(.door-bonus) {
+    min-height: calc(max(22px, 1.375rem) + 2 * max(20px, 1.25rem) + 10px);
+  }
+  /* A long brand gets the lines it needs instead of an ellipsis. */
+  .opened .plate b {
+    -webkit-line-clamp: 3;
   }
 }
-@container (max-width: 139.98px) {
-  /* Beside the big numeral there is room for "+1" only. */
-  .today .door-bonus-word {
+/* Only today's door has the word, and only with room beside the figure; the pencil alone matches the bonus chip. */
+.opened .door-cue-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@container (max-width: 159.98px) {
+  .door-bonus-word,
+  .today .door-cue-word {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -613,136 +606,55 @@ button.door:active {
 }
 @container (min-width: 100px) {
   .door {
-    --bottle: 36px;
     min-height: 126px;
     padding: 8px;
+  }
+  .opened .door-top {
+    inset: 8px 8px auto;
   }
   .door-numeral,
   .door.opens::after {
     font-size: var(--t-36);
   }
-  .door-peeked {
-    top: 8px;
-    right: 8px;
-  }
-  .opened .door-mid {
-    flex-direction: row;
-    justify-content: center;
-    gap: 6px;
-    min-height: 45px;
-  }
-  .opened > .plate {
-    align-self: stretch;
-    padding: 3px 6px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .opened .plate b {
-    overflow: hidden;
-    font-size: var(--t-13);
-    text-overflow: ellipsis;
-  }
-  .today .door-top {
-    align-items: flex-start;
-  }
-  .today .door-numeral {
-    font-size: var(--t-28);
-  }
-  .today .door-flag {
-    margin-left: auto;
-  }
-  .today .door-mid {
-    position: static;
-    flex-flow: row wrap;
-    justify-content: flex-start;
-    gap: 6px;
-  }
-  .today .door-bonus {
-    position: absolute;
-    top: 31px;
-    right: 8px;
-  }
 }
 @container (min-width: 124px) {
   .door {
-    --bottle: 44px;
     gap: 6px;
     min-height: 146px;
-    padding: 8px 8px 10px;
   }
   .door-numeral,
-  .door.opens::after,
-  .today .door-numeral {
+  .door.opens::after {
     font-size: var(--t-44);
-  }
-  .door-top {
-    gap: 4px;
-    min-height: 26px;
   }
   .door-top .door-tab {
     min-width: 26px;
-    height: 26px;
+    height: max(26px, 1.625rem);
     padding: 0 6px;
     font-size: var(--t-14);
   }
-  .door-top .door-date {
-    display: inline;
-  }
-  .door-state {
-    flex: none;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 5px;
-  }
-  /* The door's date needs the room more. */
-  .door-state:not(.all) svg {
-    display: none;
-  }
-  .opened .door-mid {
-    gap: 8px;
-    min-height: 51px;
-  }
-  .door .medal {
-    width: 24px;
-    height: 24px;
-    font-size: var(--t-13);
-  }
-  .door-portrait .medal {
-    left: -7px;
-  }
-  .door-cue {
-    padding: 4px 9px;
-  }
-  .opened > .plate {
-    margin-top: auto;
-    padding: 4px 6px;
-    white-space: normal;
-  }
   .opened .plate b {
-    display: -webkit-box;
     font-size: var(--t-14);
-    hyphens: auto;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
   .door-today-name {
     font-size: var(--t-16);
   }
-  .door-today-name .soda-product {
-    white-space: normal;
-  }
 }
-/* The large score needs this much beside the portrait; in a narrower door it runs over the edge. */
-@container (min-width: 146px) {
+/* Room for a larger badge beside the figure */
+@container (min-width: 160px) {
+  .door .medal {
+    width: max(26px, 1.625rem);
+    height: max(26px, 1.625rem);
+  }
   .door .score {
-    min-width: 52px;
-    height: 30px;
-    padding: 0 10px;
+    min-height: 28px;
+    padding: 2px 10px;
     background: var(--ribbon, var(--surface));
     color: var(--on-ribbon, var(--ink-2));
-    font-size: var(--t-22);
+    font-size: min(var(--t-18), 13cqi);
     font-weight: 800;
+  }
+  .door .starred svg {
+    display: block;
   }
 }
 
@@ -757,11 +669,17 @@ button.door:active {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
   }
+  .doors:not(:has(> :nth-child(7))) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 @media (min-width: 760px) {
   .doors {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 12px;
+  }
+  .doors:has(> :nth-child(7)):not(:has(> :nth-child(13))) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .cal-today {
     gap: 20px;
@@ -798,6 +716,9 @@ button.door:active {
   }
   .cal.over > * {
     grid-area: auto;
+  }
+  .cal.over > .cal-doors > .doors {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 @media (min-width: 1360px) {

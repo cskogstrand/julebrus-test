@@ -250,23 +250,23 @@ export default function Calendar(p: TestPageProps) {
           href={links.day(test.id, day.date)}
           title={main.name}
         >
-          {numeral}
-          {date}
-          <span className="door-plan">
-            <span>
-              <Bottle entry={main} testId={test.id} size="s" />
-              {bonus()}
-            </span>
-            <span className="door-plan-name">
-              <SodaTitle soda={main} stack />
-            </span>
+          <span className="door-top">
+            {numeral}
+            {date}
+            {peeked && (
+              <span className="door-peeked">
+                <Eye size={14} aria-hidden="true" />
+                <span className="sr-only">Tjuvtittet</span>
+              </span>
+            )}
           </span>
-          {peeked && (
-            <span className="door-peeked">
-              <Eye size={14} aria-hidden="true" />
-              <span className="sr-only">Tjuvtittet</span>
-            </span>
-          )}
+          <span className="door-mid">
+            <Bottle entry={main} testId={test.id} />
+            {bonus()}
+          </span>
+          <span className="door-plan-name">
+            <SodaTitle soda={main} stack />
+          </span>
         </a>
       )
     }
@@ -276,22 +276,6 @@ export default function Calendar(p: TestPageProps) {
     const missing = me ? day.entries.filter((entry) => seen(entry) && !scored(entry.id, me.id)) : []
     const href = missing[0] && me ? sheet(missing[0], me.id) : links.day(test.id, day.date)
     const mainMissing = missing.includes(main)
-    const value = (
-      <span className="door-value">
-        {mainMissing ? (
-          <span className="door-cue" title="Du har ikke gitt poeng">
-            <Pencil size={12} strokeWidth={2.5} aria-hidden="true" />
-            <span className="door-cue-word">Gi poeng</span>
-          </span>
-        ) : (
-          <>
-            <span className="sr-only">Snitt </span>
-            <ScoreBadge value={row?.average} color={main.color} star sealed={sealed(test, main.id)} />
-          </>
-        )}
-        {bonus(missing.some((entry) => entry !== main))}
-      </span>
-    )
     // The top three show on their door. An icon replaces the digit, which read like a door number.
     const place = row?.rank
     const ahead = row && aheadText(row, standings)
@@ -300,6 +284,25 @@ export default function Calendar(p: TestPageProps) {
       <span className={`medal medal-${place}`} title={[`${place}. plass totalt`, ahead].filter(Boolean).join(', ')}>
         <PlaceIcon size={12} strokeWidth={2.5} aria-hidden="true" />
         <span className="sr-only">{[`${place}. plass`, ahead].filter(Boolean).join(', ')}</span>
+      </span>
+    )
+    // The figure fills the middle; what belongs to it sits on its corners.
+    const portrait = (
+      <span className="door-mid" data-pastel={isToday ? pastel(index) : undefined}>
+        <Bottle entry={main} testId={test.id} />
+        {bonus(missing.some((entry) => entry !== main))}
+        {!mainMissing && medal}
+        {mainMissing ? (
+          <span className="door-cue" title="Du har ikke gitt poeng">
+            <Pencil size={12} strokeWidth={2.5} aria-hidden="true" />
+            <span className="door-cue-word">Gi poeng</span>
+          </span>
+        ) : (
+          <span className="door-value">
+            <span className="sr-only">Snitt </span>
+            <ScoreBadge value={row?.average} color={main.color} small star sealed={sealed(test, main.id)} />
+          </span>
+        )}
       </span>
     )
 
@@ -317,13 +320,7 @@ export default function Calendar(p: TestPageProps) {
             {numeral}
             <span className="door-flag">I dag</span>
           </span>
-          <span className="door-mid">
-            <span className="door-portrait">
-              <Bottle entry={main} testId={test.id} />
-              {!mainMissing && medal}
-            </span>
-            {value}
-          </span>
+          {portrait}
           <span className="door-today-name">
             <SodaTitle soda={main} stack />
           </span>
@@ -351,13 +348,7 @@ export default function Calendar(p: TestPageProps) {
               </span>
             ))}
         </span>
-        <span className="door-mid">
-          <span className="door-portrait">
-            <Bottle entry={main} testId={test.id} />
-            {medal}
-          </span>
-          {value}
-        </span>
+        {portrait}
         <NamePlate name={main} />
       </a>
     )

@@ -15,7 +15,11 @@ const depths: Partial<Record<Route['page'], number>> = {
   day: 2,
   people: 2,
 }
-const tabs: Route['page'][] = ['calendar', 'results', 'setup']
+// Pages side by side, in the order of their bar.
+const bars: Route['page'][][] = [
+  ['calendar', 'results', 'setup'],
+  ['home', 'sodas', 'account', 'admin'],
+]
 
 // Which way a page change goes, told from the two pages alone, so going back is always the reverse.
 export function direction(from: Route, to: Route): Direction | null {
@@ -23,11 +27,12 @@ export function direction(from: Route, to: Route): Direction | null {
   if (a === undefined || b === undefined) return null
   if (from.testId && to.testId && from.testId !== to.testId) return null
   if (a !== b) return a < b ? 'in' : 'out'
+  const bar = bars.find((pages) => pages.includes(from.page) && pages.includes(to.page))
   const step =
     from.date && to.date
       ? to.date.localeCompare(from.date)
-      : tabs.includes(from.page) && tabs.includes(to.page)
-        ? tabs.indexOf(to.page) - tabs.indexOf(from.page)
+      : bar
+        ? bar.indexOf(to.page) - bar.indexOf(from.page)
         : 0
   return step ? (step > 0 ? 'next' : 'previous') : null
 }

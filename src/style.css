@@ -764,7 +764,14 @@ kbd {
   white-space: nowrap;
 }
 .brand:has(+ .bar-test) {
+  position: relative;
   margin-right: 0;
+}
+/* In the gutter, so the logo stands still between the pages. */
+.brand-out {
+  position: absolute;
+  left: -10px;
+  color: var(--ink-2);
 }
 /* The logo still reads "Brusklubben" to screen readers. */
 .brand:has(+ .bar-test) span {
@@ -775,7 +782,8 @@ kbd {
   clip-path: inset(50%);
 }
 
-/* Test tabs: the bottom bar on a phone, a strip on the band from tablet width */
+/* Tabs: the bottom bar on a phone. From tablet width the test's are a strip on the band, and the ones for all
+   calendars are links in the top bar. */
 .band {
   background: var(--band);
   color: var(--band-ink);
@@ -824,22 +832,27 @@ kbd {
   background: var(--band);
   color: var(--band-ink);
 }
+/* Four across: the words grow with the reader's text size as far as "Alle bruser" has room. */
+.site-tabs a {
+  font-size: min(var(--t-12), 4vw);
+  white-space: nowrap;
+}
 @media (max-width: 759px) {
   .band {
     display: contents;
   }
-  .in-test {
+  .has-tabs {
     --tabbar: calc(61px + env(safe-area-inset-bottom));
   }
   /* Keep keyboard focus clear of the fixed tab bar. */
-  :root:has(.in-test) {
+  :root:has(.has-tabs) {
     scroll-padding-bottom: calc(73px + env(safe-area-inset-bottom));
   }
 }
 /* Android shrinks the page when the keyboard opens; without this the tab bar would ride on top of the keyboard.
    --tabbar keeps its height, so nothing moves under a finger on its way to a button. */
 @media (max-width: 759px) and (pointer: coarse) and (min-aspect-ratio: 2/3) {
-  .in-test:has(textarea:focus, input:focus:not([type='checkbox'], [type='radio'], [type='file'])) .tabs {
+  .has-tabs:has(textarea:focus, input:focus:not([type='checkbox'], [type='radio'], [type='file'])) .tabs {
     visibility: hidden;
   }
 }
@@ -1217,14 +1230,14 @@ input[type='date'] {
   background: var(--surface);
   color: var(--ink-2);
   font-size: var(--t-12);
-  line-height: 14px;
+  line-height: 1.17;
   text-align: center;
 }
 .plate b {
   display: block;
   color: var(--ink);
   font-size: var(--t-14);
-  line-height: 16px;
+  line-height: 1.15;
 }
 /* Brand first, product name muted. Inline in rows; stacked in headings and cells. */
 .soda-title-name .soda-product {
@@ -2183,7 +2196,9 @@ img.bottle-l {
     background: var(--ground);
     color: var(--ink);
   }
-  .tabs svg {
+  .tabs svg,
+  .site-tabs,
+  .brand-out {
     display: none;
   }
 }
