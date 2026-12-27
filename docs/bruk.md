@@ -76,6 +76,7 @@ Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** leg
 - **Andres poeng** er skjult til alle er ferdige. Imens ser du hvem dere venter på.
 - **Bare én tier per kategori:** har du alt gitt tieren din for smak til en annen brus, spør appen når du velger 10. **Flytt tieren hit** gir den andre brusen 9,5, eller et lavere tall du velger. **Endre** under kategorien lar deg velge et nytt tall før du lagrer. **Velg et annet tall** lar alt være som før. Ingenting endres før du trykker **Lagre**, og begge brusene lagres samtidig. Spør appen først når du lagrer, heter knappen **Flytt tieren og lagre**. Du kan flytte tieren selv om alle er ferdige med den andre brusen, men da kan du ikke sette poengene opp igjen selv. Er alle ferdige med den andre brusen, står det gamle og det nye tallet i **Aktivitet**. Ellers står det bare at poengene er endret. Sletter du poengene eller står over, er tieren ledig igjen.
 - **Jeg smaker ikke denne** gjør at du står over brusen. Du kan velge det så lenge du kan endre poengene dine. Har du lagret poeng, spør appen først, for de blir slettet. **Angre** tar deg med igjen, helt til alle er ferdige med brusen. Etterpå må testlederen eller en administrator gjøre det. Er du den siste som mangler, spør appen først.
+- **De siste poengene:** Når testlederen eller en administrator lagrer poengene til den siste som mangler, spør appen først, for da vises poengene for alle.
 - **Neste** går rett til neste brus du mangler. Knappen blir rød når alle er ferdige med brusen dere smaker.
 
 Testlederen kan gi poeng for alle. Trykk **Gi poeng** ved navnet under **Rundt bordet** i luken, eller på navnet i listen under et åpent ark. **Lagre** går alltid tilbake til luken.
@@ -97,7 +98,7 @@ Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Fram ti
 
 ## Alle bruser
 
-**Alle bruser** samler brusene fra alle kalenderne du er med i. En brus kommer hit når alle rundt bordet er ferdige med den. Vis **Bruser** eller **Merker**, søk, velg kalendere og sorter. Plassen er den samme når du søker, og likt snitt avgjøres på samme måte som i en kalender. **Du** er ditt eget snitt. Trykk på en rad for å se hver kalender, med lenke til luken.
+**Alle bruser** samler brusene fra alle kalenderne du er med i. En brus kommer hit når alle rundt bordet er ferdige med den. Vis **Bruser** eller **Merker**, søk, velg kalendere og sorter. Plassen er den samme når du søker, og likt snitt avgjøres på samme måte som i en kalender. Så lenge listen står etter plass og du ikke søker, står de tre beste øverst som figurer. **Smakt i** viser antall kalendere for bruser som er smakt i flere enn én. Et kriterium ingen av brusene har poeng for, vises ikke. **Du** er ditt eget snitt. Trykk på en rad for å se hver kalender, med lenke til luken.
 
 Huk av under **Sammenlign** på to til seks rader for å se snittene deres side om side, kalender for kalender. Søk, valg og sortering ligger i adressen, så en delt lenke viser det samme. Eldre lenker med filter på merke, farge, sukker eller emballasje virker fortsatt.
 
