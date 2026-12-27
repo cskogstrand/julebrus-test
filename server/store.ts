@@ -110,6 +110,11 @@ function singleTenField(input: unknown, fallback: boolean): boolean {
   return input
 }
 
+function christmasScoreField(input: unknown): boolean {
+  requireValue(typeof input === 'boolean', 400, 'Velg om brusene skal få julescore.')
+  return input
+}
+
 export function openStore(path: string): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(path)
@@ -476,7 +481,8 @@ export function forViewer(
   const scores = test.scores.map((score) => {
     const { entryId, participantId } = score
     if (participantId === me || open.has(entryId)) return score
-    return { entryId, participantId, taste: 0, texture: 0, christmas: 0, positive: '', negative: '' }
+    const blank = { entryId, participantId, taste: 0, texture: 0, positive: '', negative: '' }
+    return test.christmasScore === false ? blank : { ...blank, christmas: 0 }
   })
   if (test.reveal !== 'hidden') return { ...test, scores, activity: [] }
   const ids = new Set(test.entries.filter((e) => e.date > today).map((e) => e.id))
@@ -546,6 +552,10 @@ export function createTest(user: User, data: Body): TasteTest {
     endDate,
     reveal: revealField(data.reveal),
     singleTen: singleTenField(data.singleTen, true),
+    // Stored only when off, so other calendars stay as they were.
+    ...(data.christmasScore === undefined || christmasScoreField(data.christmasScore)
+      ? {}
+      : { christmasScore: false }),
     ownerId: user.id,
     participants: [{ id: randomUUID(), name: user.name, userId: user.id }],
     entries: [],
@@ -581,6 +591,16 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         const before = { ...test }
         Object.assign(test, { name, startDate, endDate, reveal })
         if (data.singleTen !== undefined) test.singleTen = singleTenField(data.singleTen, false)
+        if (data.christmasScore !== undefined) {
+          const on = christmasScoreField(data.christmasScore)
+          requireValue(
+            on === (test.christmasScore !== false) || !test.scores.length,
+            409,
+            'Kalenderen har poeng, så julescore kan ikke slås av eller på.',
+          )
+          if (on) delete test.christmasScore
+          else test.christmasScore = false
+        }
         if (data.photo !== undefined) {
           const old = test.photoId
           if (data.photo === null) delete test.photoId
@@ -594,6 +614,7 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         const rules = [
           { rule: 'Bare én tier per kategori', was: !!before.singleTen, on: !!test.singleTen },
           { rule: 'La deltakerne tjuvtitte', was: before.reveal !== 'hidden', on: reveal !== 'hidden' },
+          { rule: 'Julescore', was: before.christmasScore !== false, on: test.christmasScore !== false },
         ].filter(({ was, on }) => was !== on)
         for (const { rule, on } of rules) record(test, `${user.name} slo ${on ? 'på' : 'av'} «${rule}».`)
         const fields = ['name', 'startDate', 'endDate', 'photoId'] as const
@@ -838,12 +859,19 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
           )
           break
         }
+        const noChristmas = test.christmasScore === false
+        // Refused rather than dropped, so nobody saves a number that then disappears.
+        requireValue(
+          !noChristmas || data.christmas == null,
+          409,
+          'Denne kalenderen har ikke julescore. Last siden på nytt, og lagre igjen.',
+        )
         const score = {
           entryId: entry.id,
           participantId: participant.id,
           taste: points(data.taste),
           texture: points(data.texture),
-          christmas: points(data.christmas),
+          ...(noChristmas ? {} : { christmas: points(data.christmas) }),
           // Optional, so clients from before smell can still save. Left as it was when absent.
           ...(data.smell == null ? {} : { smell: points(data.smell) }),
           positive: field(data.positive, 'notatet om hva du likte', 1500, true),

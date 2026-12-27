@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Score, TasteTest } from '../shared/types.ts'
-import { standings } from '../shared/ranking.ts'
+import { criteria, criteriaOf, scoreAverage, standings } from '../shared/ranking.ts'
 import { aheadText } from '../src/model.ts'
 
 // Points as [taste, christmas, texture, smell], one list per person.
@@ -100,6 +100,21 @@ test('avrundingsstøy skiller ikke bruser, men et snitt som bare ser likt ut, fo
     ['even', 2, undefined],
   ])
   assert.equal(places(calendar({ a: [[9, 9, 9]], b: [[8, 8, 8]] }))[0][2], undefined)
+})
+
+test('uten julescore regnes snittet av resten, og likt snitt hopper over den', () => {
+  assert.deepEqual(criteriaOf({}), criteria)
+  assert.deepEqual(criteriaOf({ christmasScore: true }), criteria)
+  assert.deepEqual(criteriaOf({ christmasScore: false }).map(([key]) => key), ['smell', 'taste', 'texture'])
+  assert.equal(scoreAverage({ taste: 6, texture: 9, smell: 3 }), 6)
+  assert.equal(scoreAverage({ taste: 6, texture: 9 }), 7.5)
+  const plain = calendar({ a: [[6, 0, 6, 9]], b: [[6, 0, 8, 7]] }, { christmasScore: false })
+  for (const score of plain.scores) delete score.christmas
+  assert.deepEqual(places(plain), [
+    ['b', 1, 'Foran på konsistens'],
+    ['a', 2, undefined],
+  ])
+  assert.deepEqual(standings(plain, over).map((row) => [row.average, row.christmas]), [[7, null], [7, null]])
 })
 
 test('valgt vinner teller bare i en ferdig kalender og så lenge brusen deler førsteplassen', () => {

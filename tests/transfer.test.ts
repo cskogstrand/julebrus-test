@@ -359,6 +359,38 @@ test('valgt vinner og regelen om én tier følger eksporten, og eldre filer uten
   }
 })
 
+test('valget om julescore følger eksporten, og poengene i filen må passe til det', () => {
+  const { backup, testId } = sourceFixture()
+  const find = (file: typeof backup) => file.tests.find(({ test }) => test.id === testId)!.test
+  assert.ok(!('christmasScore' in find(backup)))
+  const without = structuredClone(backup)
+  find(without).christmasScore = false
+  const db = openStore(':memory:')
+  try {
+    const local = addUser(db, 'destination-owner', 'lokaladmin', 'admin')
+    // Julescore points in a calendar without it, none in one with it, and a setting that is not yes or no.
+    assert.throws(() => importDatabase(db, without, local), isStatus(400))
+    for (const score of find(without).scores) delete score.christmas
+    const missing = structuredClone(without)
+    delete find(missing).christmasScore
+    assert.throws(() => importDatabase(db, missing, local), isStatus(400))
+    const text = structuredClone(without)
+    Object.assign(find(text), { christmasScore: 'nei' })
+    assert.throws(() => importDatabase(db, text, local), isStatus(400))
+
+    importDatabase(db, without, local)
+    const saved = JSON.parse(JSON.stringify(exportDatabase(db))) as typeof backup
+    assert.equal(find(saved).christmasScore, false)
+    assert.deepEqual(find(saved).scores, find(without).scores)
+    assert.ok(saved.tests.every(({ test }) => test.id === testId || !('christmasScore' in test)))
+    // The same file again changes nothing.
+    importDatabase(db, saved, local)
+    assert.deepEqual(exportDatabase(db).tests, saved.tests)
+  } finally {
+    db.close()
+  }
+})
+
 test('kontoer fra før fornavn og etternavn får navnet delt ved første mellomrom', (t) => {
   const path = join(mkdtempSync(join(tmpdir(), 'julebrus-names-')), 'db.sqlite')
   t.after(() => rmSync(dirname(path), { recursive: true, force: true }))

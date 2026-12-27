@@ -9,14 +9,17 @@ export const criteria = [
 ] as const
 export type Criterion = (typeof criteria)[number][0]
 
-// The mean of the criteria the score has: four with smell, three on scores from before it.
+// The criteria a calendar's sodas are scored on.
+export const criteriaOf = (test: Pick<TasteTest, 'christmasScore'>) =>
+  criteria.filter(([key]) => key !== 'christmas' || test.christmasScore !== false)
+
+// The mean of the criteria the score has: older scores have no smell, and some calendars no julescore.
 export function scoreAverage(score: Pick<Score, 'taste' | 'texture' | 'christmas' | 'smell'>) {
-  const values = [score.taste, score.texture, score.christmas]
-  if (score.smell != null) values.push(score.smell)
+  const values = [score.taste, score.texture, score.christmas, score.smell].filter((n) => n != null)
   return values.reduce((a, b) => a + b, 0) / values.length
 }
 
-// Over the scores that have the criterion: older scores have no smell.
+// Over the scores that have the criterion.
 export function mean(scores: Score[], key: Criterion) {
   const values = scores.flatMap((score) => score[key] ?? [])
   return values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : null

@@ -1570,6 +1570,101 @@ test('loggen nevner regelen som slås av eller på', async () => {
   }
 })
 
+test('en kalender uten julescore lagrer, viser og regner poeng uten den', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const dates = { name: 'Sommerbrus', startDate: day(-2), endDate: day(1) }
+    assert.equal((await owner.send('/tests', { ...dates, christmasScore: 'nei' })).status, 400)
+    const { id } = await owner.ok('/tests', { ...dates, christmasScore: false })
+    const path = '/tests/' + id
+    const current = async (who = owner) => (await who.state()).tests[0]
+    assert.equal((await current()).christmasScore, false)
+    const leader = (await current()).participants[0].id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: a } = await owner.ok(path + '/entries', { name: 'Brus A', date: day(-2) })
+    const { id: b } = await owner.ok(path + '/entries', { name: 'Brus B', date: day(-1) })
+    const save = (who: typeof owner, participantId: string, entryId: string, values: object) =>
+      who.send(path + '/scores', { entryId, participantId, ...values })
+
+    // A client that still asks for julescore is told, not cut short in silence; an empty one is fine.
+    const old = await save(member, pid, a, { taste: 10, texture: 7, christmas: 8 })
+    assert.equal(old.status, 409)
+    assert.match(old.value.error, /ikke julescore/)
+    assert.equal((await save(member, pid, a, { taste: 10 })).status, 400)
+    assert.equal((await save(member, pid, a, { taste: 10, texture: 7, christmas: null })).status, 200)
+    const own = { entryId: a, participantId: pid, taste: 10, texture: 7, positive: '', negative: '' }
+    assert.deepEqual((await current(member)).scores, [own])
+
+    // Sealed for the others, without a julescore that was never given.
+    const blank = { entryId: a, participantId: pid, taste: 0, texture: 0, positive: '', negative: '' }
+    const helper = client(base)
+    await owner.ok(path + '/participants', { name: 'Gjest' })
+    assert.equal((await save(owner, leader, a, { taste: 4, texture: 5 })).status, 200)
+    assert.deepEqual((await current(member)).scores, [own, { ...blank, participantId: leader }])
+
+    // The conflict check, the one ten and its log work on the categories that are left.
+    assert.equal((await save(member, pid, a, { ...own, texture: 8, previous: { ...own, texture: 1 } })).status, 409)
+    assert.equal((await save(member, pid, a, { ...own, texture: 8, previous: own })).status, 200)
+    assert.equal((await save(member, pid, b, { taste: 10, texture: 6 })).status, 409)
+    const lower = [{ entryId: a, values: { taste: 9 }, previous: { ...own, texture: 8 } }]
+    assert.equal((await save(member, pid, b, { taste: 10, texture: 6, lower })).status, 200)
+    assert.equal((await current(member)).scores[0].taste, 9)
+
+    // Sitting out finishes the soda. (9 + 8 + 4 + 5) / 4, and nothing about julescore in the read API.
+    const guest = (await current()).participants[2].id
+    await owner.ok(path + '/scores', { entryId: a, participantId: guest, skip: true })
+    const { token } = await owner.ok('/tokens', { name: 'HA', access: 'participant' })
+    const board = await helper.ok('/v1' + path, undefined, token)
+    assert.deepEqual(board.leaderboard, [{ entryId: a, name: 'Brus A', average: 6.5, count: 2, rank: 1 }])
+    assert.ok(!('christmasScore' in board))
+  } finally {
+    await stop(server)
+  }
+})
+
+test('julescore kan bare slås av og på så lenge kalenderen ikke har poeng', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner, member, memberId } = await family(base)
+    const dates = { name: 'Brus', startDate: day(-1), endDate: day(1) }
+    const { id } = await owner.ok('/tests', { ...dates, christmasScore: true })
+    const path = '/tests/' + id
+    const current = async () => (await owner.state()).tests[0]
+    const set = (values: object, who = owner) => who.send(path, { ...dates, ...values })
+    assert.ok(!('christmasScore' in (await current())))
+    const { id: participantId } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: entryId } = await owner.ok(path + '/entries', { name: 'Brus', date: day(0) })
+    assert.equal((await set({ christmasScore: false }, member)).status, 403)
+    assert.equal((await set({ christmasScore: null })).status, 400)
+
+    assert.equal((await set({ christmasScore: false })).status, 200)
+    assert.equal((await current()).activity[0].text, 'Arrangør slo av «Julescore».')
+    // Settings saved by a client that does not know the choice leave it alone.
+    assert.equal((await set({})).status, 200)
+    assert.equal((await current()).christmasScore, false)
+    const seat = { entryId, participantId }
+    await member.ok(path + '/scores', { ...seat, taste: 5, texture: 6 })
+    const refused = await set({ name: 'Nytt navn', christmasScore: true })
+    assert.equal(refused.status, 409)
+    assert.match(refused.value.error, /har poeng/)
+    assert.equal((await current()).name, 'Brus')
+    assert.equal((await set({ name: 'Nytt navn', christmasScore: false })).status, 200)
+
+    // Sitting out clears the only points, so the choice is open again.
+    await member.ok(path + '/scores', { ...seat, skip: true })
+    assert.equal((await set({ christmasScore: true })).status, 200)
+    assert.equal((await current()).activity[0].text, 'Arrangør endret oppsettet.')
+    assert.equal((await current()).activity[1].text, 'Arrangør slo på «Julescore».')
+    assert.equal((await member.send(path + '/scores', { ...seat, taste: 5, texture: 6 })).status, 400)
+    await member.ok(path + '/scores', { ...seat, taste: 5, texture: 6, christmas: 7 })
+    assert.equal((await set({ christmasScore: false })).status, 409)
+    assert.equal((await current()).scores[0].christmas, 7)
+  } finally {
+    await stop(server)
+  }
+})
+
 test('tiere fra før regelen ble slått på, stopper ingenting før det gis en ny', async () => {
   const { server, base } = await start(':memory:')
   try {
