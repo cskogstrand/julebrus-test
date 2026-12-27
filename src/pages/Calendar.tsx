@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, Circle, CircleCheck, Eye, Medal, Pencil, Plus, Trophy, Users } from 'lucide-react'
 import type { Entry } from '../../shared/types'
+import { InstallHint } from '../appearance'
 import { count, dateLabel, longDate, points } from '../format'
 import {
   days,
@@ -380,6 +381,14 @@ export default function Calendar(p: TestPageProps) {
     )
   }
 
+  const begun = !!me && test.scores.some((score) => score.participantId === me.id)
+  // Above the viewer's own "Gi poeng", until their first points in this calendar.
+  const howTo = !begun && (
+    <p className="muted small">
+      Smak brusen og gi poeng fra 0 til 10. De andre ser poengene dine først når alle er ferdige.
+    </p>
+  )
+
   const behind = catchUp(p)
   // Under the count of sodas left, the panel's own heading steps down.
   const Heading = behind ? 'h3' : 'h2'
@@ -417,6 +426,7 @@ export default function Calendar(p: TestPageProps) {
                 </p>
               </div>
             </div>
+            {howTo}
             <a className="button wide" href={sheetLink(p, entry)}>
               Gi poeng
             </a>
@@ -468,7 +478,7 @@ export default function Calendar(p: TestPageProps) {
               {wait === 1 ? 'Det er i morgen. ' : `Det er om ${wait} dager. `}
               {manage
                 ? 'Gjør kalenderen klar før bordet samles.'
-                : 'Da åpner én luke hver dag, og alle rundt bordet gir poeng til brusen bak den.'}
+                : 'Da åpner én luke hver dag, og alle rundt bordet gir poeng til brusen bak den. Du trenger ikke gjøre noe før da.'}
               {!manage && test.reveal === 'peek' && ' Trykk på en lukket luke hvis du vil tjuvtitte.'}
             </p>
           </div>
@@ -512,14 +522,15 @@ export default function Calendar(p: TestPageProps) {
           <p className="empty-text">
             {none
               ? manage
-                ? 'Legg inn én brus per luke. Du kan lime inn en hel liste på én gang.'
-                : 'Testlederen har ikke lagt inn bruser ennå. Lukene fylles når kalenderen er klar.'
+                ? 'Legg inn én brus per luke, gjerne en hel liste på én gang. Luker kan stå tomme.'
+                : 'Testlederen legger inn brusene. Du trenger ikke gjøre noe.'
               : next
                 ? `Neste luke åpner ${longDate(next.date)}.`
                 : 'Det er ikke flere bruser i kalenderen.'}
           </p>
           {manage && (
-            <a className="button" href={links.setup(test.id, 'bruser', today)}>
+            // An empty calendar has the field for a whole list; otherwise straight to today's door.
+            <a className="button" href={none ? links.setup(test.id) : links.setup(test.id, 'bruser', today)}>
               <Plus size={18} aria-hidden="true" />
               Legg inn brus
             </a>
@@ -563,6 +574,7 @@ export default function Calendar(p: TestPageProps) {
             </span>
           </p>
         )}
+        {mine && !mine.score && howTo}
         {actions.length > 0 ? (
           <div className="today-actions">
             {actions.map((action) => (
@@ -688,6 +700,9 @@ export default function Calendar(p: TestPageProps) {
           </p>
         )}
       </section>
+      )}
+      {p.state.user && (status === 'planned' || (status === 'running' && begun)) && (
+        <InstallHint userId={p.state.user.id} />
       )}
     </div>
   )

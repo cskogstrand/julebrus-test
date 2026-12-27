@@ -19,6 +19,7 @@ import {
 } from '../model'
 import type { TestPageProps } from '../model'
 import { Avatar, Bottle, DoorTab, EmptyState, RankMedal, Sealed, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
+import { nextFor, sheetLink } from './left'
 import './results.css'
 
 // The sodas results are about: those this viewer may see that have opened or already have a score,
@@ -208,22 +209,28 @@ export function SortHeads<K extends string>({ columns, sort, setSort }: SortProp
 function NoResults(p: TestPageProps) {
   const { test } = p
   const todays = visibleEntries(test, p.canManage, p.today).find((entry) => entry.date === p.today)
+  const next = nextFor(p)
+  const empty = !test.entries.length
   return (
     <EmptyState
       title={
         testStatus(test, p.today) === 'planned'
           ? 'Første luke åpner ' + dateLabel(test.startDate, { day: 'numeric', month: 'long' })
-          : 'Stillingen kommer når alle har gitt poeng til den første brusen'
+          : 'Ingen resultater ennå'
       }
-      color={todays?.color}
+      color={(next ?? todays)?.color}
       action={
-        todays ? (
-          <a className="button" href={links.day(test.id, p.today)}>
-            Åpne dagens luke
+        next ? (
+          <a className="button" href={sheetLink(p, next)}>
+            Gi poeng
           </a>
-        ) : p.canManage && !test.entries.length ? (
+        ) : p.canManage && empty ? (
           <a className="button" href={links.setup(test.id)}>
             Legg inn brus
+          </a>
+        ) : todays ? (
+          <a className="button secondary" href={links.day(test.id, p.today)}>
+            Se hvem dere venter på
           </a>
         ) : (
           <a className="button secondary" href={links.test(test.id)}>
@@ -232,7 +239,9 @@ function NoResults(p: TestPageProps) {
         )
       }
     >
-      Plassen går etter snittet av lukt, smak, konsistens og julescore.
+      {empty && !p.canManage
+        ? 'Testlederen legger inn brusene.'
+        : 'En brus får plass når alle rundt bordet er ferdige med den. Plassen går etter snittet av lukt, smak, konsistens og julescore.'}
     </EmptyState>
   )
 }
