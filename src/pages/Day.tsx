@@ -16,10 +16,10 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { samePoints, tenHolders } from '../../shared/ranking'
+import { criteriaOf, samePoints, tenHolders } from '../../shared/ranking'
 import type { Entry, Lowered, Participant, Score } from '../../shared/types'
 import { ApiError, post } from '../api'
-import { count, criteria, longDate, points } from '../format'
+import { count, longDate, points } from '../format'
 import type { Criterion } from '../format'
 import {
   aheadText,
@@ -83,6 +83,15 @@ const criterionIcons: Record<Criterion, LucideIcon> = {
   texture: Droplets,
   christmas: TreePine,
 }
+
+// What to judge, for someone who has not given points in the calendar before.
+const criterionHint = (key: Criterion, who: string) =>
+  ({
+    smell: 'Hvor godt den lukter',
+    taste: 'Hvor godt den smaker',
+    texture: 'Hvordan den føles i munnen',
+    christmas: `Hvor julete ${who} synes den er`,
+  })[key]
 
 const decimal = (n: number) => n.toLocaleString('nb-NO', { maximumFractionDigits: 2 })
 // Everyone at the table, including those sitting the soda out.
@@ -264,6 +273,9 @@ function Sheet({
   // Present while the person's points can change: they may sit the soda out, which clears saved points.
   onSkip?: (previous: Score | null) => Promise<void>
 }) {
+  const criteria = criteriaOf(p.test)
+  // Settled when the sheet opens, so the lines do not vanish under the finger that saves.
+  const [explain] = useState(() => !p.test.scores.some((s) => s.participantId === person.id))
   // Until something is changed the sheet follows what is saved, also when that comes from another phone.
   const [edited, setEdited] = useState(draft)
   const state = edited ?? fromScore(existing)
@@ -379,9 +391,10 @@ function Sheet({
             texture: existing.texture,
             christmas: existing.christmas,
           }
-        : smell == null || taste == null || texture == null || christmas == null
+        : left > 0 || smell == null || taste == null || texture == null
           ? null
-          : { smell, taste, texture, christmas }
+          : // The server refuses a julescore where the calendar has none, also from a draft begun before that.
+            { smell, taste, texture, ...(p.test.christmasScore !== false && { christmas: christmas! }) }
     if (!values) return
     const [ask] = unsettled(chosen)
     if (ask) return setMoving({ key: ask, saving: { previous } })
@@ -479,6 +492,7 @@ function Sheet({
                     className="criterion-toggle"
                     aria-expanded={expanded}
                     aria-controls={id + key + 'pad'}
+                    aria-describedby={explain ? id + key + 'hint' : undefined}
                     onClick={() => setOpen(expanded ? null : key)}
                   >
                     <Icon size={18} aria-hidden="true" />
@@ -498,12 +512,19 @@ function Sheet({
                     </button>
                   )}
                 </div>
+                {/* Shown for the open one only, to keep the sheet short, but read out for them all. */}
+                {explain && (
+                  <p className="criterion-hint" id={id + key + 'hint'} hidden={!expanded}>
+                    {criterionHint(key, mine ? 'du' : person.name)}
+                  </p>
+                )}
                 {expanded && (
                   <div
                     className="pad-numbers"
                     id={id + key + 'pad'}
                     role="radiogroup"
                     aria-labelledby={id + key}
+                    aria-describedby={explain ? id + key + 'hint' : undefined}
                     // The pad opens under the finger that just tapped: a double tap must not score this one too.
                     onClickCapture={(event) => {
                       if (event.timeStamp - picked.current > 250) return
@@ -813,6 +834,7 @@ function Scoring({
   onDone: (message: string, changed: boolean) => void
 }) {
   const { test, me } = p
+  const criteria = criteriaOf(test)
   const table = mineFirst(test, entry.id, me?.id)
   const at = table.findIndex((row) => row.participant.id === person.id)
   const existing = table[at]?.score
@@ -976,6 +998,7 @@ function Soda({
   onShow: (person: Participant) => void
 }) {
   const { test, me, today } = p
+  const criteria = criteriaOf(test)
   const id = useId()
   const Name = first ? 'h1' : 'h2'
   const Sub = first ? 'h2' : 'h3'
@@ -1089,7 +1112,7 @@ function Soda({
       <div className="round">
         <Sub>Rundt bordet</Sub>
         {table.length ? (
-          <div className="round-list">
+          <div className="round-list" style={{ '--criteria': criteria.length } as CSSProperties}>
             <div className="round-cols" aria-hidden="true">
               <span>Deltaker</span>
               {criteria.map(([key, label]) => (

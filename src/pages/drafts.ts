@@ -1,4 +1,4 @@
-import { criteria } from '../../shared/ranking.ts'
+import { criteriaOf } from '../../shared/ranking.ts'
 import type { Criterion } from '../../shared/ranking.ts'
 import type { Score, TasteTest, User } from '../../shared/types.ts'
 import { canManage, unsealed } from '../model.ts'
@@ -42,7 +42,7 @@ function usable(draft: Draft, user: User, test: TasteTest | undefined, entryId: 
     draft.positive.trim() !== (saved?.positive ?? '') || draft.negative.trim() !== (saved?.negative ?? '')
   // The points are locked once the table is done, but whoever has scored may still change the note.
   if (!manage && unsealed(test, entryId)) return !!saved && noted
-  return noted || criteria.some(([key]) => (draft.values[key] ?? null) !== (saved?.[key] ?? null))
+  return noted || criteriaOf(test).some(([key]) => (draft.values[key] ?? null) !== (saved?.[key] ?? null))
 }
 
 // The account's drafts in one calendar, by "entry/participant". Those of no more use are deleted on the way,

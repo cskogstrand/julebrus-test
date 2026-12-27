@@ -335,6 +335,12 @@
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
+/* Under the criterion's name, past its icon. */
+.criterion-hint {
+  padding-left: 38px;
+  color: var(--ink-2);
+  font-size: var(--t-14);
+}
 /* Eleven keys in two rows: 0 to 10. */
 .pad-numbers {
   display: grid;
@@ -558,7 +564,7 @@
   .round-cols,
   .who-line {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(4, 84px) 76px 124px;
+    grid-template-columns: minmax(0, 1fr) repeat(var(--criteria), 84px) 76px 124px;
     align-items: center;
     gap: 0 8px;
     padding-inline: 20px 16px;
@@ -594,15 +600,15 @@
     white-space: nowrap;
   }
   .who-avg {
-    grid-area: auto / 6;
+    grid-area: auto / -3;
     justify-self: end;
   }
   .who-wait {
-    grid-area: auto / 2 / auto / span 5;
+    grid-area: auto / 2 / auto / -2;
     justify-self: end;
   }
   .who-act {
-    grid-area: auto / 7;
+    grid-area: auto / -2;
     justify-self: end;
   }
   .notes {
