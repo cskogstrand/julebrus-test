@@ -1268,7 +1268,10 @@ export default function Day(p: TestPageProps) {
     const root = page.current
     if (openKey) {
       root?.querySelector<HTMLElement>('.sheet-title')?.focus({ preventScroll: true })
-      root?.querySelector('.scoring-top')?.scrollIntoView({ block: 'nearest' })
+      const top = root?.querySelector('.scoring-top')
+      top?.scrollIntoView({ block: 'nearest' })
+      // No room for it all: the bar goes off screen whole, not cut in half.
+      if (window.scrollY) top?.scrollIntoView({ block: 'start' })
     } else if (lastKey.current) {
       // The sheet closed: back to the row it was opened from.
       const [entryId, personId] = lastKey.current.split('/')
