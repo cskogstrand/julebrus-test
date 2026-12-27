@@ -8,15 +8,6 @@
 .setup-panel h2:focus {
   outline: none;
 }
-.setup-next {
-  max-width: 760px;
-}
-.setup-people {
-  max-width: 920px;
-}
-.setup-test {
-  max-width: 560px;
-}
 .setup-head {
   display: flex;
   flex-wrap: wrap;
@@ -29,9 +20,6 @@
   margin-top: 4px;
 }
 /* Every door in one list. The whole row opens its soda. */
-.setup-sodas {
-  max-width: 760px;
-}
 .soda-rows {
   padding: 0;
   overflow: hidden;

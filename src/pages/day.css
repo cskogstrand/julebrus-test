@@ -2,6 +2,7 @@
   display: grid;
   gap: 20px;
   max-width: 920px;
+  margin-inline: auto;
 }
 .day > * {
   min-width: 0;
@@ -227,6 +228,16 @@
   display: grid;
   gap: 24px;
   max-width: 560px;
+  margin-inline: auto;
+}
+@media (min-width: 1000px) {
+  /* The leader's table beside the sheet, so both are in view. */
+  .scoring:has(.table-now) {
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    align-items: start;
+    gap: 40px;
+    max-width: 920px;
+  }
 }
 .scoring-top {
   display: grid;
