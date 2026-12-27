@@ -1008,16 +1008,13 @@ function Soda({
   return (
     <section className={cls('soda', turned && 'reveal')} aria-labelledby={id}>
       <div className="soda-head">
-        <div className="photo-facts">
-          <span
-            className={cls('cell soda-portrait', opens && 'opens')}
-            data-door={door.door}
-            data-pastel={pastel(index)}
-          >
-            <Bottle entry={entry} testId={test.id} size="l" zoom />
-          </span>
-          <SodaMeta entry={entry} />
-        </div>
+        <span
+          className={cls('cell soda-portrait', opens && 'opens')}
+          data-door={door.door}
+          data-pastel={pastel(index)}
+        >
+          <Bottle entry={entry} testId={test.id} size="l" zoom />
+        </span>
         <div className="soda-title">
           <Name id={id}>
             <SodaTitle soda={entry} stack />
@@ -1034,6 +1031,7 @@ function Soda({
               {entry.bonus && <span className="chip plain">Bonusbrus</span>}
             </p>
           )}
+          <SodaMeta entry={entry} words />
           {p.canManage && <EditSoda p={p} entry={entry} testId={test.id} />}
         </div>
         {/* The way on: quiet while someone is missing, red on every phone once the table is done. */}

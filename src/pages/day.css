@@ -51,7 +51,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-
+/* Only the name shares its line with the pencil in the corner. */
+.soda-title:has(> .soda-edit) > :is(.soda-when, .soda-meta) {
+  margin-right: -44px;
+}
 .soda-when {
   display: flex;
   flex-wrap: wrap;
