@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -39,6 +39,7 @@ import {
   withFirstNames,
 } from './model'
 import type { PageProps, Route } from './model'
+import { direction } from './motion'
 import { InstallButton, ThemeSwitch, syncThemeColor } from './appearance'
 import { Avatar, Bottle, Button, Dialog } from './ui'
 import Auth from './pages/Auth'
@@ -372,6 +373,12 @@ class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 }
 
+// Runs once the page beside it is on screen, also when its code had to load first.
+function Arrived({ run }: { run: () => void }) {
+  useLayoutEffect(run, [])
+  return null
+}
+
 // The version the server now serves, or null when it can't be read.
 async function servedVersion() {
   try {
@@ -407,6 +414,9 @@ function App() {
   // Our own numbering of history entries, to tell back from forward when a navigation is called off.
   const position = useRef(0)
   const reverting = useRef(false)
+  // How far down each page was when it was left, and where the page on its way in starts.
+  const scrolls = useRef(new Map<string, number>())
+  const startAt = useRef(0)
 
   const reload = useMemo(() => newestOnly(async (isNewest) => {
     try {
@@ -437,7 +447,8 @@ function App() {
     setToast({ id: Date.now(), text, error })
   }, [])
 
-  const show = useCallback((next: Route) => {
+  // `traversed`: by the browser's back or forward, which returns to where the page was, like every way out.
+  const show = useCallback((next: Route, traversed = false) => {
     const from = live.current.route
     live.current.route = next
     if (next.page === 'day' && from.page !== 'day') origin.current = from
@@ -445,6 +456,9 @@ function App() {
     setSearch(false)
     setLeave(null)
     if (next.path !== from.path) {
+      scrolls.current.set(from.path, window.scrollY)
+      const back = traversed || direction(from, next) === 'out'
+      startAt.current = (back && scrolls.current.get(next.path)) || 0
       window.scrollTo(0, 0)
       document.getElementById('main')?.focus({ preventScroll: true })
     }
@@ -520,6 +534,8 @@ function App() {
   }, [userId, reload])
 
   useEffect(() => {
+    // The browser would put the old page's position back before the new page is there.
+    history.scrollRestoration = 'manual'
     if (typeof history.state?.i !== 'number') history.replaceState({ i: 0 }, '')
     position.current = history.state.i
     const change = () => {
@@ -543,7 +559,7 @@ function App() {
         return
       }
       position.current = i
-      show(next)
+      show(next, typeof stored === 'number')
     }
     const unload = (event: BeforeUnloadEvent) => {
       if (unsavedMessage()) event.preventDefault()
@@ -612,6 +628,10 @@ function App() {
     if (lostCalendar) notify('Fant ikke kalenderen. Her er de du har tilgang til.', true)
     go(redirect, true)
   }, [redirect, lostCalendar, go, notify])
+
+  function arrive() {
+    if (startAt.current) window.scrollTo(0, startAt.current)
+  }
 
   const door = test && route.date ? ' ' + doorNumber(test, route.date) : ''
   const title = [titles[route.page] + door, test?.name, 'Brusklubben'].filter(Boolean).join(' · ')
@@ -819,7 +839,10 @@ function App() {
           )}
           {ready && route.page !== 'entry' ? (
             <PageBoundary key={route.path}>
-              <Suspense fallback={<Loading />}>{page()}</Suspense>
+              <Suspense fallback={<Loading />}>
+                {page()}
+                <Arrived run={arrive} />
+              </Suspense>
             </PageBoundary>
           ) : (
             <Loading />
