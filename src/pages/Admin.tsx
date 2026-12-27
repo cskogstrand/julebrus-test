@@ -5,7 +5,6 @@ import {
   ArrowUp,
   Check,
   ChevronsUpDown,
-  CupSoda,
   Download,
   ExternalLink,
   Eye,
@@ -34,8 +33,8 @@ import type { OptionDraft } from './register'
 import './account.css'
 
 const clearPhrase = 'SLETT ALT'
-// The only place in the app that knows where support goes. Change .github/FUNDING.yml, README.md
-// and docs/bruk.md with it.
+// The only place in the app that knows where support goes. Change .github/FUNDING.yml, README.md,
+// docs/bruk.md and the symbol on the button with it.
 const support = { name: 'Ko-fi', href: 'https://ko-fi.com/cskogstrand' }
 const maxFileSize = 64 * 1024 * 1024
 const blankUser = { firstName: '', lastName: '', username: '', password: '', role: 'user' }
@@ -1272,7 +1271,7 @@ export default function Admin(p: PageProps) {
       <div className="support-line row">
         <p className="muted small">Brusklubben er gratis. Vil du støtte utviklingen?</p>
         <a className="button" href={support.href} target="_blank" rel="noreferrer">
-          <CupSoda size={18} aria-hidden="true" />
+          <img src="/kofi_symbol.svg" width={30} height={24} alt="" />
           Spander en julebrus
           <ExternalLink size={16} aria-hidden="true" />
           <span className="sr-only">({support.name}, åpnes i ny fane)</span>

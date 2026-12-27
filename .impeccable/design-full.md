@@ -540,7 +540,7 @@ Det er to nivåer, og de blandes ikke: sidene for alle kalendere (Kalendere, All
 - **Meny:** avatar med initial (32 px sirkel), og navn fra 760 px. Panelet er et svevende kort med rader på 44 px: Konto, Admin og Logg ut. Uten innlogging har den temabryteren og «Legg til på hjemskjerm».
 - **Søk:** i treffene står brusen som sin egen figur (28 px), kalendere som ikon og deltakere som avatar. Én Escape lukker søket.
 - **Kalenderkort:** har kalenderen et bilde, står det til høyre for navnet i listen: 64 px kvadrat på mobil, 104 × 78 px fra 700 px, 14 px radius (18 px fra 700 px) og en 3 px kantlinje i `cell-ring` lagt innenfor kanten.
-- **Støtteknappen:** nederst i Admin, skilt fra fanen med 48 px luft og en kantlinje: én dempet 14 px linje og en vanlig rød knapp med brusikon og ikonet for ekstern lenke. Den står aldri andre steder i appen.
+- **Støtteknappen:** nederst i Admin, skilt fra fanen med 48 px luft og en kantlinje: én dempet 14 px linje og en vanlig rød knapp med Ko-fis eget koppsymbol, uendret og 24 px høyt, og ikonet for ekstern lenke. Den står aldri andre steder i appen.
 - **Tilbakelenke og nabolenker:** tekst i vekt 700 med pil, eller piller med lukemerke for forrige og neste dag.
 
 ### Innlogging og første gang
