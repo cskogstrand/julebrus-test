@@ -21,6 +21,8 @@ Alt lagres hjemme hos deg, i én SQLite-database i appen, og blir med i sikkerhe
 
 ## Kom i gang
 
+Appen trenger Home Assistant Operating System. Uten det kan du [kjøre den med Docker](https://github.com/cskogstrand/julebrus-test/blob/main/docs/drift.md#kjør-med-docker). Den er på norsk bokmål og følger norsk tid.
+
 1. Legg til `https://github.com/cskogstrand/julebrus-test` under **Innstillinger → Apper → Installer app → ⋮ → Repositorier**, eller bruk [Legg til Brusklubben i Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fcskogstrand%2Fjulebrus-test).
 2. Velg **Brusklubben → Installer → Start**.
 3. Åpne fanen **Logg** og kopier oppsettsnøkkelen.
@@ -44,5 +46,6 @@ Mobilen viser hva du skal smake nå, og hvilke bruser som er igjen. Når alle er
 | --- | --- |
 | [Bruk og administrasjon](https://github.com/cskogstrand/julebrus-test/blob/main/docs/bruk.md) | Lag en kalender, legg inn bruser og deltakere, gi poeng, hemmelige luker, kontoer og data |
 | [Home Assistant og lese-API](https://github.com/cskogstrand/julebrus-test/blob/main/docs/home-assistant.md) | API-nøkler, REST-sensorer, brusene som kalender og dagens brus med bilde |
-| [Drift og utvikling](https://github.com/cskogstrand/julebrus-test/blob/main/docs/utvikling.md) | Kjør uten Home Assistant, HTTPS-proxy, sikkerhetskopi, tester og publisering |
-| [Appdokumentasjon](https://github.com/cskogstrand/julebrus-test/blob/main/DOCS.md) | Nettverk og sikkerhetskopi i Home Assistant |
+| [Drift](https://github.com/cskogstrand/julebrus-test/blob/main/docs/drift.md) | Kjør uten Home Assistant, glemt passord, sikkerhetskopi og HTTPS med egen proxy |
+| [Utvikling](https://github.com/cskogstrand/julebrus-test/blob/main/docs/utvikling.md) | Kjør fra kildekoden, tester og publisering |
+| [Appdokumentasjon](https://github.com/cskogstrand/julebrus-test/blob/main/DOCS.md) | Innstillinger, sikkerhetskopi og oppdatering i Home Assistant |
