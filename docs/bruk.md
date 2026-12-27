@@ -12,7 +12,7 @@ Appen åpner kalenderen som pågår. Navnet på kalenderen står øverst. Fanene
 
 ## Fra ny kalender til første poeng
 
-1. **Lag kalenderen.** Er du administrator og ingen har laget en kalender ennå, står skjemaet rett på **Kalendere**. Ellers velger du **Ny kalender**. Navn og datoer er fylt ut for 1. til 24. desember, og du kan endre dem. Den som lager kalenderen, blir testleder og første deltaker.
+1. **Lag kalenderen.** Er du administrator og ingen har laget en kalender ennå, står skjemaet rett på **Kalendere**. Ellers velger du **Ny kalender**. Navn og datoer er fylt ut for 1. til 24. desember. Lager du kalenderen etter 1. desember, begynner den i dag, og etter julaften gjelder forslaget neste jul. Du kan endre alt. Den som lager kalenderen, blir testleder og første deltaker.
 2. **Legg inn brusene.** Se [Bruser](#bruser).
 3. **Legg til deltakerne.** Se [Deltakere](#deltakere).
 4. **Smak og gi poeng.** Se [Gi poeng](#gi-poeng).
@@ -48,7 +48,7 @@ En luke uten eget bilde viser det nyeste bildet av brusen. Trykk på bildet for 
 
 - Har personen konto, trykker du på navnet.
 - Ellers skriver du navnet og velger **Legg til**. Personen blir gjest, og testlederen gir poeng for gjesten.
-- En administrator kan samtidig lage en konto. Appen foreslår brukernavn og passord og viser adressen, brukernavnet og passordet med **Kopier innloggingen**. Passordet vises bare den gangen.
+- En administrator kan samtidig lage en konto. Appen foreslår brukernavn og passord og viser en ferdig melding med hilsen, adresse, brukernavn og passord. Ta den med deg med **Kopier innloggingen**. Passordet vises bare den gangen.
 
 Heter kontoen det samme som en gjest i kalenderen, spør appen om det er samme person. Svarer du ja, kobles gjesten til kontoen.
 
