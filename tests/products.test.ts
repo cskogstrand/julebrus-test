@@ -520,6 +520,20 @@ test('deltakere ser bare produktene bak bruser de kan se', async () => {
       ])
     assert.ok(!JSON.stringify(seen).includes('Hemmelig'))
     assert.deepEqual((await client(base).state()).products, [])
+
+    // Anyone may start a calendar, and leading that one says nothing about the doors of another.
+    const own = await member.ok('/tests', { name: 'Egen', startDate: day(0), endDate: day(3) })
+    const brands = async () => (await member.state()).products.map((p) => p.brand).sort()
+    assert.deepEqual(await brands(), ['Ringnes'])
+    await member.ok(`/tests/${own.id}/entries`, { brand: 'Egen', productName: 'Brus', date: day(3), ...glass })
+    assert.deepEqual(await brands(), ['Egen', 'Ringnes'])
+    // Their own soda may be the secret one: then they see it as theirs, like any other they typed.
+    await member.ok(`/tests/${own.id}/entries`, {
+      brand: 'Hemmelig', productName: 'Julebrus', date: day(2), ...glass, color: 'Rød',
+    })
+    assert.deepEqual(await brands(), ['Egen', 'Hemmelig', 'Ringnes'])
+    // It works the other way round too.
+    assert.equal((await leader.state()).products.length, 2)
   } finally {
     await stop()
   }
