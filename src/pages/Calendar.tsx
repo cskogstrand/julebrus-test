@@ -55,6 +55,38 @@ export default function Calendar(p: TestPageProps) {
     focusDate.current = null
   })
 
+  // Today's door swings open the first time each person sees it on this device.
+  const doorKey = `brusklubben.luke.${test.id}.${p.state.user?.id}`
+  const [doorSeen] = useState(() => {
+    try {
+      return localStorage.getItem(doorKey)
+    } catch {
+      return null
+    }
+  })
+  const swings = doorSeen !== today
+  // Shut until it is on the screen: on a phone it often starts below today's panel.
+  const [doorInView, setDoorInView] = useState(false)
+  useEffect(() => {
+    const todays = grid.current?.querySelector('.door.today')
+    if (!swings || !todays) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        observer.disconnect()
+        setDoorInView(true)
+        try {
+          localStorage.setItem(doorKey, today)
+        } catch {
+          /* No storage: it swings open again next time. */
+        }
+      },
+      { threshold: 0.6 },
+    )
+    observer.observe(todays)
+    return () => observer.disconnect()
+  }, [swings, doorKey, today])
+
   const manage = p.canManage
   const seen = (entry: Entry) => isVisible(test, entry, manage, today)
   const status = testStatus(test, today)
@@ -223,11 +255,11 @@ export default function Calendar(p: TestPageProps) {
           <span className="door-plan">
             <span>
               <Bottle entry={main} testId={test.id} size="s" />
-              <span className="door-plan-name">
-                <SodaTitle soda={main} stack />
-              </span>
+              {bonus()}
             </span>
-            {bonus()}
+            <span className="door-plan-name">
+              <SodaTitle soda={main} stack />
+            </span>
           </span>
           {peeked && (
             <span className="door-peeked">
@@ -274,7 +306,8 @@ export default function Calendar(p: TestPageProps) {
     if (isToday)
       return (
         <a
-          className="cell door today"
+          className={cls('cell door today', swings && 'opens', swings && !doorInView && 'shut')}
+          data-door={day.door}
           data-ribbon={ribbon(main.color)}
           href={href}
           title={main.name}
@@ -475,7 +508,7 @@ export default function Calendar(p: TestPageProps) {
             <Bottle entry={{ color: 'Rød' }} size="l" />
             <h2 id="today-title">Første luke åpner {longDate(first)}</h2>
             <p className="empty-text">
-              {wait === 1 ? 'Det er i morgen. ' : `Det er om ${wait} dager. `}
+              {wait === 1 ? 'Det er i morgen. ' : wait <= 60 && `Det er om ${wait} dager. `}
               {manage
                 ? 'Gjør kalenderen klar før bordet samles.'
                 : 'Da åpner én luke hver dag, og alle rundt bordet gir poeng til brusen bak den. Du trenger ikke gjøre noe før da.'}
@@ -543,6 +576,7 @@ export default function Calendar(p: TestPageProps) {
     const actions = scoreLinks(main)
     const table = roundTable(test, main.id)
     const mine = table.find((r) => r.participant.id === me?.id)
+    const next = list.find((d) => d.date > today && d.entries.length)
     return (
       <>
         <div className="today-head">
@@ -567,6 +601,7 @@ export default function Calendar(p: TestPageProps) {
         </div>
         {(row || mine?.score) && (
           <p className="today-score">
+            {row && <RankMedal rank={row.rank} />}
             <ScoreBadge value={row?.average} color={main.color} sealed />
             <span>
               {row ? 'i snitt' : 'Snittet vises når alle har gitt poeng'}
@@ -575,7 +610,20 @@ export default function Calendar(p: TestPageProps) {
           </p>
         )}
         {mine && !mine.score && howTo}
-        {actions.length > 0 ? (
+        {row ? (
+          // The evening is over: what comes next, and changing something is only a quiet link.
+          <p className="today-next">
+            {next && (
+              <span>
+                Neste luke åpner{' '}
+                {Date.parse(next.date) - Date.parse(today) === 86_400_000 ? 'i morgen' : longDate(next.date)}.
+              </span>
+            )}
+            <a className="link" href={actions[0]?.href ?? links.day(test.id, today)}>
+              {actions[0]?.label ?? 'Åpne luken'}
+            </a>
+          </p>
+        ) : actions.length > 0 ? (
           <div className="today-actions">
             {actions.map((action) => (
               <a

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, Minus, Plus } from 'lucide-react'
 import { standings } from '../../shared/ranking'
 import type { Entry, Participant, Score, TasteTest } from '../../shared/types'
-import { count, criteria, points } from '../format'
+import { count, points } from '../format'
 import {
   aheadText,
   average,
@@ -17,7 +17,7 @@ import {
 } from '../model'
 import type { TestPageProps } from '../model'
 import { Avatar, Bottle, DoorTab, RankMedal, Sealed, SodaTitle } from '../ui'
-import { Crit, Missing, Soda, SortHeads, SortSelect, columns as resultColumns, sorted, tasted } from './Results'
+import { Crit, Missing, Soda, SortHeads, SortSelect, columns as resultColumns, columnsIn, criteriaIn, sorted, tasted } from './Results'
 import type { ResultSort } from './Results'
 import './people.css'
 
@@ -227,6 +227,7 @@ function Sheet({
       average: score ? scoreAverage(score) : null,
     }
   })
+  const shownColumns = columnsIn(test, columns)
   return (
     <section className="stack" aria-labelledby="ppl-sheet-name">
       <a className="back-link" href={links.byPerson(test.id)}>
@@ -244,12 +245,12 @@ function Sheet({
         </p>
       ) : (
         <div className="table-wrap res-wrap">
-          <SortSelect columns={columns} sort={sort} setSort={setSort} />
+          <SortSelect columns={shownColumns} sort={sort} setSort={setSort} />
           <table className="table res-table ppl-scores" role="table">
             <caption className="sr-only">Poengene {person.name} har gitt, brus for brus</caption>
             <thead role="rowgroup">
               <tr role="row">
-                <SortHeads columns={columns} sort={sort} setSort={setSort} />
+                <SortHeads columns={shownColumns} sort={sort} setSort={setSort} />
                 {notes && (
                   <th role="columnheader" scope="col" className="col-notes">
                     Notater
@@ -270,7 +271,7 @@ function Sheet({
                     <th role="rowheader" scope="row" className="col-soda">
                       <Soda test={test} entry={entry} ahead={ahead} />
                     </th>
-                    {criteria.map(([key, label]) => (
+                    {criteriaIn(test).map(([key, label]) => (
                       <Crit key={key} label={label} value={score?.[key]} />
                     ))}
                     <td role="cell" className="num col-points">
