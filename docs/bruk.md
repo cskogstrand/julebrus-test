@@ -8,7 +8,9 @@ Appen åpner kalenderen som pågår. Navnet på kalenderen står øverst. Fanene
 - **Resultater** viser stillingen og poengene til hver deltaker.
 - **Oppsett** er for testlederen og har **Bruser**, **Deltakere** og **Innstillinger**.
 
-**Kalendere**, **Alle bruser** og **Søk** gjelder alle kalenderne og ligger øverst. På mobil ligger de to første i menyen øverst til høyre. Der er også **Konto**, og **Admin** for administratorer.
+I en luke som er åpnet, viser merket på figuren snittet. En blyant betyr at du ikke har gitt poeng, og **+1** at det er en bonusbrus bak luken. De tre beste har medalje. Kalendere med få luker får større luker.
+
+**Kalendere**, **Alle bruser** og **Søk** gjelder alle kalenderne og ligger øverst. **Konto** er i menyen øverst til høyre, og der er også **Admin** for administratorer. På mobil ligger **Kalendere**, **Alle bruser**, **Konto** og **Admin** nederst på skjermen når du er utenfor en kalender. Trykk på merket øverst til venstre for å gå ut av kalenderen, eller velg siden i menyen øverst til høyre.
 
 ## Fra ny kalender til første poeng
 
