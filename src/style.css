@@ -1830,9 +1830,9 @@ img.bottle-l {
 }
 .finale h2 {
   max-width: 100%;
-  hyphens: auto;
   overflow-wrap: break-word;
-  font-size: var(--t-28);
+  /* A long name in very large text still fits on a phone. */
+  font-size: min(var(--t-28), 12vw);
   font-weight: 800;
   line-height: 1.15;
 }
