@@ -71,6 +71,20 @@
   line-height: 1.35;
   scroll-margin-bottom: calc(var(--tabbar) + 12px);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .soda-result {
+    transition:
+      background-color 300ms ease-out,
+      border-color 300ms ease-out;
+  }
+  /* Everyone is done: the average first, then the others' points like cards round the table, 600ms in all. */
+  .reveal .soda-result .score {
+    animation: turn 320ms var(--ease-out) backwards;
+  }
+  .reveal .turns :is(.who-avg, .who-crits, .notes) {
+    animation: turn 240ms var(--ease-out) calc(120ms + min(var(--turn), 6) * 40ms) backwards;
+  }
+}
 .soda-result.complete {
   border-color: var(--mint);
   background: var(--mint);

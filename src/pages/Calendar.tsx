@@ -212,7 +212,8 @@ export default function Calendar(p: TestPageProps) {
       const peeked = !manage && test.reveal === 'peek'
       return (
         <a
-          className={cls('cell door planned', peeked && 'peeked', opened === day.date && 'settle')}
+          className={cls('cell door planned', peeked && 'peeked', opened === day.date && 'opens')}
+          data-door={day.door}
           href={links.day(test.id, day.date)}
           title={main.name}
         >

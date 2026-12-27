@@ -1,5 +1,5 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ComponentType, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import {
@@ -39,8 +39,10 @@ import {
   withFirstNames,
 } from './model'
 import type { PageProps, Route } from './model'
+import { direction, enterPage, launch } from './motion'
+import type { Direction, Launch } from './motion'
 import { InstallButton, ThemeSwitch, syncThemeColor } from './appearance'
-import { Avatar, Bottle, Button, Dialog } from './ui'
+import { Avatar, Bottle, Button, Dialog, useExit } from './ui'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 import '@fontsource/m-plus-rounded-1c/latin-500.css'
@@ -48,10 +50,20 @@ import '@fontsource/m-plus-rounded-1c/latin-700.css'
 import '@fontsource/m-plus-rounded-1c/latin-800.css'
 import './style.css'
 
+// A page that can be fetched before it is opened. lazy() shows the skeleton for a moment even when the code is
+// here, unless it gets its answer at once instead of from a promise.
+function ahead<P>(load: () => Promise<{ default: ComponentType<P> }>) {
+  type Page = Awaited<ReturnType<typeof load>>
+  let page: Page | undefined
+  const fetchPage = async () => (page = await load())
+  const now = { then: (done: (page: Page) => void) => done(page!) } as unknown as Promise<Page>
+  return [lazy(() => (page ? now : fetchPage())), fetchPage] as const
+}
+
 // Loaded on demand, so a page that fails to load never takes the rest of the app with it.
-const Calendar = lazy(() => import('./pages/Calendar'))
-const Day = lazy(() => import('./pages/Day'))
-const Results = lazy(() => import('./pages/Results'))
+const [Calendar, loadCalendar] = ahead(() => import('./pages/Calendar'))
+const [Day, loadDay] = ahead(() => import('./pages/Day'))
+const [Results, loadResults] = ahead(() => import('./pages/Results'))
 const People = lazy(() => import('./pages/People'))
 const Setup = lazy(() => import('./pages/Setup'))
 const Account = lazy(() => import('./pages/Account'))
@@ -122,6 +134,8 @@ function pushHash(hash: string) {
   history.pushState(null, '', hash)
   dispatchEvent(new HashChangeEvent('hashchange'))
 }
+// The soda in the link that was just followed, for its way to the page it leads to.
+let followed: Element | null = null
 // Route links stay plain <a href="#/…"> for middle-click, copy and screen readers; a plain click goes
 // through pushHash. Runs after React's handlers, so one that prevents the default still wins.
 document.addEventListener('click', (event) => {
@@ -129,10 +143,22 @@ document.addEventListener('click', (event) => {
   if (!link || link.target || event.defaultPrevented || event.button) return
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
+  followed = link.querySelector('.bottle')
   pushHash(link.getAttribute('href')!)
+  followed = null
 })
 
 // ---- Shell parts ----
+
+function MenuPanel({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useExit(ref)
+  return (
+    <div className="menu-panel" ref={ref}>
+      {children}
+    </div>
+  )
+}
 
 function Menu({
   label,
@@ -184,7 +210,22 @@ function Menu({
       >
         {trigger}
       </button>
-      {open && <div className="menu-panel">{children}</div>}
+      {open && <MenuPanel>{children}</MenuPanel>}
+    </div>
+  )
+}
+
+function Toast({ text, error, onClose }: { text: string; error: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useExit(ref)
+  const Icon = error ? CircleAlert : CircleCheck
+  return (
+    <div className="toast" ref={ref}>
+      <Icon size={18} aria-hidden="true" />
+      <span>{text}</span>
+      <button type="button" aria-label="Lukk melding" onClick={onClose}>
+        <X size={16} aria-hidden="true" />
+      </button>
     </div>
   )
 }
@@ -372,6 +413,12 @@ class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 }
 
+// Runs once the page beside it is on screen, also when its code had to load first.
+function Arrived({ run }: { run: () => void }) {
+  useLayoutEffect(run, [])
+  return null
+}
+
 // The version the server now serves, or null when it can't be read.
 async function servedVersion() {
   try {
@@ -407,6 +454,11 @@ function App() {
   // Our own numbering of history entries, to tell back from forward when a navigation is called off.
   const position = useRef(0)
   const reverting = useRef(false)
+  // How far down each page was when it was left.
+  const scrolls = useRef(new Map<string, number>())
+  // How the page on its way in arrives: where it starts, from which side, and the soda that comes along.
+  const arrival = useRef<{ scroll: number; way?: Direction | null; soda?: Launch | null }>({ scroll: 0 })
+  const page = useRef<HTMLDivElement>(null)
 
   const reload = useMemo(() => newestOnly(async (isNewest) => {
     try {
@@ -437,7 +489,9 @@ function App() {
     setToast({ id: Date.now(), text, error })
   }, [])
 
-  const show = useCallback((next: Route) => {
+  // `traversed`: by the browser's back or forward, which returns to where the page was, like every way out.
+  // `still`: the browser has shown the change itself, as Safari does when you swipe back.
+  const show = useCallback((next: Route, traversed = false, still = false) => {
     const from = live.current.route
     live.current.route = next
     if (next.page === 'day' && from.page !== 'day') origin.current = from
@@ -445,6 +499,17 @@ function App() {
     setSearch(false)
     setLeave(null)
     if (next.path !== from.path) {
+      scrolls.current.set(from.path, window.scrollY)
+      const way = direction(from, next)
+      const back = traversed || way === 'out'
+      arrival.current = {
+        scroll: (back && scrolls.current.get(next.path)) || 0,
+        way: still ? null : way,
+        // Out of a door its first soda goes back; on the way in it is the one that was tapped.
+        soda: still
+          ? null
+          : launch(from.page === 'day' && way === 'out' ? document.querySelector('.page .bottle') : followed),
+      }
       window.scrollTo(0, 0)
       document.getElementById('main')?.focus({ preventScroll: true })
     }
@@ -520,9 +585,19 @@ function App() {
   }, [userId, reload])
 
   useEffect(() => {
+    // The browser would put the old page's position back before the new page is there.
+    history.scrollRestoration = 'manual'
     if (typeof history.state?.i !== 'number') history.replaceState({ i: 0 }, '')
     position.current = history.state.i
+    // Comes right before the hashchange of the same step.
+    let swiped = false
+    const popped = (event: PopStateEvent) => {
+      // A browser too old to say may have done it.
+      swiped = event.hasUAVisualTransition !== false
+    }
     const change = () => {
+      const still = swiped
+      swiped = false
       const next = readRoute()
       const stored: unknown = history.state?.i
       const i = typeof stored === 'number' ? stored : position.current + 1
@@ -543,7 +618,7 @@ function App() {
         return
       }
       position.current = i
-      show(next)
+      show(next, typeof stored === 'number', still)
     }
     const unload = (event: BeforeUnloadEvent) => {
       if (unsavedMessage()) event.preventDefault()
@@ -564,11 +639,13 @@ function App() {
     }
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     syncThemeColor()
+    window.addEventListener('popstate', popped)
     window.addEventListener('hashchange', change)
     window.addEventListener('beforeunload', unload)
     window.addEventListener('keydown', shortcut)
     scheme.addEventListener('change', syncThemeColor)
     return () => {
+      window.removeEventListener('popstate', popped)
       window.removeEventListener('hashchange', change)
       window.removeEventListener('beforeunload', unload)
       import.meta.hot?.off('vite:beforeFullReload', forgetUnsaved)
@@ -606,12 +683,25 @@ function App() {
     else if (route.page === 'admin' && !isAdmin) redirect = links.account
     else if (route.page === 'login' && user) redirect = afterLogin(route)
   }
+  // The pages people move between all evening: fetched ahead, so the first tap on a door finds its page ready.
+  const userReady = !!user
+  useEffect(() => {
+    // One that fails is fetched again, and reported, when it is opened.
+    if (userReady) for (const load of [loadCalendar, loadDay, loadResults]) load().catch(() => {})
+  }, [userReady])
   const lostCalendar = !!user && !!route.testId && !test
   useEffect(() => {
     if (!redirect) return
     if (lostCalendar) notify('Fant ikke kalenderen. Her er de du har tilgang til.', true)
     go(redirect, true)
   }, [redirect, lostCalendar, go, notify])
+
+  function arrive() {
+    const { scroll, way, soda } = arrival.current
+    arrival.current = { scroll: 0 }
+    if (scroll) window.scrollTo(0, scroll)
+    enterPage(page.current!, way, soda)
+  }
 
   const door = test && route.date ? ' ' + doorNumber(test, route.date) : ''
   const title = [titles[route.page] + door, test?.name, 'Brusklubben'].filter(Boolean).join(' · ')
@@ -648,7 +738,7 @@ function App() {
     back: backTo(origin.current),
   }
 
-  function page() {
+  function content() {
     if (redirect) return <Loading />
     switch (route.page) {
       case 'home':
@@ -789,7 +879,7 @@ function App() {
         {test && (
           <TestHeader test={test} route={route} manage={manage} />
         )}
-        <div className="container page">
+        <div className="container page" ref={page}>
           {update && (
             <div className="banner" role="status">
               <RefreshCw size={18} aria-hidden="true" />
@@ -819,7 +909,10 @@ function App() {
           )}
           {ready && route.page !== 'entry' ? (
             <PageBoundary key={route.path}>
-              <Suspense fallback={<Loading />}>{page()}</Suspense>
+              <Suspense fallback={<Loading />}>
+                {content()}
+                <Arrived run={arrive} />
+              </Suspense>
             </PageBoundary>
           ) : (
             <Loading />
@@ -828,17 +921,7 @@ function App() {
       </main>
       <div className="toast-region" role="status">
         {toast && (
-          <div className="toast" key={toast.id}>
-            {toast.error ? (
-              <CircleAlert size={18} aria-hidden="true" />
-            ) : (
-              <CircleCheck size={18} aria-hidden="true" />
-            )}
-            <span>{toast.text}</span>
-            <button type="button" aria-label="Lukk melding" onClick={() => setToast(null)}>
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
+          <Toast key={toast.id} text={toast.text} error={toast.error} onClose={() => setToast(null)} />
         )}
       </div>
       {search && (
@@ -854,7 +937,8 @@ function App() {
             <Button
               variant="danger"
               onClick={() => {
-                setLeave(null)
+                // Closed first: under an open dialog the next page cannot take the focus.
+                flushSync(() => setLeave(null))
                 leave.discard()
               }}
             >

@@ -1,9 +1,10 @@
-import { cloneElement, useEffect, useId, useRef, useState } from "react";
+import { cloneElement, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type {
   ButtonHTMLAttributes,
   CSSProperties,
   ReactElement,
   ReactNode,
+  RefObject,
 } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, History, Lock, Star, X } from "lucide-react";
 import type { Entry, SodaOptions } from "../shared/types";
@@ -19,6 +20,7 @@ import {
   splitName,
 } from "./model";
 import type { PhotoItem, SodaName } from "./model";
+import { growFrom, leaveCopy, opener } from "./motion";
 import { confirmDiscard, useUnsaved } from "./unsaved";
 import type { Unsaved } from "./unsaved";
 
@@ -239,7 +241,7 @@ export function Bottle({
     const older = !!own && !!history[0] && history[0].id !== entry.photoId;
     const note = older ? "Denne luken har et eldre bilde av brusen." : undefined;
     const img = (
-      <img className={"bottle bottle-" + size} src={src} alt="" loading="lazy" />
+      <img className={"bottle bottle-" + size} data-soda={entry.id} src={src} alt="" loading="lazy" />
     );
     if (!zoom) return img;
     const title = entry.name ?? "Bilde av brusen";
@@ -282,6 +284,7 @@ export function Bottle({
   return (
     <svg
       className={"bottle bottle-" + size}
+      data-soda={entry.id}
       data-ribbon={ribbon(entry.color)}
       style={
         hex
@@ -495,6 +498,8 @@ export function ScoreBadge({
   star?: boolean;
   sealed?: boolean;
 }) {
+  // The points came while the lock was on screen: the badge turns over, once.
+  const [locked] = useState(sealed && value == null);
   if (sealed && value == null)
     return (
       <span className={cls("score", small && "small")} title={sealedTitle}>
@@ -504,7 +509,7 @@ export function ScoreBadge({
     );
   return (
     <span
-      className={cls("score", small && "small", star && "starred")}
+      className={cls("score", small && "small", star && "starred", locked && "turn")}
       data-ribbon={value == null ? undefined : ribbon(color)}
       title={star ? "Snitt" : undefined}
     >
@@ -616,6 +621,14 @@ export function EmptyState({
   );
 }
 
+// Gives an element an exit when it goes away. The clean-up runs while the element is still on the page.
+export function useExit(ref: RefObject<HTMLElement>) {
+  useLayoutEffect(() => {
+    const element = ref.current!;
+    return () => leaveCopy(element);
+  }, [ref]);
+}
+
 // Modal dialog for tasks that need protected focus. Escape, the close button and the backdrop call onClose.
 // With `unsaved` set they ask before the changes are lost, and so does leaving the page.
 // Focus starts on the element marked data-autofocus, otherwise on the close button.
@@ -633,13 +646,16 @@ export function Dialog({
   unsaved?: Unsaved;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useExit(ref);
   useUnsaved(unsaved);
   const close = () => confirmDiscard(unsaved, onClose);
   const id = useId();
   useEffect(() => {
     const dialog = ref.current!;
-    const trigger = document.activeElement;
+    const control = opener();
+    const trigger = control ?? document.activeElement;
     dialog.showModal();
+    growFrom(control, dialog);
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     return () => {
       dialog.close();

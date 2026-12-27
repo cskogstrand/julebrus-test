@@ -263,6 +263,10 @@ button.door:active {
     border-color: var(--ink-3);
   }
 }
+/* The number on the front that swings away stands where the closed door had it. */
+.door.opens::after {
+  padding-bottom: 36px;
+}
 .door-eye,
 .door-peeked {
   color: var(--ink-2);
@@ -592,7 +596,8 @@ button.door:active {
     min-height: 126px;
     padding: 8px;
   }
-  .door-numeral {
+  .door-numeral,
+  .door.opens::after {
     font-size: var(--t-36);
   }
   .door-peeked {
@@ -646,6 +651,7 @@ button.door:active {
     padding: 8px 8px 10px;
   }
   .door-numeral,
+  .door.opens::after,
   .today .door-numeral {
     font-size: var(--t-44);
   }
