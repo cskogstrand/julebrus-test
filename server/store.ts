@@ -564,6 +564,16 @@ export function createTest(user: User, data: Body): TasteTest {
   }
 }
 
+// Points go for good along with what is deleted, so the request names how many the sender was warned about.
+// `unnamed` answers a client that does not know of any.
+function requireSeen(scores: unknown, count: number, unnamed: string) {
+  requireValue(
+    count === (scores ?? 0),
+    409,
+    scores == null ? unnamed : 'Poengene er endret i mellomtiden. Se over før du sletter.',
+  )
+}
+
 export function updateTest(db: DatabaseSync, user: User, id: string, action: string, data: Body) {
   return transaction(db, () => {
     const test = readTest(db, user, id)
@@ -728,14 +738,14 @@ export function updateTest(db: DatabaseSync, user: User, id: string, action: str
         requireValue(data.id == null || previous, 404, 'Fant ikke deltakeren. Last siden på nytt.')
         if (data.remove === true) {
           requireValue(previous, 404, 'Fant ikke deltakeren. Last siden på nytt.')
-          requireValue(
-            !test.scores.some((s) => s.participantId === previous.id),
-            409,
-            `${previous.name} har gitt poeng og kan ikke fjernes.`,
-          )
+          const others = test.scores.filter((s) => s.participantId !== previous.id)
+          const count = test.scores.length - others.length
+          requireSeen(data.scores, count, `${previous.name} har gitt poeng og kan ikke fjernes.`)
+          test.scores = others
           test.participants.splice(test.participants.indexOf(previous), 1)
           test.skips = test.skips?.filter((s) => s.participantId !== previous.id)
-          record(test, `${user.name} fjernet deltakeren ${previous.name}.`)
+          const points = count ? ` og poengene for ${count} ${count === 1 ? 'brus' : 'bruser'}` : ''
+          record(test, `${user.name} fjernet deltakeren ${previous.name}${points}.`)
           resultId = previous.id
           break
         }

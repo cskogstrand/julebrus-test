@@ -1091,6 +1091,95 @@ test('testlederen kan fjerne deltakere som ikke har gitt poeng', async () => {
   }
 })
 
+test('en deltaker med poeng fjernes bare når avsenderen oppgir hvor mange poeng som slettes', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Brus', startDate: day(-3), endDate: day(2) })
+    const { id: otherId } = await admin.ok('/tests', { name: 'Annen', startDate: day(-3), endDate: day(2) })
+    const path = '/tests/' + id
+    const find = async (who = owner, testId = id) => (await who.state()).tests.find((t) => t.id === testId)!
+    const leader = (await find()).participants[0].id
+    const { id: pid } = await owner.ok(path + '/participants', { userId: memberId })
+    const { id: guest } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const add = async (name: string, offset: number, to = path): Promise<string> =>
+      (await owner.ok(to + '/entries', { name, date: day(offset) })).id
+    const [waiting, alone, closed] = [await add('Venter', -3), await add('Alene', -2), await add('Lukket', 2)]
+    const give = (entryId: string, participantId: string, n: number) =>
+      owner.ok(path + '/scores', { entryId, participantId, taste: n, texture: n, christmas: n })
+    // The table waits for the guest on one soda, the guest is the only one with points on another, and a
+    // closed door has everyone's points.
+    await give(waiting, leader, 9)
+    await give(waiting, pid, 5)
+    await give(alone, guest, 10)
+    for (const who of [leader, pid]) await owner.ok(path + '/scores', { entryId: alone, participantId: who, skip: true })
+    for (const who of [leader, pid, guest]) await give(closed, who, 7)
+    // The same person has points in another calendar.
+    const there = '/tests/' + otherId
+    const { id: seat } = await admin.ok(there + '/participants', { userId: memberId })
+    const { id: soda } = await admin.ok(there + '/entries', { name: 'Der', date: day(-1) })
+    await admin.ok(there + '/scores', { entryId: soda, participantId: seat, taste: 1, texture: 1, christmas: 1 })
+    const other = JSON.stringify(await find(admin, otherId))
+    assert.equal((await find(member)).scores[0].taste, 0)
+
+    const remove = (who: typeof owner, participantId: string, body: object) =>
+      who.send(path + '/participants', { id: participantId, remove: true, ...body })
+    assert.equal((await remove(member, guest, { scores: 2 })).status, 403)
+    for (const body of [{}, { scores: 0 }, { scores: 1 }, { scores: '2' }, { scores: true }])
+      assert.equal((await remove(owner, guest, body)).status, 409)
+    assert.equal((await find()).scores.length, 6)
+    assert.equal((await remove(owner, guest, { scores: 2 })).status, 200)
+    const after = await find()
+    assert.deepEqual(after.participants.map((p) => p.id), [leader, pid])
+    assert.equal(after.scores.length, 4)
+    assert.ok(after.scores.every((s) => s.participantId !== guest))
+    assert.equal(after.activity[0].text, 'Arrangør fjernet deltakeren Gjest og poengene for 2 bruser.')
+
+    // Nobody is missing on the waiting soda now, so its points show. The closed door stays closed, and the soda
+    // only the guest had scored has no place.
+    const seen = await find(member)
+    assert.deepEqual(seen.scores.map((s) => [s.entryId, s.taste]), [[waiting, 9], [waiting, 5]])
+    assert.deepEqual(seen.entries.find((e) => e.id === closed), {
+      id: closed, date: day(2), bonus: false, name: '', color: '', sugar: '', container: '', hidden: true,
+    })
+    const { token } = await owner.ok('/tokens', { name: 'HA', access: 'participant' })
+    const { leaderboard } = await owner.ok('/v1' + path + '/leaderboard', undefined, token)
+    assert.deepEqual(leaderboard, [{ entryId: waiting, name: 'Venter Julebrus', average: 7, count: 2, rank: 1 }])
+
+    // An administrator may too. The account loses this calendar, and keeps the other as it was.
+    assert.equal((await remove(admin, pid, { scores: 2 })).status, 200)
+    assert.deepEqual((await member.state()).tests.map((t) => t.id), [otherId])
+    assert.equal(JSON.stringify(await find(admin, otherId)), other)
+    assert.deepEqual((await find()).skips, [{ entryId: alone, participantId: leader }])
+  } finally {
+    await stop(server)
+  }
+})
+
+test('en valgt vinner teller ikke når en fjernet deltaker avgjør førsteplassen', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { owner } = await family(base)
+    const { id } = await owner.ok('/tests', { name: 'Brus', startDate: day(-3), endDate: day(-1) })
+    const path = '/tests/' + id
+    const leader = (await owner.state()).tests[0].participants[0].id
+    const { id: guest } = await owner.ok(path + '/participants', { name: 'Gjest' })
+    const { id: a } = await owner.ok(path + '/entries', { name: 'Brus A', date: day(-3) })
+    const { id: b } = await owner.ok(path + '/entries', { name: 'Brus B', date: day(-2) })
+    for (const [entryId, participantId, n] of [[a, leader, 8], [a, guest, 6], [b, leader, 6], [b, guest, 8]])
+      await owner.ok(path + '/scores', { entryId, participantId, taste: n, texture: n, christmas: n })
+    await owner.ok(path + '/winner', { entryId: b })
+    const { token } = await owner.ok('/tokens', { name: 'HA' })
+    const winners = async () =>
+      (await owner.ok('/v1' + path + '/leaderboard', undefined, token)).winners.map((w: { entryId: string }) => w.entryId)
+    assert.deepEqual(await winners(), [b])
+    await owner.ok(path + '/participants', { id: guest, remove: true, scores: 2 })
+    assert.deepEqual(await winners(), [a])
+  } finally {
+    await stop(server)
+  }
+})
+
 test('egne poeng kan endres til hele bordet er ferdig, og deretter bare notatet', async () => {
   const { server, base } = await start(':memory:')
   try {
