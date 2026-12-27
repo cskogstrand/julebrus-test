@@ -498,6 +498,8 @@ export function ScoreBadge({
   star?: boolean;
   sealed?: boolean;
 }) {
+  // The points came while the lock was on screen: the badge turns over, once.
+  const [locked] = useState(sealed && value == null);
   if (sealed && value == null)
     return (
       <span className={cls("score", small && "small")} title={sealedTitle}>
@@ -507,7 +509,7 @@ export function ScoreBadge({
     );
   return (
     <span
-      className={cls("score", small && "small", star && "starred")}
+      className={cls("score", small && "small", star && "starred", locked && "turn")}
       data-ribbon={value == null ? undefined : ribbon(color)}
       title={star ? "Snitt" : undefined}
     >

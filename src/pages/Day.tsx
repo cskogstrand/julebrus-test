@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -922,6 +922,8 @@ function Soda({
   carrier,
   redNext,
   saved,
+  unrevealed,
+  opens,
   onShow,
 }: {
   p: TestPageProps
@@ -936,8 +938,12 @@ function Soda({
   // The one soda on the page that shows the way on, and whether that button is the page's red one.
   carrier: boolean
   redNext: boolean
-  // Just saved from this page.
+  // The viewer's own points were just saved from this page.
   saved: boolean
+  // The sodas somebody was missing on when this page last showed them.
+  unrevealed: Set<string>
+  // The door was just opened by a peek.
+  opens: boolean
   onShow: (person: Participant) => void
 }) {
   const { test, me, today } = p
@@ -949,9 +955,12 @@ function Soda({
   const table = mineFirst(test, entry.id, me?.id)
   const waiting = missing(test, entry.id)
   const complete = table.length > 0 && !waiting.length
-  // The last person at the table scored while this was on screen.
-  const [startedComplete] = useState(complete)
+  // The last person at the table scored while this page was open: also when that was the viewer, on the sheet.
+  const [startedComplete] = useState(complete && !unrevealed.has(entry.id))
   const turned = complete && !startedComplete
+  useEffect(() => {
+    if (complete) unrevealed.delete(entry.id)
+  }, [complete, entry.id, unrevealed])
   const mineMissing = waiting.some((person) => person.id === me?.id)
   const left = unscored(test, today).length
   const next = carrier ? nextFor(p, entry) : undefined
@@ -971,10 +980,14 @@ function Soda({
     })
 
   return (
-    <section className="soda" aria-labelledby={id}>
+    <section className={cls('soda', turned && 'reveal')} aria-labelledby={id}>
       <div className="soda-head">
         <div className="photo-facts">
-          <span className="cell soda-portrait" data-pastel={pastel(index)}>
+          <span
+            className={cls('cell soda-portrait', opens && 'opens')}
+            data-door={door.door}
+            data-pastel={pastel(index)}
+          >
             <Bottle entry={entry} testId={test.id} size="l" zoom />
           </span>
           <SodaMeta entry={entry} />
@@ -1000,7 +1013,7 @@ function Soda({
         {/* The way on: quiet while someone is missing, red on every phone once the table is done. */}
         {!mineMissing && (carrier || table.some((row) => row.score || row.skipped)) && (
           <div
-            className={cls('soda-result', complete && 'complete', (turned || (saved && complete)) && 'settle')}
+            className={cls('soda-result', complete && 'complete', saved && !complete && 'settle')}
             id={'resultat-' + entry.id}
             tabIndex={-1}
           >
@@ -1057,11 +1070,16 @@ function Soda({
               <span>Poeng</span>
             </div>
             <ul>
-              {table.map(({ participant, score, skipped }) => {
+              {table.map(({ participant, score, skipped }, i) => {
                 const mine = participant.id === me?.id
                 const may = mayScore && (p.canManage || mine)
                 return (
-                  <li key={participant.id} className="who" data-person={participant.id}>
+                  <li
+                    key={participant.id}
+                    className={cls('who', !mine && 'turns')}
+                    data-person={participant.id}
+                    style={{ '--turn': i } as CSSProperties}
+                  >
                     <div className="who-line">
                       <span className="who-id">
                         <Avatar name={participant.name} userId={participant.userId} />
@@ -1162,11 +1180,21 @@ export default function Day(p: TestPageProps) {
   const visible = door ? door.entries.filter(seen) : []
   const closed = door ? door.entries.length - visible.length : 0
   const standings = ranking(test, p.canManage, today)
-  // The soda whose sheet was just saved: the page returns to its result, not to the row.
+  // The sheet that was just saved, as "entry/participant": the page returns to the soda's result, not to the row.
   const [saved, setSaved] = useState<string | null>(null)
   // What was just done for someone, for screen readers only: their row shows it, and a toast would cover the next one.
   const [said, setSaid] = useState('')
   const page = useRef<HTMLDivElement>(null)
+  const unrevealed = useRef(new Set<string>())
+  useEffect(() => {
+    for (const entry of visible) if (missing(test, entry.id).length) unrevealed.current.add(entry.id)
+  })
+  // What a peek just opened.
+  const [opened, setOpened] = useState<Entry[]>([])
+  function peek() {
+    setOpened(door?.entries.filter((entry) => !seen(entry)) ?? [])
+    door?.entries.forEach((entry) => p.peek(entry.id))
+  }
   // Unsaved sheets, by "entry/participant".
   const drafts = useRef(new Map<string, Draft>())
   // Whose points would be lost, in words.
@@ -1217,7 +1245,7 @@ export default function Day(p: TestPageProps) {
     } else if (lastKey.current) {
       // The sheet closed: back to the row it was opened from.
       const [entryId, personId] = lastKey.current.split('/')
-      const result = saved && document.getElementById('resultat-' + saved)
+      const result = saved && document.getElementById('resultat-' + saved.split('/')[0])
       const row = root?.querySelector(`[data-entry="${entryId}"] [data-person="${personId}"]`)
       ;(result || row?.querySelector<HTMLElement>('.who-act'))?.focus({ preventScroll: true })
       ;(result || row)?.scrollIntoView({ block: 'center' })
@@ -1225,8 +1253,8 @@ export default function Day(p: TestPageProps) {
     lastKey.current = openKey
   }, [openKey, saved])
 
-  function show(entry?: Entry, person?: Participant, savedId: string | null = null, done = '') {
-    setSaved(savedId)
+  function show(entry?: Entry, person?: Participant, savedKey: string | null = null, done = '') {
+    setSaved(savedKey)
     setSaid(done)
     p.go(
       links.day(test.id, date, entry && person && { entryId: entry.id, participantId: person.id }),
@@ -1289,7 +1317,7 @@ export default function Day(p: TestPageProps) {
           }
           onDone={(message, changed) => {
             if (changed) p.notify(message)
-            show(undefined, undefined, entry.id, changed ? '' : message)
+            show(undefined, undefined, prefix + person.id, changed ? '' : message)
           }}
         />
       </div>
@@ -1345,7 +1373,9 @@ export default function Day(p: TestPageProps) {
               ranked={standings.length}
               carrier={carrier === entry}
               redNext={redNext}
-              saved={saved === entry.id}
+              saved={!!me && saved === entry.id + '/' + me.id}
+              unrevealed={unrevealed.current}
+              opens={opened.some((other) => other.id === entry.id)}
               onShow={(person) => show(entry, person)}
             />
           </div>
@@ -1381,7 +1411,7 @@ export default function Day(p: TestPageProps) {
               <Button
                 variant="secondary"
                 compact
-                onClick={() => door.entries.forEach((entry) => p.peek(entry.id))}
+                onClick={peek}
               >
                 Tjuvtitt
               </Button>
@@ -1401,7 +1431,7 @@ export default function Day(p: TestPageProps) {
             {peekable && (
               <Button
                 variant="secondary"
-                onClick={() => door.entries.forEach((entry) => p.peek(entry.id))}
+                onClick={peek}
               >
                 <Eye size={18} aria-hidden="true" />
                 Tjuvtitt på luken

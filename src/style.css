@@ -48,6 +48,8 @@
   /* Laid over a control while it is pressed. */
   --press: color-mix(in srgb, var(--ink) 10%, transparent);
 
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
   --font: 'Brus punctuation', 'M PLUS Rounded 1c', ui-rounded, 'Hiragino Maru Gothic ProN', 'Nunito', system-ui, sans-serif;
   --t-12: 0.75rem;
   --t-13: 0.8125rem;
@@ -1893,11 +1895,50 @@ img.bottle-l {
   pointer-events: none;
 }
 
-/* The one settle: a door that opens or takes focus. */
+/* The one settle: a door that takes focus, or your own points saved. */
 @media (prefers-reduced-motion: no-preference) {
   .settle,
   a.cell:focus-visible {
     animation: settle 180ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  /* A lock that turns over and shows the points. */
+  .score.turn {
+    animation: turn 320ms var(--ease-out);
+  }
+  @keyframes turn {
+    from {
+      opacity: 0;
+      transform: perspective(240px) rotateX(-90deg);
+    }
+  }
+  /* A door opened by a peek: its closed front swings away on the left edge. */
+  .opens::after {
+    position: absolute;
+    inset: -1px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    border-radius: inherit;
+    background: var(--surface-2);
+    color: var(--numeral);
+    font-size: var(--t-28);
+    font-weight: 800;
+    line-height: 1;
+    content: attr(data-door);
+    content: attr(data-door) / '';
+    pointer-events: none;
+    transform-origin: 0 50%;
+    animation: open 360ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  @keyframes open {
+    80% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      visibility: hidden;
+      transform: perspective(500px) rotateY(-95deg);
+    }
   }
   @keyframes settle {
     from {
@@ -1909,7 +1950,7 @@ img.bottle-l {
   }
   .dialog[open],
   .menu-panel:not(.leaving) {
-    animation: grow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: grow 180ms var(--ease-out);
   }
   .menu-panel {
     transform-origin: 100% 0;
@@ -1928,7 +1969,8 @@ img.bottle-l {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dialog[open] {
+  .dialog[open],
+  .score.turn {
     animation: fade 120ms ease-out;
   }
   @keyframes fade {
