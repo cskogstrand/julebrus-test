@@ -1,0 +1,74 @@
+.auth {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+}
+.auth-intro {
+  display: grid;
+  gap: 8px;
+}
+.auth-doors {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.auth-doors .cell {
+  display: grid;
+  place-items: center;
+  height: 72px;
+}
+.auth-doors .door-tab {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  min-width: 24px;
+  height: 22px;
+}
+.auth-doors .closed {
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--numeral);
+  font-size: var(--t-28);
+  font-weight: 800;
+}
+.auth-password {
+  position: relative;
+}
+.auth-password input:not([type='checkbox']) {
+  padding-right: 76px;
+}
+.auth-password button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 64px;
+  border-radius: var(--r-control);
+  font-size: var(--t-14);
+  font-weight: 700;
+}
+@media (min-width: 760px) {
+  .auth {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    align-items: center;
+    gap: 16px 56px;
+    max-width: 920px;
+    padding-top: 32px;
+  }
+  .auth-doors {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    max-width: 320px;
+    margin-bottom: 16px;
+  }
+  .auth-doors .cell {
+    height: 132px;
+  }
+  .auth-doors .bottle {
+    --bottle: 88px;
+  }
+  .auth-help {
+    grid-column: 2;
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Pencil } from 'lucide-react'
 import type { User } from '../../shared/types'
@@ -10,16 +10,8 @@ import { Avatar, Button, ErrorNote, Field, Fold, useRequest } from '../ui'
 import { confirmDiscard, useUnsaved } from '../unsaved'
 import { PictureField } from './account-picture'
 import { KeyList } from './home-assistant'
+import { useInvalidFocus } from './invalid-focus'
 import './account.css'
-
-// Moves focus to the field an error is shown on.
-function useInvalidFocus(error: unknown) {
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    if (error) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  }, [error])
-  return form
-}
 
 function ProfileForm({ p, user, onClose }: { p: PageProps; user: User; onClose: () => void }) {
   const [firstName, setFirstName] = useState(user.firstName)
