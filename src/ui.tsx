@@ -239,7 +239,7 @@ export function Bottle({
     const older = !!own && !!history[0] && history[0].id !== entry.photoId;
     const note = older ? "Denne luken har et eldre bilde av brusen." : undefined;
     const img = (
-      <img className={"bottle bottle-" + size} src={src} alt="" loading="lazy" />
+      <img className={"bottle bottle-" + size} data-soda={entry.id} src={src} alt="" loading="lazy" />
     );
     if (!zoom) return img;
     const title = entry.name ?? "Bilde av brusen";
@@ -282,6 +282,7 @@ export function Bottle({
   return (
     <svg
       className={"bottle bottle-" + size}
+      data-soda={entry.id}
       data-ribbon={ribbon(entry.color)}
       style={
         hex

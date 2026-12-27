@@ -532,8 +532,19 @@ summary {
   }
 }
 
+main {
+  /* A page on its way in from the side never makes the screen scroll sideways. */
+  overflow-x: clip;
+}
 main:focus {
   outline: none;
+}
+/* A copy of a soda's figure between its door and its page. */
+.flying {
+  position: absolute;
+  z-index: 25;
+  pointer-events: none;
+  transform-origin: 0 0;
 }
 
 /* Global bar */

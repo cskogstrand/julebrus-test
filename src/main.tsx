@@ -39,7 +39,8 @@ import {
   withFirstNames,
 } from './model'
 import type { PageProps, Route } from './model'
-import { direction } from './motion'
+import { direction, enterPage, launch } from './motion'
+import type { Direction, Launch } from './motion'
 import { InstallButton, ThemeSwitch, syncThemeColor } from './appearance'
 import { Avatar, Bottle, Button, Dialog } from './ui'
 import Auth from './pages/Auth'
@@ -123,6 +124,8 @@ function pushHash(hash: string) {
   history.pushState(null, '', hash)
   dispatchEvent(new HashChangeEvent('hashchange'))
 }
+// The soda in the link that was just followed, for its way to the page it leads to.
+let followed: Element | null = null
 // Route links stay plain <a href="#/…"> for middle-click, copy and screen readers; a plain click goes
 // through pushHash. Runs after React's handlers, so one that prevents the default still wins.
 document.addEventListener('click', (event) => {
@@ -130,7 +133,9 @@ document.addEventListener('click', (event) => {
   if (!link || link.target || event.defaultPrevented || event.button) return
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
+  followed = link.querySelector('.bottle')
   pushHash(link.getAttribute('href')!)
+  followed = null
 })
 
 // ---- Shell parts ----
@@ -414,9 +419,11 @@ function App() {
   // Our own numbering of history entries, to tell back from forward when a navigation is called off.
   const position = useRef(0)
   const reverting = useRef(false)
-  // How far down each page was when it was left, and where the page on its way in starts.
+  // How far down each page was when it was left.
   const scrolls = useRef(new Map<string, number>())
-  const startAt = useRef(0)
+  // How the page on its way in arrives: where it starts, from which side, and the soda that comes along.
+  const arrival = useRef<{ scroll: number; way?: Direction | null; soda?: Launch | null }>({ scroll: 0 })
+  const page = useRef<HTMLDivElement>(null)
 
   const reload = useMemo(() => newestOnly(async (isNewest) => {
     try {
@@ -448,7 +455,8 @@ function App() {
   }, [])
 
   // `traversed`: by the browser's back or forward, which returns to where the page was, like every way out.
-  const show = useCallback((next: Route, traversed = false) => {
+  // `still`: the browser has shown the change itself, as Safari does when you swipe back.
+  const show = useCallback((next: Route, traversed = false, still = false) => {
     const from = live.current.route
     live.current.route = next
     if (next.page === 'day' && from.page !== 'day') origin.current = from
@@ -457,8 +465,16 @@ function App() {
     setLeave(null)
     if (next.path !== from.path) {
       scrolls.current.set(from.path, window.scrollY)
-      const back = traversed || direction(from, next) === 'out'
-      startAt.current = (back && scrolls.current.get(next.path)) || 0
+      const way = direction(from, next)
+      const back = traversed || way === 'out'
+      arrival.current = {
+        scroll: (back && scrolls.current.get(next.path)) || 0,
+        way: still ? null : way,
+        // Out of a door its first soda goes back; on the way in it is the one that was tapped.
+        soda: still
+          ? null
+          : launch(from.page === 'day' && way === 'out' ? document.querySelector('.page .bottle') : followed),
+      }
       window.scrollTo(0, 0)
       document.getElementById('main')?.focus({ preventScroll: true })
     }
@@ -538,7 +554,15 @@ function App() {
     history.scrollRestoration = 'manual'
     if (typeof history.state?.i !== 'number') history.replaceState({ i: 0 }, '')
     position.current = history.state.i
+    // Comes right before the hashchange of the same step.
+    let swiped = false
+    const popped = (event: PopStateEvent) => {
+      // A browser too old to say may have done it.
+      swiped = event.hasUAVisualTransition !== false
+    }
     const change = () => {
+      const still = swiped
+      swiped = false
       const next = readRoute()
       const stored: unknown = history.state?.i
       const i = typeof stored === 'number' ? stored : position.current + 1
@@ -559,7 +583,7 @@ function App() {
         return
       }
       position.current = i
-      show(next, typeof stored === 'number')
+      show(next, typeof stored === 'number', still)
     }
     const unload = (event: BeforeUnloadEvent) => {
       if (unsavedMessage()) event.preventDefault()
@@ -580,11 +604,13 @@ function App() {
     }
     const scheme = matchMedia('(prefers-color-scheme: dark)')
     syncThemeColor()
+    window.addEventListener('popstate', popped)
     window.addEventListener('hashchange', change)
     window.addEventListener('beforeunload', unload)
     window.addEventListener('keydown', shortcut)
     scheme.addEventListener('change', syncThemeColor)
     return () => {
+      window.removeEventListener('popstate', popped)
       window.removeEventListener('hashchange', change)
       window.removeEventListener('beforeunload', unload)
       import.meta.hot?.off('vite:beforeFullReload', forgetUnsaved)
@@ -622,6 +648,13 @@ function App() {
     else if (route.page === 'admin' && !isAdmin) redirect = links.account
     else if (route.page === 'login' && user) redirect = afterLogin(route)
   }
+  // The pages people move between all evening: fetched ahead, so the first tap on a door finds its page ready.
+  const userReady = !!user
+  useEffect(() => {
+    if (userReady)
+      for (const load of [() => import('./pages/Calendar'), () => import('./pages/Day'), () => import('./pages/Results')])
+        load().catch(() => {})
+  }, [userReady])
   const lostCalendar = !!user && !!route.testId && !test
   useEffect(() => {
     if (!redirect) return
@@ -630,7 +663,10 @@ function App() {
   }, [redirect, lostCalendar, go, notify])
 
   function arrive() {
-    if (startAt.current) window.scrollTo(0, startAt.current)
+    const { scroll, way, soda } = arrival.current
+    arrival.current = { scroll: 0 }
+    if (scroll) window.scrollTo(0, scroll)
+    enterPage(page.current!, way, soda)
   }
 
   const door = test && route.date ? ' ' + doorNumber(test, route.date) : ''
@@ -668,7 +704,7 @@ function App() {
     back: backTo(origin.current),
   }
 
-  function page() {
+  function content() {
     if (redirect) return <Loading />
     switch (route.page) {
       case 'home':
@@ -809,7 +845,7 @@ function App() {
         {test && (
           <TestHeader test={test} route={route} manage={manage} />
         )}
-        <div className="container page">
+        <div className="container page" ref={page}>
           {update && (
             <div className="banner" role="status">
               <RefreshCw size={18} aria-hidden="true" />
@@ -840,7 +876,7 @@ function App() {
           {ready && route.page !== 'entry' ? (
             <PageBoundary key={route.path}>
               <Suspense fallback={<Loading />}>
-                {page()}
+                {content()}
                 <Arrived run={arrive} />
               </Suspense>
             </PageBoundary>
