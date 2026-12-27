@@ -363,19 +363,18 @@ export function Sodas({ p }: { p: TestPageProps }) {
   const empty = !test.entries.length
   const door = picking && doorNumber(test, picking.date)
   return (
-    <section className="setup-panel setup-sodas" aria-labelledby="setup-sodas">
+    <section className="setup-panel" aria-labelledby="setup-sodas">
       <div className="setup-head">
         <div>
           <h2 id="setup-sodas">Bruser</h2>
-          {empty ? (
+          <p className="muted">
+            {slots.length - free.length} av {count(slots.length, 'luke', 'luker')} har brus
+            {bonuses > 0 && ', pluss ' + count(bonuses, 'bonusbrus', 'bonusbruser')}.
+          </p>
+          {empty && (
             <p className="muted">
               Legg inn én brus per linje, eller trykk på en luke under. Har dere færre bruser enn luker, kan resten stå
               tomme.
-            </p>
-          ) : (
-            <p className="muted">
-              {slots.length - free.length} av {count(slots.length, 'luke', 'luker')} har brus
-              {bonuses > 0 && ', pluss ' + count(bonuses, 'bonusbrus', 'bonusbruser')}.
             </p>
           )}
         </div>

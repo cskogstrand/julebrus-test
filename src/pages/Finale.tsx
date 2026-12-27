@@ -3,10 +3,11 @@ import { post } from '../api'
 import { count } from '../format'
 import { aheadText, links, splitName, topThree } from '../model'
 import type { Standing, TestPageProps } from '../model'
-import { Bottle, Button, Dialog, ErrorNote, RankMedal, ScoreBadge, SodaTitle, cls, useRequest } from '../ui'
+import { Button, Dialog, ErrorNote, useRequest } from '../ui'
 import { LeftList, NextButton } from './CatchUp'
 import { listed, nextFor } from './left'
 import type { Left } from './left'
+import { Podium } from './Podium'
 
 // The cast's curtain call once the last door is behind us: the top three on a podium. Nobody has won until
 // every soda is scored, so while some are left the leader only leads, and the way on comes first.
@@ -48,7 +49,9 @@ export function Finale({
   return (
     <section className="card finale" aria-labelledby="finale-title">
       <h2 id="finale-title" tabIndex={-1}>
-        {left.length ? listed.format(leaders) + ' leder' : first.length > 1 ? 'Delt førsteplass' : 'Vinneren er kåret'}
+        {left.length || first.length < 2
+          ? listed.format(leaders) + (left.length ? ' leder' : ' vant')
+          : 'Delt førsteplass'}
       </h2>
       {left.length > 0 && (
         <p>
@@ -56,29 +59,15 @@ export function Finale({
           vinneren kan endre seg.
         </p>
       )}
-      <ol className={cls('podium', !!winner && winner !== seen && 'rises')}>
-        {top.slice(0, 3).map((row, place) => {
-          const entry = entryOf(row)
-          const ahead = aheadText(row, standings)
-          return (
-            <li key={row.entryId} className={'podium-' + (place + 1)}>
-              <span
-                className="cell podium-cell"
-                // The medal's colour: a shared place shares its cell.
-                data-pastel={(['butter', 'silver', 'bronze'] as const)[row.rank - 1]}
-              >
-                <Bottle entry={entry} testId={test.id} size={place ? 'm' : 'l'} zoom />
-              </span>
-              <RankMedal rank={row.rank} />
-              <a href={links.day(test.id, entry.date)}>
-                <SodaTitle soda={entry} stack />
-              </a>
-              <ScoreBadge value={row.average} color={entry.color} small={place > 0} />
-              {ahead && <small className="ahead">{ahead}</small>}
-            </li>
-          )
-        })}
-      </ol>
+      <Podium
+        rises={!!winner && winner !== seen}
+        rows={top.map((row) => ({
+          ...row,
+          entry: entryOf(row),
+          testId: test.id,
+          ahead: aheadText(row, standings),
+        }))}
+      />
       {shared.length > 0 && (
         <p>
           Delt {shared[0].rank}. plass med{' '}

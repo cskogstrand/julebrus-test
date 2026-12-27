@@ -49,7 +49,7 @@ function PasswordInput(props: ComponentProps<'input'>) {
 }
 
 // Login, or creating the first administrator while the app has no accounts.
-export default function Auth(p: PageProps) {
+export default function Auth(p: PageProps & { ended: boolean }) {
   const setup = p.state.setupRequired
   const { busy, error, run } = useRequest()
   const [firstName, setFirstName] = useState('')
@@ -85,6 +85,11 @@ export default function Auth(p: PageProps) {
         </p>
       </div>
       <div className="stack">
+        {p.ended && (
+          <p className="banner" role="status">
+            Du er logget ut. Logg inn, så fortsetter du der du var.
+          </p>
+        )}
         {/* Keyed: only the first account's username is controlled, so the browser fills in the login on its own. */}
         <form className="card stack" key={setup ? 'setup' : 'login'} ref={form} onSubmit={submit}>
           {setup && (

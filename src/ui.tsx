@@ -397,12 +397,15 @@ function PhotoView({
 }
 
 // Colour, container and sugar as icons only (names for screen readers and hover): a drop in the soda's colour,
-// the container's outline, a candy with or without a strike.
+// the container's outline, a candy with or without a strike. With `words` where there is room to say it.
 export function SodaMeta({
   entry,
+  words,
 }: {
   entry: Pick<Entry, "color" | "container" | "sugar">;
+  words?: boolean;
 }) {
+  const text = words ? undefined : "sr-only";
   const sugarFree = isSugarFree(entry.sugar);
   if (!entry.color && !entry.container && !entry.sugar) return null;
   return (
@@ -410,7 +413,7 @@ export function SodaMeta({
       {entry.color && (
         <span className="soda-fact" data-ribbon={ribbon(entry.color)} title={entry.color + " brus"}>
           <Drop />
-          <span className="sr-only">{entry.color} brus</span>
+          <span className={text}>{entry.color}{!words && " brus"}</span>
         </span>
       )}
       {entry.container && (
@@ -418,19 +421,19 @@ export function SodaMeta({
           <svg viewBox="0 0 30 56" fill="currentColor" aria-hidden="true">
             <ContainerShape kind={containerKind(entry.container)} />
           </svg>
-          <span className="sr-only">{entry.container}</span>
+          <span className={text}>{entry.container}</span>
         </span>
       )}
       {sugarFree ? (
         <span className="soda-fact sugar-free" title="Sukkerfri">
           <SugarIcon free />
-          <span className="sr-only">Sukkerfri</span>
+          <span className={text}>Sukkerfri</span>
         </span>
       ) : (
         entry.sugar && (
           <span className="soda-fact" title="Med sukker">
             <SugarIcon />
-            <span className="sr-only">Med sukker</span>
+            <span className={text}>Med sukker</span>
           </span>
         )
       )}

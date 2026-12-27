@@ -31,7 +31,7 @@ import type { OptionDraft } from './register'
 import './account.css'
 
 const clearPhrase = 'SLETT ALT'
-const maxFileSize = 32 * 1024 * 1024
+const maxFileSize = 64 * 1024 * 1024
 const blankUser = { firstName: '', lastName: '', username: '', password: '', role: 'user' }
 
 const fileSize = (bytes: number) =>
@@ -937,7 +937,7 @@ export default function Admin(p: PageProps) {
     importing.run(async () => {
       if (!file) return
       setImported('')
-      if (file.size > maxFileSize) throw new Error('Filen er for stor. Den kan være på opptil 32 MB.')
+      if (file.size > maxFileSize) throw new Error('Filen er for stor. Den kan være på opptil 64 MB.')
       const response = await send('import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1129,7 +1129,7 @@ export default function Admin(p: PageProps) {
             <div className="stack tight">
               <h3>Hent inn kalendere</h3>
               <p className="muted" id="admin-import-hint">
-                Velg en fil som er lastet ned herfra, på opptil 32 MB. Deltakere uten konto med samme
+                Velg en fil som er lastet ned herfra, på opptil 64 MB. Deltakere uten konto med samme
                 brukernavn blir gjester. Kalendere som er like, hoppes over. Er en av dem
                 endret her, hentes ingenting inn.
               </p>

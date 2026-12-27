@@ -37,6 +37,17 @@
   width: 100%;
   max-width: 560px;
 }
+@media (min-width: 1000px) {
+  /* The podium beside what is left, so the doors under it are not a screen away. */
+  .finale:has(.finale-left) {
+    grid-template: repeat(5, auto) 1fr / repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  .finale > .finale-left {
+    grid-area: 1 / 2 / span 6;
+    align-self: start;
+  }
+}
 /* A long name gives way before the door number does. */
 .next-soda {
   min-width: 0;

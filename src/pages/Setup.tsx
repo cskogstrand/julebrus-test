@@ -66,7 +66,7 @@ function People({ p }: { p: TestPageProps }) {
   }
 
   return (
-    <section className="setup-panel setup-people" aria-labelledby="setup-people">
+    <section className="setup-panel" aria-labelledby="setup-people">
       <div>
         <h2 id="setup-people">Deltakere</h2>
         <p className="muted">
@@ -564,7 +564,7 @@ function TestSettings({ p }: { p: TestPageProps }) {
   }
 
   return (
-    <section className="setup-panel setup-test" aria-labelledby="setup-test">
+    <section className="setup-panel" aria-labelledby="setup-test">
       <h2 id="setup-test">Innstillinger</h2>
       <form className="card stack" onSubmit={submit}>
         <Field label="Navn">
@@ -642,6 +642,7 @@ function TestSettings({ p }: { p: TestPageProps }) {
         </div>
       </form>
       <div className="card stack">
+        <p className="field-hint">Disse valgene lagres med en gang.</p>
         <label className="choice">
           <input
             type="checkbox"
@@ -750,7 +751,7 @@ export default function Setup(p: TestPageProps) {
   const step = nextStep(test, tab)
   const next = step && nextSteps[step]
   return (
-    <div className="stack">
+    <div className="medium stack">
       <SubTabs
         label="Oppsett"
         current={tab}
@@ -761,7 +762,7 @@ export default function Setup(p: TestPageProps) {
         ]}
       />
       {next && (
-        <p className="banner setup-next">
+        <p className="banner">
           <span>{next.text}</span>
           <a className="link" href={next.href(test.id)}>
             {next.label}

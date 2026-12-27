@@ -441,6 +441,8 @@ function App() {
   const [search, setSearch] = useState(false)
   const [leave, setLeave] = useState<{ message: string; discard: () => void } | null>(null)
   const [update, setUpdate] = useState('')
+  // Someone was logged in here, and the session is gone without them logging out.
+  const [ended, setEnded] = useState(false)
   const [, setPeeks] = useState(0)
 
   const identity = useRef<string | null>(null)
@@ -468,13 +470,14 @@ function App() {
       if (!isNewest()) return
       const userId = json.user?.id ?? null
       if (identity.current !== userId) setSearch(false)
-      identity.current = userId
       applySodaOptions(json.options)
       setAvatars(json.users)
       setPhotoState(json)
       // On screen before the caller goes on: a route change right after would otherwise render first,
       // without the calendar it leads to.
       flushSync(() => {
+        if (identity.current !== userId) setEnded(!userId && !!identity.current)
+        identity.current = userId
         setState(json)
         setReady(true)
         setError('')
@@ -713,6 +716,7 @@ function App() {
     try {
       await post('logout')
       await reload()
+      setEnded(false)
       // The next person to log in starts on their own page, not on this one.
       go(links.login, true)
       notify('Du er logget ut.')
@@ -745,7 +749,7 @@ function App() {
       case 'new':
         return <Home {...props} />
       case 'login':
-        return <Auth {...props} />
+        return <Auth {...props} ended={ended} />
       case 'account':
         return <Account {...props} />
       case 'admin':

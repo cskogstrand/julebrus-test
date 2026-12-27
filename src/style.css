@@ -27,6 +27,7 @@
   --pink: #fbd3dc;
   --lilac: #e4dbf7;
   --cell-ring: #ffffff;
+  --figure-edge: none;
   --success: #1a7f52;
   --danger: #c92a3a;
   --warning: #8a5a00;
@@ -99,6 +100,7 @@
   --pink: #46252f;
   --lilac: #322a4d;
   --cell-ring: rgb(255 255 255 / 0.1);
+  --figure-edge: rgb(255 255 255 / 0.4);
   --success: #7dd6a8;
   --danger: #ff8a93;
   --warning: #f2cd6b;
@@ -135,6 +137,7 @@
     --pink: #46252f;
     --lilac: #322a4d;
     --cell-ring: rgb(255 255 255 / 0.1);
+    --figure-edge: rgb(255 255 255 / 0.4);
     --success: #7dd6a8;
     --danger: #ff8a93;
     --warning: #f2cd6b;
@@ -963,6 +966,32 @@ input[type='radio'] {
   height: 20px;
   margin: 0;
 }
+/* Drawn here, so it looks the same on every phone. High contrast keeps the browser's own. */
+@media (forced-colors: none) {
+  input[type='checkbox'] {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-tight);
+    background: var(--surface);
+    color: var(--on-primary);
+    cursor: inherit;
+    appearance: none;
+  }
+  input[type='checkbox']:checked {
+    border-color: var(--primary);
+    background: var(--primary);
+  }
+  input[type='checkbox']:checked::before {
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    clip-path: polygon(14% 47%, 0 61%, 37% 96%, 100% 22%, 86% 9%, 36% 68%);
+    content: '';
+  }
+}
 .field {
   display: grid;
   gap: 6px;
@@ -1237,8 +1266,8 @@ input[type='date'] {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: max(28px, 1.75rem);
+  height: max(28px, 1.75rem);
   border-radius: 50%;
   background: var(--surface-2);
   color: var(--ink);
@@ -1268,8 +1297,9 @@ input[type='date'] {
   flex: none;
   place-items: center;
   min-width: 52px;
-  height: 30px;
-  padding: 0 10px;
+  /* Grows with the reader's text size. */
+  min-height: 30px;
+  padding: 2px 10px;
   border-radius: var(--r-pill);
   background: var(--ribbon, var(--surface-2));
   color: var(--on-ribbon, var(--ink-2));
@@ -1289,8 +1319,8 @@ input[type='date'] {
 }
 .score.small {
   min-width: 40px;
-  height: 24px;
-  padding: 0 8px;
+  min-height: 24px;
+  padding: 2px 8px;
   background: var(--ribbon-small, var(--surface-2));
   color: var(--on-ribbon-small, var(--ink-2));
   font-size: var(--t-14);
@@ -1302,7 +1332,7 @@ input[type='date'] {
   height: var(--bottle, 44px);
 }
 svg.bottle {
-  stroke: var(--ribbon-edge, none);
+  stroke: var(--ribbon-edge, var(--figure-edge));
   stroke-width: 1;
 }
 img.bottle {
@@ -1724,7 +1754,10 @@ img.bottle-l {
 .dialog-head .icon-button {
   margin: -6px -8px -6px 0;
 }
-/* A long dialog's buttons stay in view at its bottom edge while the fields scroll. */
+/* A long dialog's buttons stay in view at its bottom edge while the fields scroll, clear of the one in focus. */
+.dialog:has(.dialog-actions) {
+  scroll-padding-bottom: 96px;
+}
 .dialog-actions {
   position: sticky;
   bottom: 0;
@@ -1795,6 +1828,8 @@ img.bottle-l {
   text-align: center;
 }
 .finale h2 {
+  max-width: 100%;
+  overflow-wrap: break-word;
   font-size: var(--t-28);
   font-weight: 800;
   line-height: 1.15;
@@ -1803,15 +1838,15 @@ img.bottle-l {
   display: grid;
   grid-template-areas: 'second first third';
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
   gap: 8px;
   width: 100%;
   max-width: 560px;
 }
 .podium > li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  align-content: end;
+  align-content: start;
   gap: 6px;
   min-width: 0;
 }
@@ -1828,24 +1863,35 @@ img.bottle-l {
   display: grid;
   place-items: end center;
   width: 100%;
-  height: 112px;
+  /* The step follows the place, and every step stands on the same floor whatever the name below takes. */
+  height: calc(var(--top) - var(--down, 0px));
+  margin-top: var(--down, 0px);
   padding-bottom: 12px;
   border-radius: var(--r-card);
+}
+.podium {
+  --top: 160px;
+}
+.podium [data-pastel='silver'] {
+  --down: calc(var(--top) * 0.2);
+}
+.podium [data-pastel='bronze'] {
+  --down: calc(var(--top) * 0.35);
 }
 .podium-cell .bottle {
   --bottle: 64px;
 }
-.podium-1 .podium-cell {
-  height: 160px;
-}
-.podium-1 .podium-cell .bottle {
+.podium-cell[data-pastel='butter'] .bottle {
   --bottle: 112px;
 }
 .podium a {
+  display: grid;
+  align-content: start;
   max-width: 100%;
+  min-height: 44px;
   font-size: var(--t-14);
   font-weight: 700;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .podium-1 a {
   font-size: var(--t-16);
@@ -1857,6 +1903,13 @@ img.bottle-l {
     text-underline-offset: 4px;
   }
 }
+/* Large text on a small phone: one place per row, the winner first. */
+@media (max-width: 17rem) {
+  .podium {
+    grid-template: 'first' 'second' 'third' / minmax(0, 1fr);
+    gap: 20px;
+  }
+}
 .finale-tally {
   color: var(--ink-2);
   font-size: var(--t-14);
@@ -1866,10 +1919,8 @@ img.bottle-l {
     font-size: var(--t-36);
   }
   .podium {
+    --top: 200px;
     gap: 16px;
-  }
-  .podium-cell {
-    height: 140px;
   }
   .podium-cell .bottle {
     --bottle: 88px;
@@ -1877,10 +1928,7 @@ img.bottle-l {
   .podium-1 a {
     font-size: var(--t-18);
   }
-  .podium-1 .podium-cell {
-    height: 200px;
-  }
-  .podium-1 .podium-cell .bottle {
+  .podium-cell[data-pastel='butter'] .bottle {
     --bottle: 136px;
   }
 }
@@ -2025,6 +2073,10 @@ img.bottle-l {
   .brand {
     justify-content: flex-start;
     margin-right: 16px;
+  }
+  /* Logged out there is nothing between the logo and the menu. */
+  .brand:has(+ .menu) {
+    margin-right: auto;
   }
   .bar-link {
     display: inline-flex;

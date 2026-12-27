@@ -259,7 +259,7 @@ function Sheet({
   done: boolean
   // Everyone else is done: saving locks the points.
   last: boolean
-  // Sitting out would finish the soda, and the viewer could not undo it themselves.
+  // Saving or sitting out finishes the soda, and its points are shown to everyone.
   final: boolean
   draft?: Draft
   // Called with every change, and with null when the changes are dropped.
@@ -277,6 +277,13 @@ function Sheet({
   const [noting, setNoting] = useState(false)
   // Asking before sitting out throws away points or cannot be undone.
   const [leaving, setLeaving] = useState(false)
+  // Sitting out as the last one, which the viewer could not undo themselves.
+  const stuck = final && !p.canManage
+  // The leader is asked before the last points: they often type for others, and cannot hide the result again.
+  // Holds the saved score to write on top of, once asked.
+  const [closing, setClosing] = useState<{ previous: Score | null } | null>(null)
+  const asksLast = final && p.canManage
+  if (closing && !asksLast) setClosing(null)
   // What the server said when a score had been saved in the meantime: this one, or else the one giving up a ten.
   const [refused, setRefused] = useState({ text: '', here: true })
   const conflict = refused.here ? refused.text : ''
@@ -367,7 +374,7 @@ function Sheet({
       }
     })
 
-  function save(previous = state.previous, chosen = state.lower) {
+  function save(previous = state.previous, chosen = state.lower, sure = false) {
     const { smell, taste, texture, christmas } = state.values
     // The table may have finished while the sheet was open: then only the notes are still ours to change.
     const values =
@@ -384,6 +391,7 @@ function Sheet({
     if (!values) return
     const [ask] = unsettled(chosen)
     if (ask) return setMoving({ key: ask, saving: { previous } })
+    if (asksLast && !sure) return setClosing({ previous })
     const lower = new Map<string, Lowered>()
     for (const [key] of taking)
       for (const { other, saved, to } of held(key, chosen)) {
@@ -552,7 +560,7 @@ function Sheet({
               person={person}
               label={criteria.find(([key]) => key === moving.key)![1]}
               held={held(moving.key)}
-              saves={!!moving.saving && unsettled().every((key) => key === moving.key)}
+              saves={!asksLast && !!moving.saving && unsettled().every((key) => key === moving.key)}
               onMove={(to) => {
                 const { key, advance, saving } = moving
                 const lower = held(key).map(({ other, saved }, i) => ({
@@ -649,26 +657,44 @@ function Sheet({
           variant="quiet"
           disabled={busy}
           onClick={() => {
-            if (existing || edited || final) setLeaving(true)
+            if (existing || edited || stuck) setLeaving(true)
             else request(state.previous, () => onSkip(state.previous))
           }}
         >
           {mine ? 'Jeg smaker ikke denne' : `${person.name} står over denne brusen`}
         </Button>
       )}
+      {closing && (
+        <Dialog title="Lagre de siste poengene?" onClose={() => setClosing(null)}>
+          <p>Alle er ferdige etterpå. Da vises poengene for alle, og bare testlederen kan endre dem.</p>
+          <div className="row end">
+            <Button variant="secondary" data-autofocus onClick={() => setClosing(null)}>
+              Avbryt
+            </Button>
+            <Button
+              onClick={() => {
+                setClosing(null)
+                save(closing.previous, state.lower, true)
+              }}
+            >
+              Lagre
+            </Button>
+          </div>
+        </Dialog>
+      )}
       {onSkip && leaving && (
         <Dialog
           title={
             existing
               ? `Slette poengene ${their}?`
-              : final
+              : stuck
                 ? 'Stå over denne brusen?'
                 : 'Forkaste det du har ført?'
           }
           onClose={() => setLeaving(false)}
         >
           <p>
-            {final
+            {stuck
               ? `Alle er ferdige etterpå, så du kan ikke angre selv. Bare testlederen ${leader ? leader + ' ' : ''}kan ta deg med igjen.${edited ? ' Det du har ført, blir forkastet.' : ''}`
               : `${mine ? 'Du' : person.name} står da over denne brusen.`}
           </p>
@@ -683,7 +709,7 @@ function Sheet({
                 request(state.previous, () => onSkip(state.previous))
               }}
             >
-              {existing ? 'Slett poengene' : final ? 'Stå over' : 'Forkast'}
+              {existing ? 'Slett poengene' : stuck ? 'Stå over' : 'Forkast'}
             </Button>
           </div>
         </Dialog>
@@ -829,7 +855,7 @@ function Scoring({
           last={last}
           // Without points from someone else the soda stays open, so sitting out can be undone.
           final={
-            !p.canManage &&
+            waiting.length > 0 &&
             last &&
             test.scores.some((s) => s.entryId === entry.id && s.participantId !== person.id)
           }
@@ -982,16 +1008,13 @@ function Soda({
   return (
     <section className={cls('soda', turned && 'reveal')} aria-labelledby={id}>
       <div className="soda-head">
-        <div className="photo-facts">
-          <span
-            className={cls('cell soda-portrait', opens && 'opens')}
-            data-door={door.door}
-            data-pastel={pastel(index)}
-          >
-            <Bottle entry={entry} testId={test.id} size="l" zoom />
-          </span>
-          <SodaMeta entry={entry} />
-        </div>
+        <span
+          className={cls('cell soda-portrait', opens && 'opens')}
+          data-door={door.door}
+          data-pastel={pastel(index)}
+        >
+          <Bottle entry={entry} testId={test.id} size="l" zoom />
+        </span>
         <div className="soda-title">
           <Name id={id}>
             <SodaTitle soda={entry} stack />
@@ -1008,6 +1031,7 @@ function Soda({
               {entry.bonus && <span className="chip plain">Bonusbrus</span>}
             </p>
           )}
+          <SodaMeta entry={entry} words />
           {p.canManage && <EditSoda p={p} entry={entry} testId={test.id} />}
         </div>
         {/* The way on: quiet while someone is missing, red on every phone once the table is done. */}
@@ -1027,15 +1051,16 @@ function Soda({
                     ? 'Alle står over'
                     : 'Venter på ' + names(waiting)}
               </b>
-              {standing?.why && <span className="soda-result-state">{standing.why}</span>}
               <span className="soda-result-state">
                 {!complete
                   ? carrier && me && !next
                     ? 'Du mangler ingen bruser'
                     : 'Poengene vises når alle er ferdige'
-                  : carrier && !left
-                    ? allTasted
-                    : [standing && 'Alle er ferdige', carrier && (me && !next ? 'Du er ferdig' : left + ' igjen')]
+                  : // One line, so the button under it stays where it was when the points turn over.
+                    [
+                      standing?.why ?? (standing && (!carrier || left > 0) && 'Alle er ferdige'),
+                      carrier && (!left ? allTasted : me && !next ? 'Du er ferdig' : left + ' igjen'),
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
               </span>
@@ -1241,7 +1266,10 @@ export default function Day(p: TestPageProps) {
     const root = page.current
     if (openKey) {
       root?.querySelector<HTMLElement>('.sheet-title')?.focus({ preventScroll: true })
-      root?.querySelector('.scoring-top')?.scrollIntoView({ block: 'nearest' })
+      const top = root?.querySelector('.scoring-top')
+      top?.scrollIntoView({ block: 'nearest' })
+      // No room for it all: the bar goes off screen whole, not cut in half.
+      if (window.scrollY) top?.scrollIntoView({ block: 'start' })
     } else if (lastKey.current) {
       // The sheet closed: back to the row it was opened from.
       const [entryId, personId] = lastKey.current.split('/')

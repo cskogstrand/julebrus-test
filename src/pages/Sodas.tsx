@@ -6,6 +6,7 @@ import { count, criteria, mean, points } from '../format'
 import { aheadText, average, canManage, doorNumber, links, scoreAverage, testStatus } from '../model'
 import type { PageProps } from '../model'
 import { Bottle, Button, EmptyState, RankMedal, SodaMeta, SodaTitle, SubTabs, cls } from '../ui'
+import { Podium } from './Podium'
 import { Crit, Missing, SortHeads, SortSelect } from './Results'
 import type { Column } from './Results'
 import { calendarLabels, chronological, filtered, label, readView, sortNames, sorted, tastings } from './sodas-data'
@@ -140,6 +141,7 @@ function Compare({
 
 // Every tasting of the row. On a phone only the calendar, the points and your own fit.
 function Detail({ row, labels, mine }: { row: SodaRow; labels: Map<string, string>; mine: boolean }) {
+  const shown = criteria.filter(([key]) => row[key] != null)
   return (
     <table className="table compact sd-tastings">
       <caption className="sr-only">Snitt for {label(row)} per kalender</caption>
@@ -149,7 +151,7 @@ function Detail({ row, labels, mine }: { row: SodaRow; labels: Map<string, strin
           <th scope="col" className="num sd-wide">
             Har gitt poeng
           </th>
-          {criteria.map(([key, name]) => (
+          {shown.map(([key, name]) => (
             <th scope="col" className="num sd-wide" key={key}>
               {name}
             </th>
@@ -178,7 +180,7 @@ function Detail({ row, labels, mine }: { row: SodaRow; labels: Map<string, strin
               </a>
             </th>
             <td className="num sd-wide">{t.scores.length}</td>
-            {criteria.map(([key]) => {
+            {shown.map(([key]) => {
               const value = mean(t.scores, key)
               return (
                 <td className="num sd-wide" key={key}>
@@ -258,8 +260,18 @@ export default function Sodas(p: PageProps) {
   const view = filtered(all, level, filters)
   const rows = sorted(view.rows, sort)
   const active = filterKeys.some((key) => key in query)
-  const mine = all.some((t) => t.mine)
-  const shownColumns = mine ? [...columns, mineColumn] : columns
+  // Old links may sort by the number of ratings, which no longer has a column of its own.
+  const shownSort: Sort = sort.key === 'ratings' ? { ...sort, key: 'calendars' } : sort
+  // A column with nothing to tell the sodas apart by stays away, unless they are sorted by it.
+  const told = (key: SortKey, tells: (row: SodaRow) => boolean) =>
+    shownSort.key === key || view.rows.some(tells)
+  const shownCriteria = criteria.filter(([key]) => told(key, (row) => row[key] != null))
+  const mine = told('mine', (row) => row.mine != null)
+  const cals = told('calendars', (row) => row.calendars.length > 1)
+  const shownColumns = [...columns, ...(mine ? [mineColumn] : [])].filter(({ key }) =>
+    key === 'calendars' ? cals : shownCriteria.some(([k]) => k === key) || !criteria.some(([k]) => k === key),
+  )
+  const top = level === 'produkt' && !filters.query && rows.length > 3 && shownSort.key === 'rank' && shownSort.dir === 'asc'
   const shownTests = [...new Set(view.tastings.map((t) => t.test))].sort(chronological)
 
   const picked = selected.flatMap((key) => view.rows.find((row) => row.key === key) ?? [])
@@ -275,8 +287,6 @@ export default function Sodas(p: PageProps) {
     setSelection([...selected, row.key])
   }
 
-  // Old links may sort by the number of ratings, which no longer has a column of its own.
-  const shownSort: Sort = sort.key === 'ratings' ? { ...sort, key: 'calendars' } : sort
   function setSort({ key, dir }: Sort) {
     const plain = key === 'rank' && dir === 'asc'
     update({
@@ -337,6 +347,17 @@ export default function Sodas(p: PageProps) {
         </div>
       )}
 
+      {top && (
+        <Podium
+          rows={rows.slice(0, 3).map((row) => ({
+            entry: row.latest.entry,
+            testId: row.latest.test.id,
+            rank: row.rank!,
+            average: row.average!,
+            ahead: aheadText(row, rows),
+          }))}
+        />
+      )}
       {!view.rows.length ? (
         <EmptyState
           title="Ingen bruser passer"
@@ -409,10 +430,12 @@ export default function Sodas(p: PageProps) {
                         </span>
                       </div>
                     </th>
-                    <td role="cell" className="col-cals">
-                      {count(row.calendars.length, 'kalender', 'kalendere')}
-                    </td>
-                    {criteria.map(([key, name]) => (
+                    {cals && (
+                      <td role="cell" className="col-cals">
+                        {row.calendars.length > 1 && count(row.calendars.length, 'kalender', 'kalendere')}
+                      </td>
+                    )}
+                    {shownCriteria.map(([key, name]) => (
                       <Crit key={key} label={name} value={row[key]} />
                     ))}
                     <td role="cell" className="num col-points">
