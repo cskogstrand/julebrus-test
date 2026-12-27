@@ -521,19 +521,19 @@ export function readTest(db: DatabaseSync, user: User, id: string): TasteTest {
   return test
 }
 
-// Participants store a copy of their account's name.
-export function renameParticipants(db: DatabaseSync, userId: string, name: string) {
+// Changes every calendar the account leads or takes part in.
+export function changeTestsOf(db: DatabaseSync, userId: string, change: (test: TasteTest) => void) {
   const update = db.prepare('UPDATE tests SET document = ? WHERE id = ?')
   const rows = db
     .prepare(
-      `SELECT id, document FROM tests WHERE EXISTS (
+      `SELECT id, document FROM tests WHERE json_extract(document,'$.ownerId') = ? OR EXISTS (
         SELECT 1 FROM json_each(tests.document,'$.participants') AS p WHERE json_extract(p.value,'$.userId') = ?)`,
     )
-    .all(userId)
+    .all(userId, userId)
   const products = catalog(db)
   for (const row of rows) {
     const test = storedTest(row.document, products)
-    for (const person of test.participants) if (person.userId === userId) person.name = name
+    change(test)
     update.run(JSON.stringify(test), row.id)
   }
 }

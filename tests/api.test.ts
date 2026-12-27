@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
-import { loginLimiter, signPicture } from '../server/auth.ts'
+import { createAccount, loginLimiter, signPicture } from '../server/auth.ts'
+import { importDatabase } from '../server/database-transfer.ts'
 import { createApp } from '../server/index.ts'
 import { openStore } from '../server/store.ts'
 import type { AppState, TasteTest } from '../shared/types.ts'
@@ -1242,6 +1243,103 @@ test('en slettet kalender tar med seg alt sitt, og brusbildene blir uten å røp
   }
 })
 
+test('en slettet konto mister all tilgang, og personen blir gjest med navn og poeng', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'brus-konto-'))
+  const databasePath = join(dir, 'konto.sqlite')
+  const { server, base } = await start(databasePath)
+  const db = new DatabaseSync(databasePath)
+  try {
+    const { admin, owner, member, memberId } = await family(base)
+    const ids = { owner: (await owner.state()).user!.id, admin: (await admin.state()).user!.id }
+    const dates = { startDate: day(-2), endDate: day(2) }
+    // One calendar the account leads and takes part in, one it only takes part in, and one it has no part in.
+    const { id: led } = await owner.ok('/tests', { ...dates, name: 'Ledet' })
+    const { id: joined } = await member.ok('/tests', { ...dates, name: 'Med' })
+    const { id: apart } = await member.ok('/tests', { ...dates, name: 'Uten' })
+    await member.ok('/tests/' + joined + '/participants', { userId: ids.owner })
+    for (const [id, who] of [[led, owner], [joined, member]] as const) {
+      const { id: entryId } = await who.ok(`/tests/${id}/entries`, { name: 'Brus', date: day(-1) })
+      const participantId = (await owner.state()).tests.find((t) => t.id === id)!.participants.find((p) => p.userId === ids.owner)!.id
+      await owner.ok(`/tests/${id}/scores`, { entryId, participantId, taste: 8, texture: 8, christmas: 8 })
+    }
+    await owner.ok('/account', { avatar: photo })
+    const { token } = await owner.ok('/tokens', { name: 'HA', access: 'full' })
+    await owner.ok('/v1/tests', undefined, token)
+    const all = async () => new Map((await admin.state()).tests.map((t) => [t.id, t]))
+    const before = await all()
+    const row = (await admin.state()).users.find((u) => u.id === ids.owner)
+    assert.equal(row?.apiKeys, 1)
+    assert.ok((await member.state()).users.every((u) => !('apiKeys' in u)))
+
+    const remove = (who: typeof owner, id: string) => who.send('/users/' + id, { remove: true })
+    assert.equal((await remove(member, ids.owner)).status, 403)
+    assert.equal((await remove(client(base), ids.owner)).status, 401)
+    assert.equal((await remove(admin, 'ukjent')).status, 404)
+    assert.deepEqual(await remove(admin, ids.admin), {
+      status: 409,
+      value: { error: 'Du kan ikke slette din egen konto.' },
+    })
+    assert.deepEqual(await remove(admin, ids.owner), { status: 200, value: { id: ids.owner, removed: true } })
+    assert.equal((await remove(admin, ids.owner)).status, 404)
+
+    // Nothing of the login is left.
+    assert.equal((await owner.state()).user, null)
+    assert.equal((await owner.send('/login', organizer)).status, 401)
+    assert.equal((await owner.send('/v1/tests', undefined, token)).status, 401)
+    for (const table of ['sessions', 'tokens', 'avatars'])
+      assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE userId=?`).get(ids.owner)!.n, 0)
+    assert.ok((await admin.state()).users.every((u) => u.id !== ids.owner))
+
+    const after = await all()
+    for (const id of [led, joined]) {
+      const [was, is] = [before.get(id)!, after.get(id)!]
+      assert.deepEqual(is.scores, was.scores)
+      assert.deepEqual(is.participants, was.participants.map((p) => (p.userId === ids.owner ? { ...p, userId: null } : p)))
+    }
+    assert.equal(after.get(led)!.ownerId, ids.admin)
+    assert.equal(after.get(joined)!.ownerId, memberId)
+    assert.deepEqual(after.get(apart), before.get(apart))
+    assert.equal(
+      after.get(led)!.activity[0].text,
+      'Testleder slettet kontoen til Arrangør: personen er nå gjest, og Testleder er ny testleder.',
+    )
+    assert.equal(after.get(joined)!.activity[0].text, 'Testleder slettet kontoen til Arrangør: personen er nå gjest.')
+
+    // A new account can take the guest's seat, with the points, and the export still imports.
+    const { id: again } = await admin.ok('/users', organizer)
+    const seat = after.get(joined)!.participants.find((p) => p.name === 'Arrangør')!
+    await member.ok('/tests/' + joined + '/participants', { id: seat.id, userId: again })
+    const other = openStore(':memory:')
+    const boss = await createAccount(other, adminAccount, true)
+    assert.equal(importDatabase(other, await admin.ok('/admin/export'), boss).importedTests, 3)
+    other.close()
+  } finally {
+    db.close()
+    await stop(server)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('to administratorer som sletter hverandre samtidig, etterlater én', async () => {
+  const { server, base } = await start(':memory:')
+  try {
+    const { admin } = await family(base)
+    const { id: secondId } = await admin.ok('/users', { ...account, username: 'andre', role: 'admin' })
+    const second = client(base)
+    await second.ok('/login', { username: 'andre', password: account.password })
+    const firstId = (await admin.state()).user!.id
+    const answers = await Promise.all([
+      admin.send('/users/' + secondId, { remove: true }),
+      second.send('/users/' + firstId, { remove: true }),
+    ])
+    assert.deepEqual(answers.map((a) => a.status).sort(), [200, 401])
+    const left = answers[0].status === 200 ? admin : second
+    assert.equal((await left.state()).users.filter((u) => u.role === 'admin').length, 1)
+  } finally {
+    await stop(server)
+  }
+})
+
 test('egne poeng kan endres til hele bordet er ferdig, og deretter bare notatet', async () => {
   const { server, base } = await start(':memory:')
   try {
@@ -2339,6 +2437,7 @@ test('administrator endrer brukere, og minst én administrator består', async (
       lastName: '',
       username: account.username,
       role: 'user',
+      apiKeys: 0,
     })
 
     assert.deepEqual(

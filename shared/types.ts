@@ -135,6 +135,8 @@ export interface AppState {
   // Every product for admins and test leaders, otherwise those behind the sodas the viewer can see.
   products: Product[]
   tests: TasteTest[]
-  users: (Pick<User, 'id' | 'name' | 'firstName' | 'lastName'> & Partial<Pick<User, 'username' | 'role' | 'avatar'>>)[]
+  // apiKeys is how many keys the account has, for administrators only.
+  users: (Pick<User, 'id' | 'name' | 'firstName' | 'lastName'> &
+    Partial<Pick<User, 'username' | 'role' | 'avatar'>> & { apiKeys?: number })[]
   tokens: { id: string; name: string; access: TokenAccess; createdAt: string }[]
 }

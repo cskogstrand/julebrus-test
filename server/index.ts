@@ -14,6 +14,7 @@ import { osloToday } from '../shared/date.ts'
 import {
   checkPassword,
   createAccount,
+  deleteAccount,
   digest,
   findKey,
   loginLimiter,
@@ -161,7 +162,8 @@ function state(db: DatabaseSync, user: User | undefined): AppState {
   if (!user)
     return { user: null, setupRequired, options, products: [], tests: [], users: [], tokens: [] }
   const columns =
-    'u.id, name, firstName, lastName, username' + (user.role === 'admin' ? ', role' : '')
+    'u.id, name, firstName, lastName, username' +
+    (user.role === 'admin' ? ', role, (SELECT count(*) FROM tokens t WHERE t.userId=u.id) AS apiKeys' : '')
   const users = db
     .prepare(
       `SELECT ${columns}, a.id AS avatar FROM users u LEFT JOIN avatars a ON a.userId=u.id ORDER BY firstName, lastName`,
@@ -648,7 +650,8 @@ export function createApp(options: ServerOptions) {
         if (edited) {
           requireValue(user.role === 'admin', 403, 'Bare en administrator kan endre kontoer.')
           const authorize = () => requireAdmin(db, request)
-          json(response, await updateAccount(db, request, edited[1], body, true, authorize))
+          if (body.remove === true) json(response, deleteAccount(db, edited[1], authorize))
+          else json(response, await updateAccount(db, request, edited[1], body, true, authorize))
           return
         }
         const corrected = /^\/api\/tests\/([^/]+)\/correct$/.exec(path)
