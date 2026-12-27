@@ -60,6 +60,18 @@
   gap: 10px;
   font-weight: 700;
 }
+.today-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.today-next .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .today-actions {
   display: grid;
   gap: 8px;

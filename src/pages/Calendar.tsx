@@ -576,6 +576,7 @@ export default function Calendar(p: TestPageProps) {
     const actions = scoreLinks(main)
     const table = roundTable(test, main.id)
     const mine = table.find((r) => r.participant.id === me?.id)
+    const next = list.find((d) => d.date > today && d.entries.length)
     return (
       <>
         <div className="today-head">
@@ -600,6 +601,7 @@ export default function Calendar(p: TestPageProps) {
         </div>
         {(row || mine?.score) && (
           <p className="today-score">
+            {row && <RankMedal rank={row.rank} />}
             <ScoreBadge value={row?.average} color={main.color} sealed />
             <span>
               {row ? 'i snitt' : 'Snittet vises når alle har gitt poeng'}
@@ -608,7 +610,20 @@ export default function Calendar(p: TestPageProps) {
           </p>
         )}
         {mine && !mine.score && howTo}
-        {actions.length > 0 ? (
+        {row ? (
+          // The evening is over: what comes next, and changing something is only a quiet link.
+          <p className="today-next">
+            {next && (
+              <span>
+                Neste luke åpner{' '}
+                {Date.parse(next.date) - Date.parse(today) === 86_400_000 ? 'i morgen' : longDate(next.date)}.
+              </span>
+            )}
+            <a className="link" href={actions[0]?.href ?? links.day(test.id, today)}>
+              {actions[0]?.label ?? 'Åpne luken'}
+            </a>
+          </p>
+        ) : actions.length > 0 ? (
           <div className="today-actions">
             {actions.map((action) => (
               <a
