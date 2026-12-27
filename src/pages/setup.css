@@ -1,3 +1,6 @@
+.setup-panel .choice:has(:disabled) {
+  cursor: default;
+}
 /* One panel per sub-tab. A flex column, so the save bar can stick inside it. */
 .setup-panel {
   display: flex;

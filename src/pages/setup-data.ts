@@ -230,6 +230,10 @@ export const guestsNamed = (participants: Participant[], user: { name: string; f
       !person.userId && [user.name, user.firstName].some((own) => own && sameText(own, person.name)),
   )
 
+// Under «Gi julescore», when a calendar is made and in its settings.
+export const christmasHint =
+  'Passer når smakingen handler om jul. Uten julescore gir dere poeng for lukt, smak og konsistens.'
+
 // ---- What is left to set up ----
 
 // The page to point a new test leader to from Bruser and Deltakere. Nothing once someone has given points.

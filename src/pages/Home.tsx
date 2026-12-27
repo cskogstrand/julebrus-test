@@ -33,7 +33,7 @@ import {
   useRequest,
 } from '../ui'
 import { useUnsaved } from '../unsaved'
-import { movedEnd, suggestedPeriod } from './setup-data'
+import { christmasHint, movedEnd, suggestedPeriod } from './setup-data'
 import './home.css'
 
 export const statusChip = {
@@ -125,12 +125,16 @@ function CalendarForm({ p, first }: { p: PageProps; first?: boolean }) {
   const [suggested] = useState(() => suggestedPeriod(p.today))
   const [start, setStart] = useState(suggested.startDate)
   const [end, setEnd] = useState(suggested.endDate)
+  const [christmas, setChristmas] = useState(true)
   // The suggested name follows the year until the leader writes one.
   const [typed, setTyped] = useState<string>()
   const name = typed ?? 'Julebrus ' + (start || suggested.startDate).slice(0, 4)
   const { busy, error, run } = useRequest()
   useUnsaved(
-    (typed !== undefined || start !== suggested.startDate || end !== suggested.endDate) &&
+    (typed !== undefined ||
+      start !== suggested.startDate ||
+      end !== suggested.endDate ||
+      !christmas) &&
       'Kalenderen er ikke lagret.',
   )
   const doors = start && end && start <= end ? doorCount({ startDate: start, endDate: end }) : 0
@@ -142,6 +146,7 @@ function CalendarForm({ p, first }: { p: PageProps; first?: boolean }) {
         name: name.trim(),
         startDate: start,
         endDate: end,
+        christmasScore: christmas,
       })
       await p.reload()
       p.notify('Kalenderen er klar. Legg inn brusene.')
@@ -190,6 +195,17 @@ function CalendarForm({ p, first }: { p: PageProps; first?: boolean }) {
         {start > addDays(p.today, 30) && 'Vil dere prøve før jul? Velg i dag som første dag. '}
         Du blir testleder og første deltaker.
       </p>
+      <label className="choice">
+        <input
+          type="checkbox"
+          checked={christmas}
+          onChange={(event) => setChristmas(event.currentTarget.checked)}
+        />
+        <span>
+          <b>Gi julescore</b>
+          <small>{christmasHint}</small>
+        </span>
+      </label>
       <ErrorNote>{error}</ErrorNote>
       <div className="row">
         <Button type="submit" busy={busy && 'Lager …'}>
