@@ -53,23 +53,13 @@ import {
   SodaTitle,
 } from '../ui'
 import { NextButton } from './CatchUp'
+import { dropDraft, keepDraft, loadDrafts } from './drafts'
+import type { Draft } from './drafts'
 import { firstMissing, listed, names, nextFor, through } from './left'
 import { EditSoda, FactChoice } from './product-form'
 import type { Fact } from './product-form'
 import { confirmDiscard, useUnsaved } from '../unsaved'
 import './day.css'
-
-// What a person has entered on their sheet. Kept per person while the scoring view is open,
-// so switching scorer and coming back loses nothing.
-interface Draft {
-  values: Record<Criterion, number | null>
-  positive: string
-  negative: string
-  // The saved score this was written on top of, so the server can tell when it has changed since.
-  previous: Score | null
-  // Tens this sheet takes over: what each other soda gets instead, and its score when that was chosen.
-  lower: { entryId: string; key: Criterion; to: number; previous: Score }[]
-}
 
 const sameScore = (a?: Score | null, b?: Score | null) =>
   samePoints(a, b) && a?.positive === b?.positive && a?.negative === b?.negative
@@ -244,6 +234,7 @@ function Sheet({
   last,
   final,
   draft,
+  restored,
   onDraft,
   onClose,
   onSave,
@@ -262,6 +253,8 @@ function Sheet({
   // Saving or sitting out finishes the soda, and its points are shown to everyone.
   final: boolean
   draft?: Draft
+  // The draft was left here earlier, before the page was closed or reloaded.
+  restored: boolean
   // Called with every change, and with null when the changes are dropped.
   onDraft: (draft: Draft | null) => void
   onClose: () => void
@@ -274,6 +267,7 @@ function Sheet({
   // Until something is changed the sheet follows what is saved, also when that comes from another phone.
   const [edited, setEdited] = useState(draft)
   const state = edited ?? fromScore(existing)
+  const [broughtBack, setBroughtBack] = useState(restored)
   const [noting, setNoting] = useState(false)
   // Asking before sitting out throws away points or cannot be undone.
   const [leaving, setLeaving] = useState(false)
@@ -412,6 +406,7 @@ function Sheet({
   function useSaved() {
     setRefused({ text: '', here: true })
     setEdited(undefined)
+    setBroughtBack(false)
     onDraft(null)
     setOpen(firstMissing(fromScore(existing).values))
   }
@@ -432,7 +427,7 @@ function Sheet({
         <h2
           className="sheet-title"
           tabIndex={-1}
-          aria-describedby={changing ? id + 'changing' : undefined}
+          aria-describedby={changing || broughtBack ? id + 'about' : undefined}
         >
           <Avatar name={person.name} userId={person.userId} />
           {locked ? 'Notatet ditt' : mine ? 'Dine poeng' : `Poengene til ${person.name}`}
@@ -447,12 +442,17 @@ function Sheet({
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      {changing && (
-        <p className="banner" id={id + 'changing'}>
+      {(changing || broughtBack) && (
+        <p className="banner" id={id + 'about'}>
           <Pencil size={18} aria-hidden="true" />
           <span>
-            Du endrer poeng som er lagret{!mine && ' for ' + person.name}.
-            {done && ' Snittet og stillingen kan endre seg.'}
+            {broughtBack && 'Det du ikke rakk å lagre, er hentet fram igjen. '}
+            {changing && (
+              <>
+                Du endrer poeng som er lagret{!mine && ' for ' + person.name}.
+                {done && ' Snittet og stillingen kan endre seg.'}
+              </>
+            )}
           </span>
         </p>
       )}
@@ -793,6 +793,7 @@ function Scoring({
   entry,
   person,
   draftOf,
+  restored,
   onDraft,
   onShow,
   onClose,
@@ -803,6 +804,7 @@ function Scoring({
   entry: Entry
   person: Participant
   draftOf: (personId: string) => Draft | undefined
+  restored: boolean
   onDraft: (personId: string, draft: Draft | null) => void
   onShow: (person: Participant) => void
   onClose: () => void
@@ -860,6 +862,7 @@ function Scoring({
             test.scores.some((s) => s.entryId === entry.id && s.participantId !== person.id)
           }
           draft={draftOf(person.id)}
+          restored={restored}
           onDraft={(draft) => onDraft(person.id, draft)}
           onClose={onClose}
           onSave={async (score) => {
@@ -1220,11 +1223,29 @@ export default function Day(p: TestPageProps) {
     setOpened(door?.entries.filter((entry) => !seen(entry)) ?? [])
     door?.entries.forEach((entry) => p.peek(entry.id))
   }
-  // Unsaved sheets, by "entry/participant".
+  // Unsaved sheets, by "entry/participant". Kept per person while the page is open, so switching scorer and
+  // coming back loses nothing.
   const drafts = useRef(new Map<string, Draft>())
+  // Those left on this device earlier. They count as unsaved work here once their sheet is opened.
+  const [kept] = useState(() => loadDrafts(p.state.user, p.tests, test.id))
+  const stored = (key: string) => [p.state.user?.id, test.id, key].join('/')
   // Whose points would be lost, in words.
   const [unsaved, setUnsaved] = useState('')
-  useUnsaved(unsaved)
+  useUnsaved(unsaved, discard)
+  function setDraft(key: string, draft: Draft | null) {
+    if (draft) {
+      drafts.current.set(key, draft)
+      keepDraft(stored(key), draft)
+    } else {
+      drafts.current.delete(key)
+      kept.delete(key)
+      dropDraft(stored(key))
+    }
+    draftsChanged()
+  }
+  function discard() {
+    for (const key of [...drafts.current.keys()]) setDraft(key, null)
+  }
   function draftsChanged() {
     const people = new Set([...drafts.current.keys()].map((key) => key.split('/')[1]))
     const others = test.participants.filter((person) => people.has(person.id) && person.id !== me?.id)
@@ -1261,6 +1282,12 @@ export default function Day(p: TestPageProps) {
   }
   const openKey = open ? open.entry.id + '/' + open.person.id : ''
   const lastKey = useRef('')
+  useEffect(() => {
+    const draft = kept.get(openKey)
+    if (!draft || drafts.current.has(openKey)) return
+    drafts.current.set(openKey, draft)
+    draftsChanged()
+  }, [openKey])
 
   useEffect(() => {
     const root = page.current
@@ -1329,17 +1356,13 @@ export default function Day(p: TestPageProps) {
           door={door}
           entry={entry}
           person={person}
-          draftOf={(personId) => drafts.current.get(prefix + personId)}
-          onDraft={(personId, draft) => {
-            if (draft) drafts.current.set(prefix + personId, draft)
-            else drafts.current.delete(prefix + personId)
-            draftsChanged()
-          }}
+          draftOf={(personId) => drafts.current.get(prefix + personId) ?? kept.get(prefix + personId)}
+          restored={kept.has(openKey)}
+          onDraft={(personId, draft) => setDraft(prefix + personId, draft)}
           onShow={(to) => show(entry, to)}
           onClose={() =>
             confirmDiscard(unsaved, () => {
-              drafts.current.clear()
-              setUnsaved('')
+              discard()
               show()
             })
           }
