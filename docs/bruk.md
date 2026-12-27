@@ -14,7 +14,7 @@ I en luke som er åpnet, viser merket på figuren snittet. En blyant betyr at du
 
 ## Fra ny kalender til første poeng
 
-1. **Lag kalenderen.** Er du administrator og ingen har laget en kalender ennå, står skjemaet rett på **Kalendere**. Ellers velger du **Ny kalender**. Navn og datoer er fylt ut for 1. til 24. desember. Lager du kalenderen etter 1. desember, begynner den i dag, og etter julaften gjelder forslaget neste jul. Du kan endre alt. Den som lager kalenderen, blir testleder og første deltaker.
+1. **Lag kalenderen.** Er du administrator og ingen har laget en kalender ennå, står skjemaet rett på **Kalendere**. Ellers velger du **Ny kalender**. Navn og datoer er fylt ut for 1. til 24. desember. Lager du kalenderen etter 1. desember, begynner den i dag, og etter julaften gjelder forslaget neste jul. Du kan endre alt. Handler ikke smakingen om jul, fjerner du krysset for **Gi julescore**. Den som lager kalenderen, blir testleder og første deltaker.
 2. **Legg inn brusene.** Se [Bruser](#bruser).
 3. **Legg til deltakerne.** Se [Deltakere](#deltakere).
 4. **Smak og gi poeng.** Se [Gi poeng](#gi-poeng).
@@ -66,13 +66,17 @@ Her endrer testlederen navn, datoer og bilde av kalenderen. **Vis som deltaker**
 - `peek` er valgt når det er krysset av. Lukene er lukket til deltakeren selv velger å tjuvtitte.
 - `open` viser hele kalenderen. Det kan ikke lenger velges for nye kalendere, men en kalender som har det, beholder det til krysset fjernes.
 
-**Bare én tier per kategori** er på i nye kalendere og av i kalendere fra før regelen fantes. Da kan hver deltaker gi én tier for lukt, én for smak, én for konsistens og én for julescore. Tiere som alt er gitt når du slår det på, blir stående. Se [Gi poeng](#gi-poeng).
+**Gi julescore** er på når en kalender lages. Slå det av for smakinger som ikke handler om jul. Da gir alle poeng for lukt, smak og konsistens, og snittet regnes av de tre. Valget lagres med en gang, og kan ikke endres etter at noen har gitt poeng.
+
+**Bare én tier per kategori** er på i nye kalendere og av i kalendere fra før regelen fantes. Da kan hver deltaker gi én tier for lukt, én for smak, én for konsistens og én for julescore, hvis kalenderen har den. Tiere som alt er gitt når du slår det på, blir stående. Se [Gi poeng](#gi-poeng).
 
 Testlederen og administratorer ser alltid alt. Deltakerne kan først gi poeng på dagen.
 
 ## Gi poeng
 
-Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. **+½** legger til et halvt poeng. **Legg til notat** er for det du likte, og det som trakk ned.
+Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. Har testlederen slått av [julescore](#innstillinger), er det bare de tre første. **+½** legger til et halvt poeng. **Legg til notat** er for det du likte, og det som trakk ned.
+
+Lukkes appen før du har lagret, ligger poengene og notatet på enheten i opptil en uke. De hentes fram når du åpner arket igjen. Forkaster du dem eller logger ut, blir de borte.
 
 - **Dine egne poeng** kan du endre til alle rundt bordet er ferdige. Da låses de, og du kan bare endre notatet. Testlederen og administratorer kan alltid rette poeng. Øverst på arket står det når du endrer poeng som er lagret.
 - **Andres poeng** er skjult til alle er ferdige. Imens ser du hvem dere venter på.
@@ -91,7 +95,7 @@ Ligger dere etter, viser **Luker** hvor mange bruser som er igjen, hvor mange av
 
 ## Resultater
 
-Snittet er gjennomsnittet av de fire poengene, og alle deltakere teller likt. Null teller som poeng. En brus får plass i stillingen når alle rundt bordet er ferdige med den, og de som står over, regnes som ferdige. Likt snitt avgjøres av hvem som har høyest snitt for smak, så julescore, så konsistens og til slutt lukt. Er brusene like på alt, deler de plassen. Har en av dem ingen poeng for lukt, teller ikke lukt. Under navnet står det hva som skilte dem, for eksempel **Foran på smak**. **Foran på desimalene** betyr at snittene bare ser like ut fordi de er avrundet. Lukt kom til i 2026. Eldre poeng uten lukt er snittet av de tre andre, og testlederen kan legge til lukt med **Endre poeng**.
+Snittet er gjennomsnittet av poengene for kategoriene i kalenderen, og alle deltakere teller likt. Null teller som poeng. En brus får plass i stillingen når alle rundt bordet er ferdige med den, og de som står over, regnes som ferdige. Likt snitt avgjøres av hvem som har høyest snitt for smak, så julescore hvis kalenderen har den, så konsistens og til slutt lukt. Er brusene like på alt, deler de plassen. Har en av dem ingen poeng for lukt, teller ikke lukt. Under navnet står det hva som skilte dem, for eksempel **Foran på smak**. **Foran på desimalene** betyr at snittene bare ser like ut fordi de er avrundet. Lukt kom til i 2026. Eldre poeng uten lukt er snittet av de andre, og testlederen kan legge til lukt med **Endre poeng**.
 
 - **Stilling** viser bruser med plass. Et kriterium ingen har gitt poeng for, vises ikke. **Mangler poeng** under viser resten, og hvem dere venter på.
 - **Per deltaker** viser hva hver deltaker ga hver brus. Trykk på et navn for å se poengene til én deltaker.
