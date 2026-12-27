@@ -242,3 +242,6 @@
 .setup-log .button {
   justify-self: start;
 }
+.dialog > .banner {
+  margin-bottom: 0;
+}
