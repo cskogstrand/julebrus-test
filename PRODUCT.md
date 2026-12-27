@@ -12,13 +12,13 @@ Brukeren delegerte valget og foretrekker TypeScript. React, Node.js og SQLite gi
 
 ## Users
 
-Primærbrukeren er eierens egen familie og venner som smaker julebrus rundt et bord på desemberkveldene. Hver deltaker gir egne poeng på mobilen, og testlederen gir poeng for gjestene på én enhet. Testlederen setter opp kalenderen, bruser og deltakere én gang og styrer om deltakerne kan tjuvtitte. På stor skjerm sammenligner de resultatene.
+Primærbrukerne er husstander som smaker julebrus rundt et bord på desemberkveldene, sammen med familie og venner. Eierens egen husstand er én av dem, og alle teller likt. Hver deltaker gir egne poeng på mobilen, og testlederen gir poeng for gjestene på én enhet. Testlederen setter opp kalenderen, bruser og deltakere én gang og styrer om deltakerne kan tjuvtitte. På stor skjerm sammenligner de resultatene.
 
-Appen er også publisert som Home Assistant-app, så andre husstander kan installere den. De er sekundærbrukere: det familien trenger, går foran.
+En husstand installerer appen selv, som Home Assistant-app eller med Docker eller Node.js. Den skal kunne sette opp og bruke appen uten å kjenne eieren eller historien til appen.
 
 ## Product Purpose
 
-Brusklubben gjør julebrussmakingen til en julekalender. Hver dag åpnes en ny luke, bordet smaker dagens brus og gir poeng, og stillingen oppdateres når alle er ferdige. Ligger bordet etter, viser appen brusene som er igjen og hvem dere venter på. Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Over flere år samler appen alle smakingene, så familien kan se hvilke merker som vinner over tid.
+Brusklubben gjør julebrussmakingen til en julekalender. Hver dag åpnes en ny luke, bordet smaker dagens brus og gir poeng, og stillingen oppdateres når alle er ferdige. Ligger bordet etter, viser appen brusene som er igjen og hvem dere venter på. Vinneren kåres når siste luke er åpnet og ingen bruser mangler poeng. Over flere år samler appen alle smakingene, så dere kan se hvilke merker som vinner over tid.
 
 Suksess er at alle rundt bordet gir poeng på sekunder uten å lete, at ingen ser morgendagens brus før tiden, og at det er lett å lese hvem som leder.
 
@@ -50,7 +50,7 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 - Testlederen kan avslutte en kalender med bruser som aldri blir smakt. Alle som mangler, står da over.
 - Testlederen og administratorer kan slette en kalender og fjerne en deltaker, med poengene. Bildene av brusene blir i registeret.
 - En administrator kan slette andres kontoer, men ikke sin egen. Personen blir gjest med samme navn og poeng i kalenderne, og administratoren overtar kalenderne kontoen ledet.
-- Sletting kan ikke angres. Appen sier hva som forsvinner, med antall, og navnet på en kalender med poeng må skrives inn.
+- Slettede kalendere, kontoer og poeng kan ikke hentes tilbake i appen. Appen sier først hva som forsvinner, med antall, og navnet på en kalender med poeng må skrives inn.
 - Har noen andre lagret poeng for samme person i mellomtiden, får brukeren se dem og velge. Ingen poeng overskrives i stillhet.
 - Fanen Luker er det første du ser i en kalender. Øverst står det du skal gjøre nå: dagens brus, eller den eldste du mangler. Kommende luker er lukket for deltakerne.
 - Det som gjelder alle kalendere (Kalendere, Alle bruser, Konto og Admin) holdes adskilt fra det som hører til én kalender (Luker, Resultater og Oppsett).
@@ -77,5 +77,5 @@ Fire ting sammen, som en poeng-app eller et regneark ikke gir:
 
 1. **Bordet først.** Det som skjer rundt bordet på kvelden går foran alt annet: gi poeng raskt, send mobilen videre, se hvem dere venter på og hvem som leder.
 2. **Hemmeligheten holder.** En lukket luke røper aldri brusen før testlederen tillater det.
-3. **Historien hører familien til.** Data blir hjemme og bygger seg opp år for år.
-4. **Familien går foran installasjonsbasen.** Andre husstander kan bruke appen, men behov de har alene skal ikke gjøre den tyngre for bordet.
+3. **Historien hører husstanden til.** Data blir hjemme og bygger seg opp år for år.
+4. **Alle husstander teller likt.** En ny husstand skal klare seg selv: installere appen, lage den første kalenderen og komme inn igjen etter et glemt passord. Et behov bare noen få har, skal likevel ikke gjøre appen tyngre rundt bordet.
