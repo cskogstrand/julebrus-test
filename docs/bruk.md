@@ -74,7 +74,7 @@ Testlederen og administratorer ser alltid alt. Deltakerne kan først gi poeng p�
 
 ## Gi poeng
 
-Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. Har testlederen slått av [julescore](#innstillinger), er det bare de tre første. **+½** legger til et halvt poeng. **Legg til notat** er for det du likte, og det som trakk ned.
+Alle gir poeng fra 0 til 10 for lukt, smak, konsistens og julescore. Har testlederen slått av [julescore](#innstillinger), er det bare de tre første. **+½** legger til et halvt poeng. **Legg til notat** er for det du likte, og det som trakk ned. Til du har gitt dine første poeng, står det en kort forklaring til hver kategori.
 
 Lukkes appen før du har lagret, ligger poengene og notatet på enheten i opptil en uke. De hentes fram når du åpner arket igjen. Forkaster du dem eller logger ut, blir de borte.
 
